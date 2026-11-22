@@ -1497,12 +1497,14 @@ function updateUI() {
   safeSet('profAvatar', ini);
   safeSet('profName', currentUser?.name || '...');
   safeSet('profEmail', currentUser?.email || '...');
+  safeSet('profUsernameTag', currentUser?.username ? `@${currentUser.username}` : '@foydalanuvchi');
   safeSet('profRole', (currentUser?.role || 'STUDENT').toUpperCase());
   safeSet('profXP', xp.toLocaleString());
   safeSet('profLevel', lv);
   safeSet('profLevelBig', lv);
   safeSet('profCourses', dc);
   safeSet('profTests', dt);
+  previewAvatarUrl(currentUser?.avatar || '');
   
   // Level progress bar
   const xpInLevel = xp % 500, pct = Math.round(xpInLevel / 500 * 100);
@@ -2506,6 +2508,73 @@ function showPage(id, btn) {
   document.querySelector('.sidebar')?.classList.remove('mobile-open');
 }
 
+let userInterests = [];
+
+function renderInterests() {
+  const container = document.getElementById('profileInterests');
+  if (!container) return;
+  if (!userInterests || userInterests.length === 0) {
+    container.innerHTML = `<span class="pro-no-tags-hint">Hozircha qiziqishlar qo'shilmagan. Yuqoridagi maydonga yozib "+ Qo'shish" tugmasini bosing yoki quyidagi tezkor tavsiyalardan tanlang.</span>`;
+    return;
+  }
+  container.innerHTML = userInterests.map((interest, idx) => `
+    <span class="pro-tag-chip">
+      <span class="pro-tag-name">${esc(interest)}</span>
+      <button type="button" class="pro-tag-del-btn" onclick="removeInterest(${idx})" title="Olib tashlash">✕</button>
+    </span>
+  `).join('');
+}
+
+function addCustomInterest() {
+  const input = document.getElementById('newInterestInput');
+  if (!input) return;
+  const val = input.value.trim();
+  if (!val) return;
+  if (userInterests.some(item => item.toLowerCase() === val.toLowerCase())) {
+    input.value = '';
+    return;
+  }
+  if (userInterests.length >= 15) {
+    alert("Maksimal 15 ta qiziqish qo'shish mumkin.");
+    return;
+  }
+  userInterests.push(val);
+  input.value = '';
+  renderInterests();
+}
+
+function handleInterestKeyDown(event) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addCustomInterest();
+  }
+}
+
+function quickAddInterest(interest) {
+  if (!interest) return;
+  if (userInterests.some(item => item.toLowerCase() === interest.toLowerCase())) return;
+  if (userInterests.length >= 15) return;
+  userInterests.push(interest);
+  renderInterests();
+}
+
+function removeInterest(index) {
+  if (index >= 0 && index < userInterests.length) {
+    userInterests.splice(index, 1);
+    renderInterests();
+  }
+}
+
+function toggleInterest(interest, button) {
+  if (!interest) return;
+  if (userInterests.includes(interest)) {
+    userInterests = userInterests.filter(i => i !== interest);
+  } else {
+    userInterests.push(interest);
+  }
+  renderInterests();
+}
+
 function populateProfileForm() {
   if (!currentUser) return;
   const fields = {
@@ -2517,40 +2586,85 @@ function populateProfileForm() {
   };
   Object.entries(fields).forEach(([id, value]) => safeSet(id, value, 'value'));
   safeSet('profileDateOfBirth', currentUser.dateOfBirth ? currentUser.dateOfBirth.slice(0, 10) : '', 'value');
-  document.querySelectorAll('.account-interest').forEach(button => button.classList.toggle('active', (currentUser.interests || []).includes(button.dataset.interest)));
+  
+  userInterests = Array.isArray(currentUser.interests) ? [...currentUser.interests] : [];
+  renderInterests();
+
   if (currentUser.avatar) previewAvatarUrl(currentUser.avatar);
   updateProfileAge();
-}
-
-function toggleInterest(interest, button) {
-  button.classList.toggle('active');
 }
 
 function updateProfileAge() {
   const value = document.getElementById('profileDateOfBirth')?.value;
   const target = document.getElementById('profileAgeValue');
   if (!target) return;
-  if (!value) { target.textContent = "Yosh ko'rsatilmagan"; return; }
+  if (!value) {
+    target.textContent = "Yosh ko'rsatilmagan";
+    target.className = 'pro-age-chip';
+    return;
+  }
   const birth = new Date(value);
   const today = new Date();
   let age = today.getFullYear() - birth.getFullYear();
   if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age--;
-  target.textContent = age >= 0 ? `Yosh: ${age}` : "Sana noto'g'ri";
+  if (age >= 0 && age < 120) {
+    target.textContent = `${age} yoshda`;
+    target.className = 'pro-age-chip active';
+  } else {
+    target.textContent = "Sana noto'g'ri";
+    target.className = 'pro-age-chip error';
+  }
 }
 
 function previewAvatarUrl(url) {
-  const preview = document.getElementById('accountAvatarPreview');
-  if (!preview) return;
-  if (!url) { preview.textContent = (currentUser?.name || 'U')[0].toUpperCase(); return; }
-  preview.innerHTML = `<img src="${esc(url)}" alt="Profil rasmi">`;
+  const ini = (currentUser?.name || 'U')[0].toUpperCase();
+  const elements = [
+    document.getElementById('accountAvatarPreview'),
+    document.getElementById('accountAvatarPreviewSecondary'),
+    document.getElementById('profAvatar')
+  ];
+  elements.forEach(el => {
+    if (!el) return;
+    if (!url) {
+      el.innerHTML = ini;
+    } else {
+      el.innerHTML = `<img src="${esc(url)}" alt="Profil rasmi" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+    }
+  });
+
+  const topAv = document.getElementById('topbarAvatar');
+  if (topAv) {
+    if (!url) topAv.innerHTML = ini;
+    else topAv.innerHTML = `<img src="${esc(url)}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+  }
+  const sideAv = document.getElementById('sidebarAvatar');
+  if (sideAv) {
+    if (!url) sideAv.innerHTML = ini;
+    else sideAv.innerHTML = `<img src="${esc(url)}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+  }
+}
+
+function removeCustomAvatar() {
+  safeSet('profileAvatarUrl', '', 'value');
+  const fileInput = document.getElementById('profileAvatarInput');
+  if (fileInput) fileInput.value = '';
+  if (currentUser) currentUser.avatar = '';
+  previewAvatarUrl('');
 }
 
 function handleAvatarUpload(event) {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { alert('Rasm hajmi 2 MB dan oshmasin.'); event.target.value = ''; return; }
+  if (file.size > 2 * 1024 * 1024) {
+    alert('Rasm hajmi 2 MB dan oshmasin.');
+    event.target.value = '';
+    return;
+  }
   const reader = new FileReader();
-  reader.onload = () => { previewAvatarUrl(reader.result); safeSet('profileAvatarUrl', '', 'value'); };
+  reader.onload = () => {
+    previewAvatarUrl(reader.result);
+    safeSet('profileAvatarUrl', '', 'value');
+  };
   reader.readAsDataURL(file);
 }
 
@@ -2558,41 +2672,68 @@ async function saveProfile(event) {
   event.preventDefault();
   const status = document.getElementById('profileSaveStatus');
   const button = document.getElementById('profileSaveButton');
-  const interests = Array.from(document.querySelectorAll('.account-interest.active')).map(item => item.dataset.interest);
+  const interests = [...userInterests];
   const body = {
-    name: document.getElementById('profileName').value.trim(),
-    username: document.getElementById('profileUsername').value.trim(),
-    dateOfBirth: document.getElementById('profileDateOfBirth').value || null,
-    educationInstitution: document.getElementById('profileEducation').value.trim(),
-    bio: document.getElementById('profileBio').value.trim(),
-    avatar: document.getElementById('profileAvatarUrl').value.trim(),
+    name: document.getElementById('profileName')?.value.trim() || '',
+    username: document.getElementById('profileUsername')?.value.trim() || '',
+    dateOfBirth: document.getElementById('profileDateOfBirth')?.value || null,
+    educationInstitution: document.getElementById('profileEducation')?.value.trim() || '',
+    bio: document.getElementById('profileBio')?.value.trim() || '',
+    avatar: document.getElementById('profileAvatarUrl')?.value.trim() || '',
     interests
   };
-  const uploadedAvatar = document.querySelector('#accountAvatarPreview img')?.src;
+  const uploadedAvatar = document.querySelector('#accountAvatarPreview img')?.src || document.querySelector('#accountAvatarPreviewSecondary img')?.src;
   if (uploadedAvatar?.startsWith('data:')) body.avatar = uploadedAvatar;
-  if (!body.name) { status.textContent = "Ismni kiriting"; return; }
-  button.disabled = true;
-  status.textContent = 'Saqlanmoqda...';
+  if (!body.name) {
+    if (status) {
+      status.textContent = "Iltimos, ismingizni kiriting";
+      status.style.color = '#fca5a5';
+    }
+    return;
+  }
+  if (button) button.disabled = true;
+  if (status) {
+    status.textContent = 'Saqlanmoqda...';
+    status.style.color = '#00ccff';
+  }
   try {
-    const response = await fetch(`${API}/users/profile`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify(body) });
+    const response = await fetch(`${API}/users/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}`
+      },
+      body: JSON.stringify(body)
+    });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Saqlashda xato');
+    if (!response.ok) throw new Error(data.message || 'Saqlashda xato yuz berdi');
     currentUser = { ...currentUser, ...data.user };
     updateUI();
-    status.textContent = 'Profil muvaffaqiyatli saqlandi';
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
+    if (status) {
+      status.textContent = '✓ Profil muvaffaqiyatli saqlandi!';
+      status.style.color = '#00ff88';
+      setTimeout(() => { if (status) status.textContent = ''; }, 4000);
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = error.message;
+      status.style.color = '#fca5a5';
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 function openAccountSettings() {
   const profileButton = Array.from(document.querySelectorAll('.nav-item')).find(item => item.getAttribute('onclick')?.includes("showPage('profile'"));
   showPage('profile', profileButton);
-  document.getElementById('accountWorkspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function openProfilePage() {
   const profileButton = Array.from(document.querySelectorAll('.nav-item')).find(item => item.getAttribute('onclick')?.includes("showPage('profile'"));
   showPage('profile', profileButton);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function renderAnalyticsPage() {
