@@ -1597,8 +1597,8 @@ function renderDash() {
       </div>
     </div>
 
-    <!-- COMMAND CENTER: HERO & XP ANALYTICS + QUICK HUB (NO KUNLIK MISSIYALAR) -->
-    <div style="display:grid;grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1.15fr);gap:24px;margin-bottom:32px">
+    <!-- COMMAND CENTER: HERO & XP ANALYTICS (FULL WIDTH) -->
+    <div style="margin-bottom:32px">
       <!-- HERO & WEEKLY XP CHART -->
       <div class="pro-hero-card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;flex-wrap:wrap;gap:16px">
@@ -1609,7 +1609,7 @@ function renderDash() {
             <h1 style="font-size:2.2rem;font-weight:950;letter-spacing:-0.8px;margin-bottom:6px;background:linear-gradient(135deg,#ffffff 40%,#cbd5e1 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
               SALOM, ${(currentUser?.name || 'O\'QUVCHI').split(' ')[0].toUpperCase()}! 👋
             </h1>
-            <p style="color:#94a3b8;font-size:.92rem;font-weight:500;line-height:1.5;max-width:520px">
+            <p style="color:#94a3b8;font-size:.92rem;font-weight:500;line-height:1.5;max-width:650px">
               Bugungi bilimlar maydoniga xush kelibsiz! O'quv rejangiz bo'yicha yangi mavzularni o'rganing va testlarni yeching.
             </p>
           </div>
@@ -1644,74 +1644,9 @@ function renderDash() {
               <span id="dashWeekXPBadge" style="font-size:.82rem;font-weight:900;color:#34d399;background:rgba(16,185,129,.14);padding:4px 14px;border-radius:20px;border:1px solid rgba(16,185,129,.35)">⚡ Jami: ${xp.toLocaleString()} XP</span>
             </div>
           </div>
-          <div style="height:235px;width:100%;position:relative;background:rgba(5,9,20,.6);padding:16px 14px;border-radius:18px;border:1px solid rgba(255,255,255,0.06);box-shadow:inset 0 2px 10px rgba(0,0,0,.3)">
+          <div style="height:260px;width:100%;position:relative;background:rgba(5,9,20,.6);padding:16px 14px;border-radius:18px;border:1px solid rgba(255,255,255,0.06);box-shadow:inset 0 2px 10px rgba(0,0,0,.3)">
             <canvas id="xpChart"></canvas>
           </div>
-        </div>
-      </div>
-
-      <!-- RIGHT: PRO QUICK HUB -->
-      <div class="pro-quick-hub">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
-          <div style="font-size:1.15rem;font-weight:900;color:#ffffff;display:flex;align-items:center;gap:10px">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(99,102,241,.2);color:#818cf8">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z"/></svg>
-            </span>
-            TEZKOR BOSHLASH
-          </div>
-          <span style="font-size:.72rem;font-weight:800;color:#10b981;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);padding:2px 8px;border-radius:8px">FAOL</span>
-        </div>
-        <p style="color:#94a3b8;font-size:.82rem;margin-top:-6px;margin-bottom:6px">Asosiy o'quv bo'limlariga tezkor o'tish:</p>
-
-        <!-- 1. Matematika (5-11 sinf) -->
-        <div class="pro-quick-item" onclick="openCourse(1)">
-          <div class="pro-quick-item-icon" style="background:rgba(6,182,212,.15);color:#06b6d4;border:1px solid rgba(6,182,212,.3)">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:800;font-size:.92rem;color:#ffffff;display:flex;align-items:center;justify-content:space-between">
-              <span>Matematika (5-11 sinf)</span>
-              <span style="font-size:.7rem;font-weight:800;color:#00ff88">283 mavzu</span>
-            </div>
-            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">7,075 ta test • Barcha sinflar ochiq</div>
-          </div>
-          <span style="color:#64748b;font-size:1.1rem">→</span>
-        </div>
-
-        <!-- 2. 1v1 Bilimlar Arenasi -->
-        <div class="pro-quick-item" onclick="showPage('battle')">
-          <div class="pro-quick-item-icon" style="background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3)">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6 2 2-6-4.5-4.5"/><path d="M9.5 6.5L6.5 9.5"/><path d="M19 13l-3-3"/></svg>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:800;font-size:.92rem;color:#ffffff">1v1 Bilimlar Arenasi</div>
-            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Do'stlar yoki AI bilan tezkor duel</div>
-          </div>
-          <span style="color:#64748b;font-size:1.1rem">→</span>
-        </div>
-
-        <!-- 3. AI Chat Yordamchi -->
-        <div class="pro-quick-item" onclick="showPage('chat')">
-          <div class="pro-quick-item-icon" style="background:rgba(168,85,247,.15);color:#a855f7;border:1px solid rgba(168,85,247,.3)">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M9 11h6"/><path d="M9 14h4"/></svg>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:800;font-size:.92rem;color:#ffffff">AI Aqlli Yordamchi</div>
-            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Masala yechishda AI dan maslahat oling</div>
-          </div>
-          <span style="color:#64748b;font-size:1.1rem">→</span>
-        </div>
-
-        <!-- 4. Mening Xatolarim -->
-        <div class="pro-quick-item" onclick="showPage('mistakes')">
-          <div class="pro-quick-item-icon" style="background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:800;font-size:.92rem;color:#ffffff">Mening Xatolarim</div>
-            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Xatolar ustida ishlash va qayta sinash</div>
-          </div>
-          <span style="color:#64748b;font-size:1.1rem">→</span>
         </div>
       </div>
     </div>
