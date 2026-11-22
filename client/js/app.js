@@ -1,0 +1,5434 @@
+const API = '/api';
+window.API = API;
+let currentUser = null, token = null, chatHistory = [];
+let pendingVerifyEmail = '', pendingForgotEmail = '';
+
+// ===== BARCHA FOYDALANUVCHILAR VA EMAILLAR UCHUN 0 XP TOZALASH (BOSHQATDAN YECHISH TIZIMI) =====
+const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v5';
+if (localStorage.getItem('edubot_reset_version') !== APP_ZERO_RESET_KEY) {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('ep_') || k.startsWith('edubot_math_progress') || k === 'edubot_chart_cache')) {
+        localStorage.removeItem(k);
+      }
+    }
+    const rawU = localStorage.getItem('edubot_user');
+    if (rawU) {
+      const u = JSON.parse(rawU);
+      u.xp = 0;
+      u.xpHistory = [];
+      u.streak = 0;
+      localStorage.setItem('edubot_user', JSON.stringify(u));
+    }
+  } catch (e) {}
+  localStorage.setItem('edubot_reset_version', APP_ZERO_RESET_KEY);
+}
+
+// ===== HELPER FUNCTIONS (MOVED TO TOP) =====
+const getP = () => { try { return JSON.parse(localStorage.getItem('ep_' + (currentUser?._id || currentUser?.id || '')) || '{}'); } catch (e) { return {}; } };
+const saveP = (p) => { localStorage.setItem('ep_' + (currentUser?._id || currentUser?.id || ''), JSON.stringify(p)); };
+const getCP = (cid) => { return getP()[cid] || { done: [], level: 0, xp: 0, passed: false, testPassed: false }; };
+
+function sanitizeUser(u) {
+  if (!u) return u;
+  if (Array.isArray(u.xpHistory)) {
+    u.xpHistory = u.xpHistory.filter(h => {
+      if (!h || !h.amount) return false;
+      const amt = Number(h.amount) || 0;
+      if (amt <= 0) return false;
+      if (h.source === 'seed') return false;
+      if (h.label && (h.label.includes("Boshlang'ich") || h.label.includes('Admin XP') || h.label.includes('seed'))) return false;
+      if (amt === 1500 || amt === 1605 || amt === 9999 || amt === 200 || amt === 100) {
+        if (h.source !== 'course' && h.source !== 'math' && h.source !== 'quest') return false;
+      }
+      return true;
+    });
+  } else {
+    u.xpHistory = [];
+  }
+  const histTotal = u.xpHistory.reduce((sum, h) => sum + (Number(h.amount) || 0), 0);
+  const localXP = Object.values(getP()).reduce((s, c) => s + (c.xp || 0), 0);
+  const realXP = (histTotal > 0 || localXP > 0) ? Math.max(histTotal, localXP) : 0;
+  u.xp = realXP;
+  return u;
+}
+
+const totalXP = () => {
+  if (currentUser) {
+    sanitizeUser(currentUser);
+    return currentUser.xp || 0;
+  }
+  return Object.values(getP()).reduce((s, c) => s + (c.xp || 0), 0);
+};
+const calcLevel = (xp) => { return Math.floor(xp / 500) + 1; };
+const doneCourses = () => { return Object.values(getP()).filter(c => c.passed).length; };
+const doneTests = () => { return Object.values(getP()).filter(c => c.testPassed).length; };
+
+function makeSvgPlaceholder(label = 'EduBot', bgA = '#7c6aff', bgB = '#00c4e8') {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="${bgA}" offset="0%"/>
+          <stop stop-color="${bgB}" offset="100%"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="500" fill="url(#g)"/>
+      <circle cx="120" cy="120" r="90" fill="rgba(255,255,255,0.12)"/>
+      <circle cx="670" cy="370" r="140" fill="rgba(255,255,255,0.08)"/>
+      <rect x="80" y="170" width="640" height="160" rx="24" fill="rgba(8,12,24,0.25)" stroke="rgba(255,255,255,0.25)"/>
+      <text x="400" y="260" text-anchor="middle" font-size="54" font-family="Arial, sans-serif" fill="white" font-weight="700">${label}</text>
+    </svg>
+  `;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function attachImageFallbacks() {
+  document.querySelectorAll('img').forEach((img) => {
+    if (!img.src || !img.src.startsWith('http')) return;
+    const fallback = makeSvgPlaceholder((img.alt || img.title || 'EduBot').slice(0, 14), '#7c6aff', '#00c4e8');
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = fallback;
+      img.style.objectFit = 'cover';
+    };
+  });
+}
+
+document.addEventListener('DOMContentLoaded', attachImageFallbacks);
+
+const SVG_ICON_SET = {
+  bolt: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z" fill="currentColor"/></svg>',
+  level: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l2.8 5.7L21 8.5l-4.5 4.4 1.1 6.1L12 0l-5.6 3.1 1.1-6.1L3 8.5l6.2-.8L12 2zm0 8.5l-1.1 2.3-2.5.4 1.8 1.8-.4 2.5L12 0l2.2 1.1-.4-2.5 1.8-1.8-2.5-.4L12 10.5z" fill="currentColor" opacity="0.9"/><path d="M7 16.5h10v1.5H7z" fill="currentColor" opacity="0.8"/></svg>',
+  book: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17H7.5A2.5 2.5 0 0 0 5 21.5V4.5zm0 0V20a2.5 2.5 0 0 1 2.5-2.5H19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 6h7M9 10h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  brain: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5A3.5 3.5 0 0 0 5.5 8v1.1A2.9 2.9 0 0 0 4 12v2.5A3.5 3.5 0 0 0 7.5 18H9v1.5a1.5 1.5 0 0 0 3 0V18h3.5A3.5 3.5 0 0 0 19 14.5V12a2.9 2.9 0 0 0-1.5-2.6V8A3.5 3.5 0 0 0 15 4.5a3.3 3.3 0 0 0-1.1.2 3.7 3.7 0 0 0-1.9-1.1A3.5 3.5 0 0 0 9 4.5zM10 8.5h4M10 11.5h4M12 8v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18.5V16H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H10l-4 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 9h8M8 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zm6 11l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13zm-12 0l.9 2.1L9 16l-2.1.9L6 19l-.9-2.1L3 16l2.1-.9L6 13z" fill="currentColor"/></svg>',
+  video: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 10l6-4v12l-6-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  medal: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3h8l1.5 5.5L12 11l-5.5-2.5L8 3zm-1 9.5L3 18l4.5 1.5L9 22l1.5-5.5L8 12.5zm10 0L16 12.5l-1.5 4L15 22l4.5-2.5L21 18l-4-5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 18V8M10 18V4M16 18v-7M22 18V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2 20h20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  computer: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="4.5" width="19" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19.5h8M12 16.5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l7 3v6c0 4.2-2.8 8.3-7 10-4.2-1.7-7-5.8-7-10V5l7-3zm0 5v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  target: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z" fill="currentColor"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  rocket: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4a7 7 0 0 1 5 5l-6 6-5-5 6-6zm-7 7l-4 4 4 4 4-4-4-4zm10 4l-4 4 4 4 4-4-4-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="10" r="1.5" fill="currentColor"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16h12l-1.5-9.5A4.5 4.5 0 0 0 12 3a4.5 4.5 0 0 0-4.5 3.5L6 16zm3 4h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8.5A3.5 3.5 0 1 1 12 15.5A3.5 3.5 0 0 1 12 8.5zm8.5 3.5l-1.5-.7a7.1 7.1 0 0 0-.7-1.8l.9-1.5-1.9-1.9-1.5.9a7.1 7.1 0 0 0-1.8-.7L12 2.5l-1.9 1.4a7.1 7.1 0 0 0-1.8.7L6.8 4.7 4.9 6.6l.9 1.5a7.1 7.1 0 0 0-.7 1.8L3.5 11l1.4 1.9a7.1 7.1 0 0 0 .7 1.8l-.9 1.5 1.9 1.9 1.5-.9c.6.3 1.2.5 1.8.7l.7 1.5L12 21.5l1.9-1.4a7.1 7.1 0 0 0 1.8-.7l1.5.9 1.9-1.9-.9-1.5c.3-.6.5-1.2.7-1.8l1.5-.7z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4h8v3a4 4 0 0 1-8 0V4zm-1 0H5a2 2 0 0 0 2 2m12-2h3a2 2 0 0 1-2 2M7 18h10v2H7zm2-8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="10" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10V7.5A4 4 0 0 1 16 7.5V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  user: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 18.2c1.4-2.7 4.1-4.2 7-4.2s5.6 1.5 7 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  key: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8.5" cy="15.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11.6 15.5H21v4h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5 15.5V13m2.5-3.5h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 0l-5.6 3 1.1-6.2L3 9.4l6.2-.9L12 2.8z" fill="currentColor"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  xmark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0 2 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  checkmark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const ICON_MAP = {
+  '⚡':'bolt', '🏅':'medal', '📊':'chart', '💻':'computer', '🤖':'chat', '✨':'spark', '🎬':'video', '⚔️':'shield', '❌':'target', '📈':'chart', '🚀':'rocket', '🎯':'target', '✅':'check', '🔔':'bell', '⚙️':'gear', '📚':'book', '🧠':'brain', '🌙':'moon', '☀️':'sun', '💎':'spark', '🏆':'trophy', '🎓':'book', '📌':'target', '💬':'chat', '☰':'menu', '🎉':'spark', '📧':'mail', '🔒':'lock', '👤':'user', '🔑':'key', '⭐':'star', '✦':'spark'
+};
+
+function escapeHtml(value = '') {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+function getUiIcon(name, color = 'currentColor', size = 18) {
+  const iconDef = SVG_ICON_SET[name] || SVG_ICON_SET.bolt;
+  return `<span class="ui-icon" style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;color:${color};flex-shrink:0;vertical-align:middle;line-height:1">${iconDef}</span>`;
+}
+
+function applySvgIcons() {
+  document.querySelectorAll('.nav-icon, .sidebar-brand-icon').forEach((el) => {
+    if (el.children.length > 0) return;
+    const text = (el.textContent || '').trim();
+    const name = ICON_MAP[text] || ICON_MAP[text.replace(/\uFE0F/g, '')];
+    if (name) el.innerHTML = getUiIcon(name, 'currentColor', 18);
+  });
+
+  document.querySelectorAll('.badge-mini').forEach((el) => {
+    const text = (el.getAttribute('title') || '').trim();
+    const match = [...text].find(ch => ICON_MAP[ch] || ICON_MAP[ch.replace(/\uFE0F/g, '')]);
+    if (match) {
+      const name = ICON_MAP[match] || ICON_MAP[match.replace(/\uFE0F/g, '')];
+      el.innerHTML = getUiIcon(name, '#fff', 16);
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  applySvgIcons();
+  setTimeout(applySvgIcons, 200);
+});
+
+// ===== NAVIGATION HELPERS =====
+
+
+const courseCard = (c) => {
+  const cp = getCP(c.id);
+  const progPercent = Math.round((cp.done.length / c.lessons.length) * 100);
+  return `
+    <div class="course-card glass-neon" onclick="openCourse(${c.id})" style="position:relative;animation:fadeIn .4s ease">
+      <div style="position:relative;height:120px;overflow:hidden">
+        <img src="${c.img}" style="width:100%;height:100%;object-fit:cover;transition:.4s" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+        <div style="position:absolute;top:10px;left:10px;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:800;color:white;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.2)">${c.cat}</div>
+      </div>
+      <div style="padding:20px">
+        <h3 style="font-size:1.25rem;font-weight:900;margin-bottom:6px">${c.title}</h3>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:15px;color:var(--text3);font-size:.85rem">
+          <span>👨‍🏫 ${c.teacher}</span>
+          <span style="color:var(--yellow);font-weight:900;margin-left:auto">🏆 ${c.xpReward} XP</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;margin-bottom:8px;color:var(--text3);font-weight:700">
+          <span>${cp.done.length}/${c.lessons.length} dars</span>
+          <span>${progPercent}%</span>
+        </div>
+        <div style="height:6px;background:rgba(255,255,255,0.05);border-radius:10px;overflow:hidden">
+          <div style="width:${progPercent}%;height:100%;background:linear-gradient(90deg, var(--accent), var(--cyan));box-shadow:0 0 10px var(--accent)"></div>
+        </div>
+      </div>
+    </div>`;
+};
+
+/* Legacy COURSES removed - now using courses_data.js
+const COURSES_LEGACY = [
+  // ===== 1. MATEMATIKA =====
+  {
+    id: 1, cat: '⚡ MATEMATIKA', title: 'Algebra Master', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=500', xpReward: 500,
+    lessons: [
+      {
+        id: 1, title: 'Tenglamalar asoslari', desc: 'Chiziqli tenglamalar • 10 savol', xp: 40, video: 'NybHckSEQBI', lessonQuiz: [
+          { type: 'mcq', q: '3x - 9 = 0 → x = ?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: '7x = 56 → x = ?', opts: ['6', '7', '8', '9'], ans: 2 },
+          { type: 'mcq', q: 'x/4 + 1 = 3 → x = ?', opts: ['6', '7', '8', '9'], ans: 2 },
+          { type: 'mcq', q: '2(x + 3) = 14 → x = ?', opts: ['3', '4', '5', '6'], ans: 2 },
+          { type: 'mcq', q: '9 - x = 4 → x = ?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: '4x + 8 = 24 → x = ?', opts: ['2', '3', '4', '5'], ans: 2 },
+          { type: 'mcq', q: 'x/2 = 11 → x = ?', opts: ['20', '21', '22', '23'], ans: 2 },
+          { type: 'mcq', q: '5x - 3 = 22 → x = ?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: '3x + 3 = 18 → x = ?', opts: ['3', '4', '5', '6'], ans: 2 },
+          { type: 'mcq', q: '8x - 16 = 0 → x = ?', opts: ['1', '2', '3', '4'], ans: 1 }
+        ]
+      },
+      {
+        id: 2, title: 'Kvadrat tenglamalar', desc: 'ax²+bx+c=0 • 15 savol', xp: 55, video: 'i7idZfS8t8w', lessonQuiz: [
+          { type: 'mcq', q: 'x² = 49 → x musbat = ?', opts: ['6', '7', '8', '9'], ans: 1 },
+          { type: 'mcq', q: 'x² - 7x = 0 → x (noldan farqli) = ?', opts: ['5', '6', '7', '8'], ans: 2 },
+          { type: 'mcq', q: 'x² + x - 6 = 0 → kichik yechim = ?', opts: ['-3', '-2', '-1', '0'], ans: 0 },
+          { type: 'mcq', q: 'x² - 8x + 16 = 0 → x = ?', opts: ['2', '4', '6', '8'], ans: 1 },
+          { type: 'mcq', q: 'D = b² - 4ac. a=1,b=4,c=4 → D = ?', opts: ['0', '1', '-1', '4'], ans: 0 },
+          { type: 'mcq', q: 'x² - 6x + 9 = ? shaklda yozing', opts: ['(x-3)²', '(x+3)²', '(x-9)²', '(x-6)²'], ans: 0 },
+          { type: 'mcq', q: '3x² = 75 → x musbat = ?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: '(x+4)(x-1) = 0 → x qiymatlari:', opts: ['x=4, x=-1', 'x=-4, x=1', 'x=4, x=1', 'x=-4, x=-1'], ans: 1 },
+          { type: 'mcq', q: 'x² - 12x + 36 = ? shakl', opts: ['(x-6)²', '(x+6)²', '(x-12)²', '(x-4)²'], ans: 0 },
+          { type: 'mcq', q: 'D > 0 bo\'lsa tenglamaning yechimi:', opts: ['Yechimsiz', '1 ta', '2 ta', 'Cheksiz'], ans: 2 },
+          { type: 'mcq', q: 'x² - x - 12 = 0 → katta yechim = ?', opts: ['2', '3', '4', '5'], ans: 2 },
+          { type: 'mcq', q: '2x² - 50 = 0 → x musbat = ?', opts: ['3', '4', '5', '6'], ans: 2 },
+          { type: 'mcq', q: 'Vieta teoremasida x₁·x₂ = ?', opts: ['a/c', 'b/a', 'c/a', '-b/a'], ans: 2 },
+          { type: 'mcq', q: 'x² + 5x + 6 = 0 → yechimlar:', opts: ['x=-2, x=-3', 'x=2, x=3', 'x=-2, x=3', 'x=2, x=-3'], ans: 0 },
+          { type: 'mcq', q: 'D = 0 bo\'lsa yechimlar soni:', opts: ['0', '1', '2', '3'], ans: 1 }
+        ]
+      },
+      {
+        id: 3, title: 'Tengsizliklar', desc: 'Tengsizliklar sistemasi • 20 savol', xp: 65, lessonQuiz: [
+          { type: 'mcq', q: '3x - 6 > 0 → x > ?', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: 'x + 8 ≤ 12 → x ≤ ?', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: '-4x < 20 → x > ?', opts: ['-7', '-6', '-5', '-4'], ans: 2 },
+          { type: 'mcq', q: '2x + 5 > 11 → x > ?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: 'x/3 ≥ 4 → x ≥ ?', opts: ['10', '11', '12', '13'], ans: 2 },
+          { type: 'mcq', q: '|x| ≤ 7 → oraliq:', opts: ['-7≤x≤7', '-7<x<7', 'x≥-7', 'x≤7'], ans: 0 },
+          { type: 'mcq', q: '4 - x > 1 → x < ?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: '5x ≤ 25 → x ≤ ?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: 'x - 9 < -3 → x < ?', opts: ['5', '6', '7', '8'], ans: 1 },
+          { type: 'mcq', q: 'Tengsizlikni -1 ga ko\'paytirganда belgi:', opts: ['O\'zgarmaydi', 'Teskari bo\'ladi', '0 bo\'ladi', 'Yo\'qoladi'], ans: 1 },
+          { type: 'mcq', q: '7x ≥ 42 → x ≥ ?', opts: ['5', '6', '7', '8'], ans: 1 },
+          { type: 'mcq', q: '3x - 4 < 2x + 1 → x < ?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: '|x - 3| < 4 → -1 < x < ?', opts: ['6', '7', '8', '9'], ans: 1 },
+          { type: 'mcq', q: 'x² ≥ 0 qachon to\'g\'ri?', opts: ['Hech qachon', 'Faqat x=0', 'x≠0 da', 'Har doim'], ans: 3 },
+          { type: 'mcq', q: '2x + 3 ≤ 5x - 6 → x ≥ ?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: 'x > 5 VA x ≤ 10 → natija:', opts: ['5<x≤10', 'x≥5', 'x≤10', '5≤x<10'], ans: 0 },
+          { type: 'mcq', q: '|2x| > 8 → x qaysi oraliqda?', opts: ['x>4 yoki x<-4', 'x<4', 'x>-4', 'x=4'], ans: 0 },
+          { type: 'mcq', q: 'x + 2 > 0 va x - 3 < 0 yechimi:', opts: ['-2<x<3', 'x<-2', 'x>3', 'x=0'], ans: 0 },
+          { type: 'mcq', q: 'x/(-2) ≤ 3 → x ≥ ?', opts: ['-8', '-7', '-6', '-5'], ans: 2 },
+          { type: 'mcq', q: 'x > 4 YOKI x < -1 → bu qanday to\'plam?', opts: ['Bo\'sh', 'Cheksiz', 'Oraliq', 'Segment'], ans: 1 }
+        ]
+      },
+      {
+        id: 4, title: "Ko'paytirish formulalari", desc: "Algebraik o'zgartirishlar • 25 savol", xp: 80, lessonQuiz: [
+          { type: 'mcq', q: '(a+b)² kengaytirilsa:', opts: ['a²+b²', 'a²+ab+b²', 'a²+2ab+b²', '2a+2b'], ans: 2 },
+          { type: 'mcq', q: '(3+x)² = 9 + ? + x²', opts: ['3x', '6x', '9x', 'x'], ans: 1 },
+          { type: 'mcq', q: '(a-b)(a+b) = ?', opts: ['a²-b²', 'a²+b²', '2ab', 'a-b'], ans: 0 },
+          { type: 'mcq', q: '(x-4)² kengaytirmasi:', opts: ['x²-8x+16', 'x²+8x+16', 'x²-4x+16', 'x²-16'], ans: 0 },
+          { type: 'mcq', q: 'a²-b² = ? (ajratish)', opts: ['(a-b)(a+b)', '(a+b)²', '(a-b)²', 'a(a-b)'], ans: 0 },
+          { type: 'mcq', q: 'x(2x - 5) = ?', opts: ['2x²-5x', '2x²-5', '2x-5x', 'x²-5x'], ans: 0 },
+          { type: 'mcq', q: '(2x+3)² = 4x² + ? + 9', opts: ['6x', '12x', '8x', '3x'], ans: 1 },
+          { type: 'mcq', q: 'x²-10x+25 = (x-?)²', opts: ['5', '4', '6', '3'], ans: 0 },
+          { type: 'mcq', q: '(a+b)³ = a³ + 3a²b + ? + b³', opts: ['3ab²', '3a²b', '2ab²', 'ab²'], ans: 0 },
+          { type: 'mcq', q: 'x² + 8x + 16 = ?', opts: ['(x+4)²', '(x-4)²', '(x+8)²', '(x+2)²'], ans: 0 },
+          { type: 'mcq', q: '4x² - 4x + 1 = ?', opts: ['(2x-1)²', '(2x+1)²', '(4x-1)²', '(x-2)²'], ans: 0 },
+          { type: 'mcq', q: 'ab² + a²b = ?', opts: ['ab(b+a)', 'a(b+a)', 'ab(a-b)', 'a²b²'], ans: 0 },
+          { type: 'mcq', q: 'a³ + b³ = (a+b)(?)', opts: ['a²-ab+b²', 'a²+ab+b²', 'a²+b²', 'a-b'], ans: 0 },
+          { type: 'mcq', q: 'x²-9 ni ko\'paytuvchilarga ajrating:', opts: ['(x-3)(x+3)', '(x-9)(x+1)', '(x-3)²', '(x+9)(x-1)'], ans: 0 },
+          { type: 'mcq', q: 'a=3, b=2: (a+b)² = ?', opts: ['24', '25', '26', '27'], ans: 1 },
+          { type: 'mcq', q: '(x+1)(x-5) = x² - ? - 5', opts: ['3x', '4x', '5x', '6x'], ans: 1 },
+          { type: 'mcq', q: 'a³ - b³ = (a-b)(?)', opts: ['a²+ab+b²', 'a²-ab+b²', 'a²+b²', 'a+b'], ans: 0 },
+          { type: 'mcq', q: '9x²-25 = ?', opts: ['(3x-5)(3x+5)', '(9x-5)(x+5)', '(3x-5)²', '(3x+5)²'], ans: 0 },
+          { type: 'mcq', q: '2(3x + 4) = ?', opts: ['6x+4', '6x+8', '3x+8', '5x+8'], ans: 1 },
+          { type: 'mcq', q: '(x+6)² - (x-6)² = ?', opts: ['24x', '12x', '48x', '36x'], ans: 0 },
+          { type: 'mcq', q: 'x²+12x+36 = (x+?)²', opts: ['4', '5', '6', '7'], ans: 2 },
+          { type: 'mcq', q: '(a-b)³ = a³ - 3a²b + ? - b³', opts: ['3ab²', 'ab²', '2ab²', '3a²b'], ans: 0 },
+          { type: 'mcq', q: 'x⁴ - 16 = (x²-4)(?)', opts: ['x²+4', 'x²-4', 'x+4', 'x-4'], ans: 0 },
+          { type: 'mcq', q: '3x² - 27 = ?', opts: ['3(x-3)(x+3)', '3(x-3)²', '(3x-9)(x+3)', '3(x²-9)'], ans: 0 },
+          { type: 'mcq', q: '(2a+b)² = 4a² + ? + b²', opts: ['2ab', '4ab', '6ab', '8ab'], ans: 1 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 150, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: '6x - 18 = 0 → x = ?', opts: ['1', '2', '3', '4'], ans: 2 },
+      { type: 'mcq', q: 'x² = 81 → x musbat = ?', opts: ['8', '9', '10', '11'], ans: 1 },
+      { type: 'mcq', q: '(x+5)² = x² + 10x + ?', opts: ['20', '25', '30', '35'], ans: 1 },
+      { type: 'mcq', q: '4x - 3 = 13 → x = ?', opts: ['3', '4', '5', '6'], ans: 1 },
+      { type: 'mcq', q: 'x² - 2x - 15 = 0 → katta yechim = ?', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: '3x + 2 > 11 → x > ?', opts: ['2', '3', '4', '5'], ans: 1 },
+      { type: 'mcq', q: 'Diskriminant D=0 bo\'lsa nechta yechim?', opts: ['0 ta', '1 ta', '2 ta', '3 ta'], ans: 1 },
+      { type: 'mcq', q: '(x+7)(x-7) = x² - ?', opts: ['42', '47', '49', '51'], ans: 2 },
+      { type: 'mcq', q: '|x| ≤ 6 → nechta butun son?', opts: ['11', '12', '13', '14'], ans: 2 },
+      { type: 'mcq', q: '9x/3 = 15 → x = ?', opts: ['4', '5', '6', '7'], ans: 1 },
+      { type: 'mcq', q: 'a³-b³ = (a-b)(a²+?+b²)', opts: ['ab', '2ab', '-ab', 'a+b'], ans: 0 },
+      { type: 'mcq', q: 'x² - 9x = 0 → x (noldan farqli) = ?', opts: ['7', '8', '9', '10'], ans: 2 },
+      { type: 'mcq', q: '(3x-2)² = 9x² - 12x + ?', opts: ['2', '3', '4', '5'], ans: 2 },
+      { type: 'mcq', q: '8x ≤ 40 → x ≤ ?', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: 'x² + 6x + 9 = (x+?)²', opts: ['2', '3', '4', '5'], ans: 1 },
+      { type: 'mcq', q: '11x = 77 → x = ?', opts: ['6', '7', '8', '9'], ans: 1 },
+      { type: 'mcq', q: '-5x > 25 → x < ?', opts: ['-7', '-6', '-5', '-4'], ans: 2 },
+      { type: 'mcq', q: '(x-3)² = x² - 6x + ?', opts: ['7', '8', '9', '10'], ans: 2 },
+      { type: 'mcq', q: 'x²-36 = (x+6)(x-?)', opts: ['4', '5', '6', '7'], ans: 2 },
+      { type: 'mcq', q: '3x - 7 = x + 5 → x = ?', opts: ['4', '5', '6', '7'], ans: 2 },
+      { type: 'mcq', q: 'Chiziqli tenglama yechimlari soni:', opts: ['0', '1', '2', 'Ko\'p'], ans: 1 },
+      { type: 'mcq', q: 'x/7 = 3 → x = ?', opts: ['19', '20', '21', '22'], ans: 2 },
+      { type: 'mcq', q: '(a-b)³ bu yerda o\'rta hadlar soni:', opts: ['1', '2', '3', '4'], ans: 1 },
+      { type: 'mcq', q: '16x² = 64 → x musbat = ?', opts: ['1', '2', '3', '4'], ans: 1 },
+      { type: 'mcq', q: 'x ≥ 3 VA x < 8 → kesma uzunligi:', opts: ['4', '5', '6', '7'], ans: 1 },
+      { type: 'mcq', q: '4(x - 1) = 20 → x = ?', opts: ['5', '6', '7', '8'], ans: 1 },
+      { type: 'mcq', q: 'x² - 25 = 0 → x qiymatlari:', opts: ['x=5', 'x=±5', 'x=25', 'x=±25'], ans: 1 },
+      { type: 'mcq', q: '5x - 4 = 2x + 8 → x = ?', opts: ['3', '4', '5', '6'], ans: 1 },
+      { type: 'mcq', q: 'a²c + ac² = ac(?)', opts: ['a+c', 'a-c', 'ac', 'a²+c'], ans: 0 },
+      { type: 'mcq', q: '|3x| = 12 → x musbat = ?', opts: ['3', '4', '5', '6'], ans: 1 },
+      { type: 'mcq', q: '(a+b)² - (a-b)² = ? a=4,b=2', opts: ['28', '30', '32', '34'], ans: 2 }
+    ]
+  },
+
+  // ===== 2. INGLIZ TILI =====
+  {
+    id: 2, cat: '🇬🇧 INGLIZ TILI', title: 'Fluency Pro', teacher: 'Dr. Johnson', img: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=500', xpReward: 450,
+    lessons: [
+      {
+        id: 1, title: 'Present Tenses', desc: 'Simple va Continuous • 10 savol', xp: 40, video: 'MJeOZ3UfBf8', lessonQuiz: [
+          { type: 'mcq', q: 'He ___ football every Saturday.', opts: ['play', 'plays', 'playing', 'played'], ans: 1 },
+          { type: 'mcq', q: 'They ___ dinner right now.', opts: ['cook', 'cooks', 'are cooking', 'cooked'], ans: 2 },
+          { type: 'mcq', q: 'She ___ to music at the moment.', opts: ['listen', 'listens', 'is listening', 'listened'], ans: 2 },
+          { type: 'mcq', q: 'We ___ English at school.', opts: ['study', 'studies', 'studying', 'studied'], ans: 0 },
+          { type: 'mcq', q: 'Present Continuous uchun signal so\'z:', opts: ['always', 'usually', 'now', 'often'], ans: 2 },
+          { type: 'mcq', q: '"U yozadi" (3rd person):', opts: ['write', 'writes', 'writing', 'written'], ans: 1 },
+          { type: 'mcq', q: 'I ___ my homework every evening.', opts: ['do', 'does', 'doing', 'done'], ans: 0 },
+          { type: 'mcq', q: 'Look! The cat ___ on the sofa.', opts: ['sit', 'sits', 'is sitting', 'sat'], ans: 2 },
+          { type: 'mcq', q: 'Present Simple savol: ___ she like tea?', opts: ['Do', 'Does', 'Is', 'Are'], ans: 1 },
+          { type: 'mcq', q: 'He is ___ his bike.', opts: ['ride', 'rides', 'riding', 'ridden'], ans: 2 }
+        ]
+      },
+      {
+        id: 2, title: 'Past Tenses', desc: 'Simple va Perfect • 15 savol', xp: 55, lessonQuiz: [
+          { type: 'mcq', q: '"speak" Past Simple = ?', opts: ['spoken', 'speak', 'spoke', 'speaks'], ans: 2 },
+          { type: 'mcq', q: 'I ___ the news already.', opts: ['hear', 'heard', 'have heard', 'hearing'], ans: 2 },
+          { type: 'mcq', q: '"buy" Past Simple = ?', opts: ['buyed', 'buys', 'bought', 'buy'], ans: 2 },
+          { type: 'mcq', q: 'She ___ in Paris last year.', opts: ['live', 'lives', 'living', 'lived'], ans: 3 },
+          { type: 'mcq', q: 'Present Perfect bilan ishlatiladigan so\'z:', opts: ['yesterday', 'last week', 'just', 'three days ago'], ans: 2 },
+          { type: 'mcq', q: '"find" Past Simple = ?', opts: ['finded', 'found', 'find', 'finds'], ans: 1 },
+          { type: 'mcq', q: 'Have you ever ___ sushi?', opts: ['eat', 'ate', 'eaten', 'eating'], ans: 2 },
+          { type: 'mcq', q: '"swim" Past Simple = ?', opts: ['swam', 'swum', 'swim', 'swimed'], ans: 0 },
+          { type: 'mcq', q: 'Past Simple signal so\'z:', opts: ['already', 'just', 'ever', 'ago'], ans: 3 },
+          { type: 'mcq', q: 'She ___ the book three times.', opts: ['read', 'has read', 'reads', 'reading'], ans: 1 },
+          { type: 'mcq', q: '"begin" Past Simple = ?', opts: ['began', 'begun', 'begin', 'begins'], ans: 0 },
+          { type: 'mcq', q: 'We ___ (not finish) our project yet.', opts: ['haven\'t finished', 'didn\'t finish', 'don\'t finish', 'not finish'], ans: 0 },
+          { type: 'mcq', q: '"break" Past Simple = ?', opts: ['broken', 'break', 'brok', 'broke'], ans: 3 },
+          { type: 'mcq', q: 'Past Perfect: She ___ left before he arrived.', opts: ['has', 'had', 'was', 'did'], ans: 1 },
+          { type: 'mcq', q: '"lose" Past Simple = ?', opts: ['losed', 'losted', 'lose', 'lost'], ans: 3 }
+        ]
+      },
+      {
+        id: 3, title: 'Future Tenses', desc: 'Will va Going to • 20 savol', xp: 65, lessonQuiz: [
+          { type: 'mcq', q: 'Telefon jiringlayapti. I ___ answer it.', opts: ['am going to', 'will', 'shall', 'would'], ans: 1 },
+          { type: 'mcq', q: '"Will" manfiy shakli qisqartmasi:', opts: ['willn\'t', 'wonnot', 'won\'t', 'wont'], ans: 2 },
+          { type: 'mcq', q: 'She has bought a ticket. She ___ fly to London.', opts: ['will', 'is going to', 'shall', 'would'], ans: 1 },
+          { type: 'mcq', q: 'Future Simple signal so\'z:', opts: ['already', 'yesterday', 'next year', 'just'], ans: 2 },
+          { type: 'mcq', q: '"Will" savol shakli: ___ you help me?', opts: ['Shall', 'Will', 'Are', 'Do'], ans: 1 },
+          { type: 'mcq', q: 'We ___ meet at 6 pm tomorrow. (reja)', opts: ['will', 'are going to', 'shall', 'have'], ans: 1 },
+          { type: 'mcq', q: 'Future Continuous: She ___ working at midnight.', opts: ['will', 'will be', 'is', 'was'], ans: 1 },
+          { type: 'mcq', q: 'I ___ probably pass the exam.', opts: ['am going to', 'will', 'shall', 'have'], ans: 1 },
+          { type: 'mcq', q: '"Shall" qaysi shaxs bilan?', opts: ['3rd person', 'He/She', 'I and We', 'They'], ans: 2 },
+          { type: 'mcq', q: 'By next Monday, I ___ finished the report.', opts: ['will', 'will have', 'am going to', 'shall'], ans: 1 },
+          { type: 'mcq', q: 'Look at the sky! It ___ snow.', opts: ['will', 'is going to', 'shall', 'would'], ans: 1 },
+          { type: 'mcq', q: '"I\'ll" bu nima?', opts: ['I will', 'I shall', 'I would', 'I am'], ans: 0 },
+          { type: 'mcq', q: 'She ___ not going to quit her job.', opts: ['am', 'is', 'are', 'be'], ans: 1 },
+          { type: 'mcq', q: 'Future Perfect: By 2030, they ___ built the bridge.', opts: ['will be', 'will have', 'are going to', 'shall'], ans: 1 },
+          { type: 'mcq', q: '"Unless" = ?', opts: ['if', 'although', 'if not', 'because'], ans: 2 },
+          { type: 'mcq', q: 'Spontan qaror uchun:', opts: ['Going to', 'Will', 'Shall we', 'Have'], ans: 1 },
+          { type: 'mcq', q: 'They ___ going to start a new project.', opts: ['am', 'is', 'are', 'be'], ans: 2 },
+          { type: 'mcq', q: 'Future Continuous: I ___ sleeping at 10 pm.', opts: ['will', 'will be', 'shall', 'am going to'], ans: 1 },
+          { type: 'mcq', q: '"Would" o\'tgan odatni bildiradi, masalan:', opts: ['She will sing', 'She would sing', 'She sings', 'She sang'], ans: 1 },
+          { type: 'mcq', q: 'As soon as + Present Simple = ?', opts: ['O\'tgan', 'Kelajak', 'Hozir', 'Ehtimol'], ans: 1 }
+        ]
+      },
+      {
+        id: 4, title: 'Modal Verbs', desc: 'Can, must, should • 25 savol', xp: 80, lessonQuiz: [
+          { type: 'mcq', q: '"Siz dam olishingiz kerak": You ___ rest.', opts: ['can', 'must', 'might', 'would'], ans: 1 },
+          { type: 'mcq', q: 'Modal verb + qaysi forma:', opts: ['V+s', 'V+ing', 'V1 (bare infinitive)', 'V+ed'], ans: 2 },
+          { type: 'mcq', q: '"U suzolmaydi": He ___ swim.', opts: ['mustn\'t', 'shouldn\'t', 'can\'t', 'wouldn\'t'], ans: 2 },
+          { type: 'mcq', q: '"Ruxsat so\'rash" uchun:', opts: ['must', 'may I', 'should', 'will'], ans: 1 },
+          { type: 'mcq', q: '"Maslahat berish" uchun:', opts: ['must', 'can', 'should', 'might'], ans: 2 },
+          { type: 'mcq', q: 'You ___ be tired after the marathon. (mantiq)', opts: ['might', 'must', 'should', 'can'], ans: 1 },
+          { type: 'mcq', q: '"Could" = ?', opts: ['Can ning o\'tgan zamoni', 'Must ning o\'tgani', 'Will ning o\'tgani', 'Should ning o\'tgani'], ans: 0 },
+          { type: 'mcq', q: 'She ___ be at home now — I\'m not sure.', opts: ['must', 'should', 'might', 'will'], ans: 2 },
+          { type: 'mcq', q: '"Needn\'t" = ?', opts: ['Kerak', 'Kerak emas', 'Mumkin emas', 'Mumkin'], ans: 1 },
+          { type: 'mcq', q: '"Used to" nimani bildiradi?', opts: ['Hozirgi odat', 'O\'tgan odat', 'Kelajak', 'Ehtimol'], ans: 1 },
+          { type: 'mcq', q: 'You ___ eat junk food every day. (maslahat)', opts: ['mustn\'t', 'can\'t', 'shouldn\'t', 'mightn\'t'], ans: 2 },
+          { type: 'mcq', q: '"Dare" modal verb:', opts: ['Majburiyat', 'Botinmoq/jur\'at etmoq', 'Taqiq', 'Ruxsat'], ans: 1 },
+          { type: 'mcq', q: 'Must va have to farqi:', opts: ['Farq yo\'q', 'Must=ichki majburiyat, have to=tashqi', 'Must=kelajak', 'Have to=o\'tgan'], ans: 1 },
+          { type: 'mcq', q: '"Would you like...?" — bu:', opts: ['Taqiq', 'So\'rov/taklif', 'Majburiyat', 'Qobiliyat'], ans: 1 },
+          { type: 'mcq', q: 'She ___ speak when she was 1 year old. (imkon yo\'q)', opts: ['couldn\'t', 'mustn\'t', 'shouldn\'t', 'mightn\'t'], ans: 0 },
+          { type: 'mcq', q: '"Must have done" — bu:', opts: ['Kelajak', 'O\'tgan haqida xulosa', 'Hozir', 'Maslahat'], ans: 1 },
+          { type: 'mcq', q: 'Modal verblar -s qo\'shimchasini oladi?', opts: ['Ha, doim', 'Faqat 3rd person', 'Yo\'q, olmaydi', 'Faqat Past'], ans: 2 },
+          { type: 'mcq', q: '"He should have called" = ?', opts: ['U chaqirdi', 'U chaqirishi kerak edi (lekin chaqirmadi)', 'U chaqiradi', 'U chaqirishi mumkin'], ans: 1 },
+          { type: 'mcq', q: '"Can" ning rasmiy alternativasi:', opts: ['may', 'could', 'might', 'shall'], ans: 0 },
+          { type: 'mcq', q: 'You ___ bring your passport. (zarur)', opts: ['might', 'should', 'must', 'can'], ans: 2 },
+          { type: 'mcq', q: '"Ought to" = ?', opts: ['should kabi maslahat', 'must kabi qat\'iy', 'can kabi qobiliyat', 'would kabi so\'rov'], ans: 0 },
+          { type: 'mcq', q: 'Shall I open the door? — bu qanday gap:', opts: ['Buyruq', 'Taklif/so\'rov', 'Taqiq', 'Ehtimol'], ans: 1 },
+          { type: 'mcq', q: '"You can\'t park here" = ?', opts: ['Maslahat', 'Taqiq', 'Qobiliyat', 'Ruxsat'], ans: 1 },
+          { type: 'mcq', q: '"Might have been" — bu qaysi zamon:', opts: ['Hozir', 'Kelajak', 'O\'tgan ehtimol', 'Present Perfect'], ans: 2 },
+          { type: 'mcq', q: 'Modal verblar infinitiv bilan ishlatiladi. Infinitiv = ?', opts: ['to + V', 'V+ing', 'V+ed', 'V+s'], ans: 0 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 180, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'He ___ his teeth twice a day.', opts: ['brush', 'brushes', 'brushing', 'brushed'], ans: 1 },
+      { type: 'mcq', q: '"think" Past Simple = ?', opts: ['thinked', 'thought', 'think', 'thinks'], ans: 1 },
+      { type: 'mcq', q: 'It\'s cloudy. It ___ rain soon.', opts: ['will', 'is going to', 'has', 'shall'], ans: 1 },
+      { type: 'mcq', q: 'You ___ speed here. (taqiq)', opts: ['should', 'can\'t', 'mustn\'t', 'mightn\'t'], ans: 2 },
+      { type: 'mcq', q: 'We ___ finished the project. (natija)', opts: ['will', 'have', 'are going to', 'had'], ans: 1 },
+      { type: 'mcq', q: '"fly" Past Simple = ?', opts: ['flied', 'flew', 'flown', 'fly'], ans: 1 },
+      { type: 'mcq', q: 'She ___ going to visit her parents.', opts: ['am', 'is', 'are', 'be'], ans: 1 },
+      { type: 'mcq', q: '"Should" = ?', opts: ['Qat\'iy majburiyat', 'Maslahat', 'Taqiq', 'Qobiliyat'], ans: 1 },
+      { type: 'mcq', q: 'I ___ never been to Japan.', opts: ['have', 'had', 'has', 'was'], ans: 0 },
+      { type: 'mcq', q: '"bring" Past Simple = ?', opts: ['bringed', 'brought', 'bring', 'brings'], ans: 1 },
+      { type: 'mcq', q: 'I ___ (just) finish — Will manfiy?', opts: ['willn\'t', 'won\'t', 'wont', 'will no'], ans: 1 },
+      { type: 'mcq', q: 'She has never ___ that film.', opts: ['see', 'saw', 'seen', 'seeing'], ans: 2 },
+      { type: 'mcq', q: '"keep" Past Simple = ?', opts: ['keeped', 'kept', 'keep', 'keeps'], ans: 1 },
+      { type: 'mcq', q: 'Modal verb dan keyin:', opts: ['to+V', 'V+ing', 'V1', 'V+ed'], ans: 2 },
+      { type: 'mcq', q: 'He ___ be at work now. (ehtimol)', opts: ['must', 'should', 'might', 'will'], ans: 2 },
+      { type: 'mcq', q: '"stand" Past Simple = ?', opts: ['stood', 'standed', 'stand', 'stands'], ans: 0 },
+      { type: 'mcq', q: 'By 2025, she ___ graduated.', opts: ['will be', 'will have', 'is going to', 'shall'], ans: 1 },
+      { type: 'mcq', q: 'You ___ exercise more. (maslahat)', opts: ['mustn\'t', 'can\'t', 'should', 'won\'t'], ans: 2 },
+      { type: 'mcq', q: '"fall" Past Simple = ?', opts: ['felled', 'felt', 'fell', 'fall'], ans: 2 },
+      { type: 'mcq', q: 'They ___ not going to move house.', opts: ['am', 'is', 'are', 'be'], ans: 2 },
+      { type: 'mcq', q: 'Past Perfect: had + ?', opts: ['V1', 'V2', 'V3 (past participle)', 'Ving'], ans: 2 },
+      { type: 'mcq', q: '"send" Past Simple = ?', opts: ['sended', 'sent', 'send', 'sends'], ans: 1 },
+      { type: 'mcq', q: 'Going to = ?', opts: ['Spontan qaror', 'Rejalashtirilgan niyat', 'O\'tgan', 'Hozir'], ans: 1 },
+      { type: 'mcq', q: '"Used to" = ?', opts: ['Hozirgi odat', 'O\'tgan davrdagi odat', 'Kelajak', 'Ehtimol'], ans: 1 },
+      { type: 'mcq', q: '"cut" Past Simple = ?', opts: ['cutted', 'cuted', 'cut', 'cuts'], ans: 2 },
+      { type: 'mcq', q: 'Does he ___ coffee? (Present Simple)', opts: ['drinks', 'drink', 'drinking', 'drank'], ans: 1 },
+      { type: 'mcq', q: '"You needn\'t wait" nimani anglatadi?', opts: ['Siz kutishingiz kerak', 'Siz kutmasangiz ham bo\'ladi', 'Siz kuta olmaysiz', 'Siz kutishingiz mumkin'], ans: 1 },
+      { type: 'mcq', q: '"hold" Past Simple = ?', opts: ['holded', 'helled', 'held', 'hold'], ans: 2 },
+      { type: 'mcq', q: 'Could = Can ning ?', opts: ['Kelajagi', 'O\'tgan zamoni', 'Present Perfect', 'Hoziri'], ans: 1 },
+      { type: 'mcq', q: '"hurt" Past Simple = ?', opts: ['hurted', 'herted', 'hurt', 'hurts'], ans: 2 },
+      { type: 'mcq', q: 'Must vs have to: asosiy farq:', opts: ['Farq yo\'q', 'Must=ichki, have to=tashqi bosim', 'Must=kelajak', 'Have to=o\'tgan'], ans: 1 }
+    ]
+  },
+
+  // ===== 3. FIZIKA =====
+  {
+    id: 3, cat: '⚛️ FIZIKA', title: 'Mexanika va Elektr', teacher: 'Prof. Karimov', img: 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=500', xpReward: 550,
+    lessons: [
+      {
+        id: 1, title: 'Mexanika asoslari', desc: 'Kuch va harakat • 10 savol', xp: 50, lessonQuiz: [
+          { type: 'mcq', q: 'F=ma. m=6kg, a=3m/s² → F=?(N)', opts: ['15', '16', '17', '18'], ans: 3 },
+          { type: 'mcq', q: 'v=s/t. s=120m, t=4s → v=?(m/s)', opts: ['28', '29', '30', '31'], ans: 2 },
+          { type: 'mcq', q: 'm=20kg, F=100N → a=?(m/s²)', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: 'Harakat miqdori formulasi:', opts: ['p=mv', 'p=m/v', 'p=ma', 'p=F/m'], ans: 0 },
+          { type: 'mcq', q: 's=v×t. v=15m/s, t=6s → s=?(m)', opts: ['88', '89', '90', '91'], ans: 2 },
+          { type: 'mcq', q: 'Nyuton 3-qonuni:', opts: ['F=ma', 'Harakat miqdori', 'Ta\'sir va reaktsiya', 'Inersiya'], ans: 2 },
+          { type: 'mcq', q: 'm=8kg, g=10m/s² → G=?(N)', opts: ['78', '79', '80', '81'], ans: 2 },
+          { type: 'mcq', q: 'a=F/m. F=90N, m=9kg → a=?(m/s²)', opts: ['8', '9', '10', '11'], ans: 2 },
+          { type: 'mcq', q: 'Tezlik birligi:', opts: ['m/s²', 'N', 'kg', 'm/s'], ans: 3 },
+          { type: 'mcq', q: 's=120m, v=40m/s → t=?(s)', opts: ['2', '3', '4', '5'], ans: 1 }
+        ]
+      },
+      {
+        id: 2, title: 'Termodinamika', desc: 'Issiqlik va harorat • 15 savol', xp: 60, lessonQuiz: [
+          { type: 'mcq', q: 'Q=mcΔT. m=3kg, c=400, ΔT=5 → Q=?(J)', opts: ['5999', '6000', '6001', '6002'], ans: 1 },
+          { type: 'mcq', q: '200°C = ? Kelvin', opts: ['472', '473', '474', '475'], ans: 1 },
+          { type: 'mcq', q: 'T=350K = ?°C', opts: ['76', '77', '78', '79'], ans: 1 },
+          { type: 'mcq', q: 'Absolyut nol (0 Kelvin) Selsiy shkalasida:', opts: ['-100°C', '-173°C', '-273°C', '-373°C'], ans: 2 },
+          { type: 'mcq', q: 'Q=12000J, m=3kg, c=200 → ΔT=?', opts: ['18', '19', '20', '21'], ans: 2 },
+          { type: 'mcq', q: 'Issiqlik almashinuvi usuli (suyuqlik/gaz):', opts: ['O\'tkazuvchanlik', 'Konveksiya', 'Nurlanish', 'Diffuziya'], ans: 1 },
+          { type: 'mcq', q: 'Suv solishtirma issiqlik sig\'imi J/(kg°C):', opts: ['420', '2100', '4200', '8400'], ans: 2 },
+          { type: 'mcq', q: 'Qattiq jism isitishda harorat:', opts: ['O\'zgarmaydi', 'Kamayadi', 'Oshadi', 'Sifirga boradi'], ans: 2 },
+          { type: 'mcq', q: 'Boyl-Mariott qonuni: PV = ?', opts: ['const', 'P/V', 'P+V', '0'], ans: 0 },
+          { type: 'mcq', q: 'Q=mcΔT. Q=8000J, m=2kg, ΔT=20 → c=?', opts: ['198', '199', '200', '201'], ans: 2 },
+          { type: 'mcq', q: 'Nur (nurlanish) orqali issiqlik:', opts: ['Faqat suyuqlikda', 'Faqat gazda', 'Hamma muhitda', 'Vakuumda ham'], ans: 3 },
+          { type: 'mcq', q: '27°C = ? Kelvin', opts: ['299', '300', '301', '302'], ans: 1 },
+          { type: 'mcq', q: 'Bug\'lanish — bu:', opts: ['Sovish', 'Suyuqlikdan gazga o\'tish', 'Qattiqdan suyuqqa', 'Qattiqdan gazga'], ans: 1 },
+          { type: 'mcq', q: 'Termometr qaysi tamoyilga asoslangan?', opts: ['Nyuton qonuni', 'Issiqlik kengayishi', 'Faradey qonuni', 'Om qonuni'], ans: 1 },
+          { type: 'mcq', q: 'ΔT=Q/(mc). Q=15000J, m=5kg, c=300 → ΔT=?', opts: ['8', '9', '10', '11'], ans: 2 }
+        ]
+      },
+      {
+        id: 3, title: 'Elektr asoslari', desc: 'Tok va kuchlanish • 20 savol', xp: 70, lessonQuiz: [
+          { type: 'mcq', q: 'I=U/R. U=36V, R=9Ω → I=?(A)', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'U=IR. I=4A, R=6Ω → U=?(V)', opts: ['22', '23', '24', '25'], ans: 2 },
+          { type: 'mcq', q: 'R=U/I. U=30V, I=6A → R=?(Ω)', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: 'P=UI. U=110V, I=4A → P=?(W)', opts: ['438', '439', '440', '441'], ans: 2 },
+          { type: 'mcq', q: 'R1=8Ω, R2=12Ω ketma-ket → R=?(Ω)', opts: ['18', '19', '20', '21'], ans: 2 },
+          { type: 'mcq', q: 'Parallelda ulanganda kuchlanish:', opts: ['Qo\'shiladi', 'Teng', 'Kamayadi', '0'], ans: 1 },
+          { type: 'mcq', q: 'W=Pt. P=500W, t=4s → W=?(J)', opts: ['1998', '1999', '2000', '2001'], ans: 2 },
+          { type: 'mcq', q: 'R1=4Ω, R2=4Ω parallel → R=?(Ω)', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: 'Ohm qonuni:', opts: ['I=U+R', 'I=U-R', 'I=U/R', 'I=U×R'], ans: 2 },
+          { type: 'mcq', q: 'I=5A, t=8s → q=?(Kl)', opts: ['38', '39', '40', '41'], ans: 2 },
+          { type: 'mcq', q: 'P=400W, U=200V → I=?(A)', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: 'U=100V, R=25Ω → I=?(A)', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'Elektr energiya birligi SI da:', opts: ['Vatt', 'Amper', 'Joule', 'Volt'], ans: 2 },
+          { type: 'mcq', q: '1 kVt·soat = ? Joule', opts: ['360000', '3600000', '36000', '36'], ans: 1 },
+          { type: 'mcq', q: 'Ketma-ket ulashda tok:', opts: ['Teng', 'Qo\'shiladi', 'Kamayadi', '0'], ans: 0 },
+          { type: 'mcq', q: 'P=I²R. I=3A, R=10Ω → P=?(W)', opts: ['88', '89', '90', '91'], ans: 2 },
+          { type: 'mcq', q: 'Supero\'tkazuvchanlik nima?', opts: ['Katta qarshilik', 'Nol qarshilik', 'Cheksiz qarshilik', 'O\'zgaruvchan'], ans: 1 },
+          { type: 'mcq', q: 'U=IR. I=6A, R=7Ω → U=?(V)', opts: ['40', '41', '42', '43'], ans: 2 },
+          { type: 'mcq', q: 'Sigorta vazifasi:', opts: ['Tok kuchaytirish', 'Kuchlanish oshirish', 'Haddan oshiq tokdan himoya', 'Qarshilik kamaytirish'], ans: 2 },
+          { type: 'mcq', q: 'R=U/I. U=48V, I=8A → R=?(Ω)', opts: ['4', '5', '6', '7'], ans: 2 }
+        ]
+      },
+      {
+        id: 4, title: 'Optika', desc: "Yorug'lik qonunlari • 25 savol", xp: 85, lessonQuiz: [
+          { type: 'mcq', q: "Yorug'lik vakuumda tezligi (m/s):", opts: ['3×10⁶', '3×10⁷', '3×10⁸', '3×10⁹'], ans: 2 },
+          { type: 'mcq', q: "Tushish burchagi = qaytish burchagi — bu qaysi qonun?", opts: ['Sinish', 'Qaytish', 'Difraksiya', 'Interferensiya'], ans: 1 },
+          { type: 'mcq', q: 'D=1/F. F=0.4m → D=?(dioptri)', opts: ['2', '2.5', '3', '3.5'], ans: 1 },
+          { type: 'mcq', q: "Ko'rinma spektr to'lqin uzunligi:", opts: ['100-300nm', '400-700nm', '700-1000nm', '1000-3000nm'], ans: 1 },
+          { type: 'mcq', q: "n=c/v. c=3×10⁸, n=2 → v=?(×10⁸ m/s)", opts: ['1', '1.5', '2', '2.5'], ans: 1 },
+          { type: 'mcq', q: "Prizmadan eng kam siniladigan nur:", opts: ['Binafsha', 'Ko\'k', 'Yashil', 'Qizil'], ans: 3 },
+          { type: 'mcq', q: "To'plash linzasi nimani bildiradi?", opts: ["Nurlarni tarqatadi", "Nurlarni yig'adi", "Nurni yo'qotadi", "Nurni qaytaradi"], ans: 1 },
+          { type: 'mcq', q: 'n=c/v. c=3×10⁸, v=1×10⁸ → n=?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: "Foton energiyasi formulasi:", opts: ['E=mc²', 'E=hν', 'E=qU', 'E=mv²/2'], ans: 1 },
+          { type: 'mcq', q: 'M = v/u. u=5cm, v=15cm → M=?', opts: ['1', '2', '3', '4'], ans: 2 },
+          { type: 'mcq', q: "Interferensiya deb nimaga aytiladi?", opts: ["Bir nur sinishi", "Ikki kogerent to'lqin ustma-ust tushishi", "Nur qaytishi", "Difraksiya"], ans: 1 },
+          { type: 'mcq', q: 'T=1/f. f=25Hz → T=?(s)', opts: ['0.02', '0.04', '0.06', '0.08'], ans: 1 },
+          { type: 'mcq', q: "Ultrabinafsha nurlar ko'zga:", opts: ["Ko'rinadi", "Ko'rinmaydi", "Infraqizil", "Rentgen"], ans: 1 },
+          { type: 'mcq', q: "Lazer nuri xususiyati:", opts: ['Tarqoq', 'Kogerent va monoxromatik', 'Ko\'p rangli', 'Sust'], ans: 1 },
+          { type: 'mcq', q: "Miop (qisqa ko'rlik) uchun linza:", opts: ["Yig'uvchi", "Tarqatuvchi", "Plano-konveks", "Prizmatik"], ans: 1 },
+          { type: 'mcq', q: "Rentgenni kim kashf etgan?", opts: ['Nyuton', 'Faraday', 'Röntgen', 'Planck'], ans: 2 },
+          { type: 'mcq', q: 'T=1/f. f=200Hz → T=?(s)', opts: ['0.005', '0.01', '0.02', '0.04'], ans: 0 },
+          { type: 'mcq', q: "Qizil + Yashil = ?", opts: ['Sariq', 'Zangori', 'Binafsha', 'To\'q qizil'], ans: 0 },
+          { type: 'mcq', q: "1 yorug'lik yili ≈ ? km", opts: ['9.46×10¹²', '9.46×10¹³', '9.46×10¹⁴', '9.46×10¹⁵'], ans: 0 },
+          { type: 'mcq', q: "To'liq ichki qaytish qachon?", opts: ['Har doim', 'Kritik burchakdan katta burchakda', 'Har qanday burchakda', 'Hech qachon'], ans: 1 },
+          { type: 'mcq', q: "Gipermeyrop (uzoq ko'rlik) uchun:", opts: ["Tarqatuvchi linza", "Yig'uvchi linza", "Prizma", "Ko'zgu"], ans: 1 },
+          { type: 'mcq', q: 'n=c/v. n=1.6, c=3×10⁸ → v=?(×10⁸)', opts: ['1.5', '1.75', '1.875', '2'], ans: 2 },
+          { type: 'mcq', q: "Difraksiya — bu:", opts: ["Nur qaytishi", "To'lqinning to'siq chetidan egilishi", "Sinish", "Interferensiya"], ans: 1 },
+          { type: 'mcq', q: "Plank konstantasi taxminiy qiymati:", opts: ['6.63×10⁻³⁴', '9.1×10⁻³¹', '1.6×10⁻¹⁹', '6.02×10²³'], ans: 0 },
+          { type: 'mcq', q: "Fotoeffekt kashf etgan:", opts: ['Nyuton', 'Faraday', 'Gerts', 'Eynshteyn'], ans: 3 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 200, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'F=ma. m=5kg, a=6m/s² → F=?(N)', opts: ['28', '29', '30', '31'], ans: 2 },
+      { type: 'mcq', q: 'I=U/R. U=30V, R=5Ω → I=?(A)', opts: ['4', '5', '6', '7'], ans: 2 },
+      { type: 'mcq', q: "Yorug'lik vakuumda tezligi:", opts: ['3×10⁶', '3×10⁸', '3×10¹⁰', '3×10⁴'], ans: 1 },
+      { type: 'mcq', q: 'Q=mcΔT. m=2kg, c=500, ΔT=8 → Q=?(J)', opts: ['7998', '7999', '8000', '8001'], ans: 2 },
+      { type: 'mcq', q: 'Ohm qonunida I, U, R orasidagi munosabat:', opts: ['I=U+R', 'I=U-R', 'I=U/R', 'I=U×R'], ans: 2 },
+      { type: 'mcq', q: 'v=s/t. s=300m, t=15s → v=?(m/s)', opts: ['18', '19', '20', '21'], ans: 2 },
+      { type: 'mcq', q: 'P=UI. U=220V, I=3A → P=?', opts: ['440W', '660W', '880W', '550W'], ans: 1 },
+      { type: 'mcq', q: 'G=mg. m=7kg, g=10m/s² → G=?(N)', opts: ['68', '69', '70', '71'], ans: 2 },
+      { type: 'mcq', q: '50°C = ? Kelvin', opts: ['322', '323', '324', '325'], ans: 1 },
+      { type: 'mcq', q: 'R1=6Ω, R2=4Ω ketma-ket → R=?(Ω)', opts: ['8', '9', '10', '11'], ans: 2 },
+      { type: 'mcq', q: "Yig'uvchi linza xususiyati:", opts: ["Nurlarni tarqatadi", "Nurlarni markazga to'playdi", "Nurni yo'qotadi", "Nur kamaytiradi"], ans: 1 },
+      { type: 'mcq', q: 'U=IR. I=5A, R=9Ω → U=?(V)', opts: ['43', '44', '45', '46'], ans: 2 },
+      { type: 'mcq', q: 'Nyuton 2-qonuni:', opts: ['F=ma', 'F=m/a', 'a=F+m', 'm=F+a'], ans: 0 },
+      { type: 'mcq', q: 'P=W/t. W=900J, t=3s → P=?(W)', opts: ['298', '299', '300', '301'], ans: 2 },
+      { type: 'mcq', q: "Dispersion — bu:", opts: ["Nur qaytishi", "Nur sinishi", "Ranglarning ajralishi", "Interferensiya"], ans: 2 },
+      { type: 'mcq', q: 'n=c/v. c=3×10⁸, v=2×10⁸ → n=?', opts: ['1', '1.5', '2', '2.5'], ans: 1 },
+      { type: 'mcq', q: 'Absolyut nol temperatura:', opts: ['0°C', '-100°C', '-273°C', '100K'], ans: 2 },
+      { type: 'mcq', q: 'q=It. I=7A, t=5s → q=?(Kl)', opts: ['33', '34', '35', '36'], ans: 2 },
+      { type: 'mcq', q: "To'liq ichki qaytish shartи:", opts: ['Har doim', 'Kritik burchak oshganda', 'Normal tushganda', 'Hech qachon'], ans: 1 },
+      { type: 'mcq', q: 'a=F/m. F=60N, m=12kg → a=?(m/s²)', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: 'Konveksiya:', opts: ['Qattiq jismda', 'Suyuqlik va gazda', 'Nurlanish orqali', 'Faqat metalda'], ans: 1 },
+      { type: 'mcq', q: 'D=1/F. F=0.2m → D=?(dioptri)', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: "Rentgenni kim kashf etdi?", opts: ['Nyuton', 'Röntgen', 'Faraday', 'Planck'], ans: 1 },
+      { type: 'mcq', q: 'T=1/f. f=50Hz → T=?(s)', opts: ['0.01', '0.02', '0.03', '0.04'], ans: 1 },
+      { type: 'mcq', q: "Og'irlik kuchi formulasi:", opts: ['G=m/g', 'G=mg', 'G=m+g', 'G=m-g'], ans: 1 },
+      { type: 'mcq', q: 'W=Pt. P=300W, t=6s → W=?(J)', opts: ['1798', '1799', '1800', '1801'], ans: 2 },
+      { type: 'mcq', q: 'Parallel ulanishda kuchlanish:', opts: ['Qo\'shiladi', 'Teng bo\'ladi', 'Kamayadi', '0 bo\'ladi'], ans: 1 },
+      { type: 'mcq', q: 'ΔT=Q/(mc). Q=12000J, m=4kg, c=150 → ΔT=?', opts: ['18', '19', '20', '21'], ans: 2 },
+      { type: 'mcq', q: 'Plank konstantasi:', opts: ['6.63×10⁻³⁴', '9.1×10⁻³¹', '1.6×10⁻¹⁹', '3×10⁸'], ans: 0 },
+      { type: 'mcq', q: 'R=U/I. U=60V, I=12A → R=?(Ω)', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: "Miop (qisqa ko'rlik):", opts: ["Uzoqni ko'rmaslik", "Yaqinni ko'rmaslik", "Rangsizlik", "Astigmatizm"], ans: 0 }
+    ]
+  },
+
+  // ===== 4. KIMYO =====
+  {
+    id: 4, cat: '🧪 KIMYO', title: 'Organik Kimyo', teacher: 'Dr. Nazarova', img: 'https://images.unsplash.com/photo-1518152006812-edab29b069ac?w=500', xpReward: 480,
+    lessons: [
+      {
+        id: 1, title: 'Organik birikma asoslari', desc: 'Uglevodorodlar • 10 savol', xp: 45, lessonQuiz: [
+          { type: 'mcq', q: 'Uglerod elektronlari soni:', opts: ['4', '5', '6', '7'], ans: 2 },
+          { type: 'mcq', q: 'Organik birikmalarda majburiy element:', opts: ['O', 'N', 'C', 'H'], ans: 2 },
+          { type: 'mcq', q: 'CH₄ nomi:', opts: ['Etan', 'Propan', 'Metan', 'Butan'], ans: 2 },
+          { type: 'mcq', q: 'C₂H₆ nomi:', opts: ['Metan', 'Etan', 'Propan', 'Butan'], ans: 1 },
+          { type: 'mcq', q: 'Uglevodorod — bu:', opts: ['Faqat C', 'Faqat H', 'C va H birga', 'C, H va O'], ans: 2 },
+          { type: 'mcq', q: 'Organik kimyo asoschisi:', opts: ['Berzelius', 'Vöhler', 'Mendeleev', 'Lavuaze'], ans: 1 },
+          { type: 'mcq', q: 'C₃H₈ nomi:', opts: ['Propan', 'Butan', 'Pentan', 'Getan'], ans: 0 },
+          { type: 'mcq', q: 'Uglerod-uglerod bog\' turi:', opts: ['Ionli', 'Kovalent', 'Metall', 'Van-der-Vaals'], ans: 1 },
+          { type: 'mcq', q: 'C₄H₁₀ nomi:', opts: ['Metan', 'Propan', 'Butan', 'Pentan'], ans: 2 },
+          { type: 'mcq', q: 'Organik birikma belgisi:', opts: ['Faqat ionli bog\'', 'C atomi majburiy', 'Metalllar', 'Tuzlar'], ans: 1 }
+        ]
+      },
+      {
+        id: 2, title: 'Alkanlar', desc: 'Metandan oktangacha • 15 savol', xp: 55, lessonQuiz: [
+          { type: 'mcq', q: 'Alkan umumiy formulasi:', opts: ['CₙH₂ₙ', 'CₙH₂ₙ₊₂', 'CₙH₂ₙ₋₂', 'CₙHₙ'], ans: 1 },
+          { type: 'mcq', q: 'Heptan C₇H₁₆ — bu qaysi guruh?', opts: ['Alken', 'Alkin', 'Alkan', 'Aromatik'], ans: 2 },
+          { type: 'mcq', q: 'CH₄ + 2O₂ → CO₂ + 2H₂O — bu:', opts: ['Qo\'shilish', 'Yonish', 'O\'rinbosish', 'Parchalanish'], ans: 1 },
+          { type: 'mcq', q: 'n=4 (butan) uchun H soni:', opts: ['8', '9', '10', '11'], ans: 2 },
+          { type: 'mcq', q: 'Alkan nomidagi qo\'shimcha:', opts: ['-en', '-in', '-an', '-ol'], ans: 2 },
+          { type: 'mcq', q: 'Tabiiy gaz tarkibida asosiy alkan:', opts: ['Etan', 'Propan', 'Butan', 'Metan'], ans: 3 },
+          { type: 'mcq', q: 'n=6 (geksan) — H soni:', opts: ['12', '13', '14', '15'], ans: 2 },
+          { type: 'mcq', q: 'Alkanlar suvda:', opts: ['Yaxshi eriydi', 'Sekin eriydi', 'Erimaydi', 'Portlaydi'], ans: 2 },
+          { type: 'mcq', q: 'Alkan galogenlanishi — bu qaysi reaksiya?', opts: ['Qo\'shilish', 'O\'rinbosish', 'Parchalanish', 'Birikish'], ans: 1 },
+          { type: 'mcq', q: 'Oktan C₈H₁₈ — benzindagi oktan soni nimani ko\'rsatadi?', opts: ['Zichlik', 'Kaloriylik', 'Portlash qarshiligi', 'Rangi'], ans: 2 },
+          { type: 'mcq', q: 'n=5 (pentan) — H soni:', opts: ['10', '11', '12', '13'], ans: 2 },
+          { type: 'mcq', q: 'Alkanlar fizik holati: metan, etan — ...', opts: ['Qattiq', 'Suyuq', 'Gaz', 'Plazma'], ans: 2 },
+          { type: 'mcq', q: 'Izomeria nimani bildiradi?', opts: ['Turli formulalar', 'Bir formula, turli tuzilish', 'Bir tuzilish', 'Turli massalar'], ans: 1 },
+          { type: 'mcq', q: 'Propan C₃H₈ → H soni:', opts: ['6', '7', '8', '9'], ans: 2 },
+          { type: 'mcq', q: 'Alkan kimyoviy faolligi:', opts: ['Juda yuqori', 'O\'rtacha', 'Past (nisbatan barqaror)', 'Portlovchi'], ans: 2 }
+        ]
+      },
+      {
+        id: 3, title: 'Alkenlar va Alkinlar', desc: "Qo'sh va uch bog'lar • 20 savol", xp: 65, lessonQuiz: [
+          { type: 'mcq', q: 'Alken umumiy formulasi:', opts: ['CₙH₂ₙ₊₂', 'CₙH₂ₙ', 'CₙH₂ₙ₋₂', 'CₙHₙ'], ans: 1 },
+          { type: 'mcq', q: 'Etilen (eten) formulasi:', opts: ['C₂H₆', 'C₂H₄', 'C₂H₂', 'C₃H₆'], ans: 1 },
+          { type: 'mcq', q: 'Alkin nomi qo\'shimchasi:', opts: ['-an', '-en', '-in', '-ol'], ans: 2 },
+          { type: 'mcq', q: 'Atsetilen C₂H₂ — bog\' turi:', opts: ['Oddiy', 'Qo\'sh', 'Uch', 'Koordinatsion'], ans: 2 },
+          { type: 'mcq', q: 'Alken qo\'shilish reaksiyasi: C₂H₄ + Br₂ → ?', opts: ['C₂H₄Br₂', 'C₂H₄+Br', 'C₂H₅Br', 'C₂HBr'], ans: 0 },
+          { type: 'mcq', q: 'Propen (alken) formulasi:', opts: ['C₃H₈', 'C₃H₆', 'C₃H₄', 'C₃H₂'], ans: 1 },
+          { type: 'mcq', q: 'Alken nomi qo\'shimchasi:', opts: ['-an', '-en', '-in', '-ol'], ans: 1 },
+          { type: 'mcq', q: 'Polietilen qayerdan olinadi?', opts: ['Metandan', 'Etilenden (etenden)', 'Propandan', 'Butandan'], ans: 1 },
+          { type: 'mcq', q: 'Alkin formulasi CₙH(2n-2). n=3 → H soni:', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'Gidrogenlanish (gidroliz emas) nimani bildiradi?', opts: ['H₂ ajralishi', 'H₂ qo\'shilishi', 'O₂ qo\'shilishi', 'Cl₂ qo\'shilishi'], ans: 1 },
+          { type: 'mcq', q: 'Atsetilen + brom suvi reaksiyasi:', opts: ['Rangsizlanadi', 'Ko\'k bo\'ladi', 'Qizil bo\'ladi', 'O\'zgarmaydi'], ans: 0 },
+          { type: 'mcq', q: 'Buten (alken) formulasi:', opts: ['C₄H₁₀', 'C₄H₈', 'C₄H₆', 'C₄H₄'], ans: 1 },
+          { type: 'mcq', q: 'Markovnikov qoidasi qaysi reaksiyaga?', opts: ['Yonish', 'Qo\'shilish', 'O\'rinbosish', 'Parchalanish'], ans: 1 },
+          { type: 'mcq', q: 'Polimerizatsiya — bu:', opts: ['Polimer ajralishi', 'Monomerdan polimer hosil bo\'lishi', 'Gidroliz', 'Oksidlanish'], ans: 1 },
+          { type: 'mcq', q: 'Penten (alken) formulasi:', opts: ['C₅H₁₂', 'C₅H₁₀', 'C₅H₈', 'C₅H₆'], ans: 1 },
+          { type: 'mcq', q: 'Etilen sanoatda nimadan olinadi?', opts: ['Neftni parchalashdan', 'Havadan', 'Suvdan', 'Tuzdan'], ans: 0 },
+          { type: 'mcq', q: 'Alken va alkin farqi:', opts: ['Formulada farq yo\'q', 'Alken=qo\'sh bog\', alkin=uch bog\'', 'Bir xil', 'Alkan=qo\'sh, alken=uch'], ans: 1 },
+          { type: 'mcq', q: 'Atsetilen sanoatiy ahamiyati:', opts: ['Gaz pechka', 'Payvandlash', 'Ichimlik', 'Oziq-ovqat'], ans: 1 },
+          { type: 'mcq', q: 'Geksin (alkin) n=6 → H soni:', opts: ['9', '10', '11', '12'], ans: 1 },
+          { type: 'mcq', q: 'PVC (polivinilxlorid) qayerdan?', opts: ['Vinilxloriddan', 'Etilenden', 'Propanden', 'Metandan'], ans: 0 }
+        ]
+      },
+      {
+        id: 4, title: 'Benzol va aromatiklar', desc: 'Halqali birikmalar • 25 savol', xp: 80, lessonQuiz: [
+          { type: 'mcq', q: 'Benzol molekulyar formulasi:', opts: ['C₆H₁₂', 'C₆H₁₀', 'C₆H₆', 'C₆H₁₄'], ans: 2 },
+          { type: 'mcq', q: 'Benzol tuzilishini kim taklif qildi?', opts: ['Berzelius', 'Kekule', 'Faraday', 'Lavuaze'], ans: 1 },
+          { type: 'mcq', q: 'Benzol mol massasi (C=12, H=1):', opts: ['76', '77', '78', '79'], ans: 2 },
+          { type: 'mcq', q: 'Toluol = benzol + qaysi guruh?', opts: ['C₂H₅', 'CH₃', 'C₃H₇', 'H'], ans: 1 },
+          { type: 'mcq', q: 'Benzol nitrolash mahsuloti:', opts: ['Fenol', 'Anilin', 'Nitrobenzol', 'Xlorbenzol'], ans: 2 },
+          { type: 'mcq', q: 'Fenol formulasi:', opts: ['C₆H₅NH₂', 'C₆H₅Cl', 'C₆H₅OH', 'C₆H₆'], ans: 2 },
+          { type: 'mcq', q: 'Aromatik xalqadagi C atomlari soni:', opts: ['4', '5', '6', '7'], ans: 2 },
+          { type: 'mcq', q: 'Toluol mol massasi (C=12, H=1):', opts: ['90', '91', '92', '93'], ans: 2 },
+          { type: 'mcq', q: 'Naftalen formulasi:', opts: ['C₁₀H₈', 'C₈H₁₀', 'C₁₂H₁₀', 'C₁₀H₁₀'], ans: 0 },
+          { type: 'mcq', q: 'Benzol suvda:', opts: ['Yaxshi eriydi', 'Oz eriydi', 'Erimaydi', 'Portlaydi'], ans: 2 },
+          { type: 'mcq', q: 'Anilin formulasi:', opts: ['C₆H₅OH', 'C₆H₅Cl', 'C₆H₅CH₃', 'C₆H₅NH₂'], ans: 3 },
+          { type: 'mcq', q: 'Ksilol = dimetilbenzol — necha xil izomeri bor?', opts: ['1', '2', '3', '4'], ans: 2 },
+          { type: 'mcq', q: 'Benzol qayerdan sanoatda olinadi?', opts: ['Faqat neftdan', 'Ko\'mir va neftdan', 'Havadan', 'Suvdan'], ans: 1 },
+          { type: 'mcq', q: 'Aromatik birikma — bu:', opts: ['Xushbo\'y hid chiqaradigan', 'Benzol xalkasiga ega', 'Faqat gaz holida', 'Metall'], ans: 1 },
+          { type: 'mcq', q: 'Benzol yonish reaksiyasi mahsulotlari:', opts: ['CO+H₂O', 'CO₂+H₂O', 'CH₄+O₂', 'C+H₂'], ans: 1 },
+          { type: 'mcq', q: 'Etilbenzol C₈H₁₀ → H soni:', opts: ['8', '9', '10', '11'], ans: 2 },
+          { type: 'mcq', q: 'Benzol halqasiga xos reaksiya:', opts: ['Faqat qo\'shilish', 'Ko\'proq o\'rinbosish', 'Faqat parchalanish', 'Birikish'], ans: 1 },
+          { type: 'mcq', q: 'DDT — bu:', opts: ['Dori', 'Oziq-ovqat qo\'shimchasi', 'Zaharli insektitsid', 'Parfyum'], ans: 2 },
+          { type: 'mcq', q: 'Benzoldan stirol olish:', opts: ['Stirol=C₆H₅CH=CH₂', 'Stirol=C₆H₆', 'Stirol=C₆H₅Cl', 'Stirol=C₆H₅NH₂'], ans: 0 },
+          { type: 'mcq', q: 'Naftalen C₁₀H₈ — bu nechta xalqa?', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: 'Benzolning Kekule formulasida:', opts: ['3 ta oddiy bog\'', '3 ta qo\'sh bog\'', 'Almashinib turadigan bog\'lar', 'Uch bog\'lar'], ans: 2 },
+          { type: 'mcq', q: 'Fenol suvga nisbatan:', opts: ['Kislota xossasi bor', 'Asos xossasi bor', 'Neytral', 'Metallga o\'xshash'], ans: 0 },
+          { type: 'mcq', q: 'Benzol xlori — xlorbenzol. Formulasi:', opts: ['C₆H₅Cl', 'C₆H₄Cl₂', 'C₆H₅OH', 'C₆H₅NH₂'], ans: 0 },
+          { type: 'mcq', q: 'Polistirol qayerdan olinadi?', opts: ['Benzoldan', 'Stiroldan', 'Toluoldan', 'Metandan'], ans: 1 },
+          { type: 'mcq', q: 'Aromatik birikmalardagi C-H bog\' soni (benzolda):', opts: ['4', '5', '6', '7'], ans: 2 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 170, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'Metan C₁H₄ — H soni:', opts: ['3', '4', '5', '6'], ans: 1 },
+      { type: 'mcq', q: 'Alkan formulasi:', opts: ['CₙH₂ₙ', 'CₙH₂ₙ₊₂', 'CₙH₂ₙ₋₂', 'CₙHₙ'], ans: 1 },
+      { type: 'mcq', q: 'Etilen C₂H₄ — bu qaysi guruh?', opts: ['Alkan', 'Alken', 'Alkin', 'Aromatik'], ans: 1 },
+      { type: 'mcq', q: 'Benzol C₆H₆ — mol massasi:', opts: ['76', '77', '78', '79'], ans: 2 },
+      { type: 'mcq', q: 'Organik kimyo nimani o\'rganadi?', opts: ['Metallar', 'C birikmalari', 'Suvlar', 'Gazlar'], ans: 1 },
+      { type: 'mcq', q: 'Propan C₃H₈ — H soni:', opts: ['6', '7', '8', '9'], ans: 2 },
+      { type: 'mcq', q: 'Alkin formulasi:', opts: ['CₙH₂ₙ₊₂', 'CₙH₂ₙ', 'CₙH₂ₙ₋₂', 'CₙHₙ'], ans: 2 },
+      { type: 'mcq', q: 'Pentan C₅H₁₂ — H soni:', opts: ['10', '11', '12', '13'], ans: 2 },
+      { type: 'mcq', q: 'Atsetilen bog\' turi:', opts: ['Oddiy', 'Qo\'sh', 'Uch', 'Koordinatsion'], ans: 2 },
+      { type: 'mcq', q: 'Toluol — bu:', opts: ['Monometilbenzol', 'Dimetilbenzol', 'Trimetilbenzol', 'Xlorobenzol'], ans: 0 },
+      { type: 'mcq', q: 'Polimerizatsiya:', opts: ['Polimer ajralishi', 'Monomerdan polimer', 'Oksidlanish', 'Gidroliz'], ans: 1 },
+      { type: 'mcq', q: 'Oktan C₈H₁₈ — H soni:', opts: ['16', '17', '18', '19'], ans: 2 },
+      { type: 'mcq', q: 'Benzol tuzilishini kim tushuntirdi?', opts: ['Berzelius', 'Faraday', 'Kekule', 'Nyuton'], ans: 2 },
+      { type: 'mcq', q: 'Buten C₄H₈ — bu qaysi guruh?', opts: ['Alkan', 'Alken', 'Alkin', 'Aromatik'], ans: 1 },
+      { type: 'mcq', q: 'Fenol qanday modda?', opts: ['Asosli', 'Kislotali', 'Neytral', 'Tuz'], ans: 1 },
+      { type: 'mcq', q: 'Heptan C₇H₁₆ — H soni:', opts: ['14', '15', '16', '17'], ans: 2 },
+      { type: 'mcq', q: 'Metan yonish reaksiyasi:', opts: ['CH₄+O₂→CO+H₂O', 'CH₄+2O₂→CO₂+2H₂O', 'CH₄+H₂O→CO+H₂', 'CH₄+Cl₂'], ans: 1 },
+      { type: 'mcq', q: 'Atsetilen C₂H₂ — H soni:', opts: ['1', '2', '3', '4'], ans: 1 },
+      { type: 'mcq', q: 'Tabiiy gaz asosan:', opts: ['Etan', 'Propan', 'Metan', 'Butan'], ans: 2 },
+      { type: 'mcq', q: 'Naftalen nechi xalqali aromatik birikma?', opts: ['1', '2', '3', '4'], ans: 1 },
+      { type: 'mcq', q: 'Alkan kimyoviy xossasi:', opts: ['Juda faol', 'Nisbatan barqaror', 'Portlovchi', 'Kislotali'], ans: 1 },
+      { type: 'mcq', q: 'Geksin C₆H₁₀ — bu qaysi guruh?', opts: ['Alkan', 'Alken', 'Alkin', 'Aromatik'], ans: 2 },
+      { type: 'mcq', q: 'Anilin bo\'yoq sanoatida ishlatiladi — bu qanday modda?', opts: ['Spirt', 'Fenol', 'Aromatik amin', 'Kislota'], ans: 2 },
+      { type: 'mcq', q: 'Uglerod valentligi:', opts: ['2', '3', '4', '5'], ans: 2 },
+      { type: 'mcq', q: 'Izomeria — bu:', opts: ['Bir formula, turli tuzilish', 'Bir tuzilish, bir formula', 'Turli formulalar', 'Turli massalar'], ans: 0 },
+      { type: 'mcq', q: 'Geksan C₆H₁₄ — bu qaysi guruh?', opts: ['Alken', 'Alkin', 'Alkan', 'Aromatik'], ans: 2 },
+      { type: 'mcq', q: 'Markovnikov qoidasi — qaysi reaksiya?', opts: ['Parchalanish', 'Qo\'shilish', 'O\'rinbosish', 'Oksidlanish'], ans: 1 },
+      { type: 'mcq', q: 'Propen C₃H₆ — bu qaysi guruh?', opts: ['Alkan', 'Alken', 'Alkin', 'Aromatik'], ans: 1 },
+      { type: 'mcq', q: 'Benzolda o\'rinbosish ustun, qo\'shilish kam — sabab:', opts: ['Aromatik barqarorlik', 'Kichik molekula', 'Ko\'p H', 'Hidi'], ans: 0 },
+      { type: 'mcq', q: 'Naftalen C₁₀H₈ — H soni:', opts: ['6', '7', '8', '9'], ans: 2 },
+      { type: 'mcq', q: 'Benzoldan kimyo sanoatida:', opts: ['Faqat boya', 'Dorilar, boyalar, plastmassa', 'Faqat yoqilg\'i', 'Oziq-ovqat'], ans: 1 }
+    ]
+  },
+
+  // ===== 5. TARIX =====
+  {
+    id: 5, cat: '📜 TARIX', title: "O'zbekiston Tarixi", teacher: 'Prof. Toshmatov', img: 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=500', xpReward: 400,
+    lessons: [
+      {
+        id: 1, title: 'Qadimgi davr', desc: "O'rta Osiyo tarixi • 10 savol", xp: 40, video: 'xuCn8ux2gbs', lessonQuiz: [
+          { type: 'mcq', q: 'Qadimgi Xorazm davlati joylashgan:', opts: ['Nil daryosi', 'Amudaryo havzasi', 'Eufrat daryosi', 'Indus daryosi'], ans: 1 },
+          { type: 'mcq', q: 'Ahmoniylar imperiyasiga O\'rta Osiyo qachon kiritildi?', opts: ['VI asr mil.avv', 'V asr mil.avv', 'IV asr mil.avv', 'III asr mil.avv'], ans: 0 },
+          { type: 'mcq', q: 'Zardushtiylik muqaddas kitobi:', opts: ['Bibliya', 'Qur\'on', 'Avesto', 'Veda'], ans: 2 },
+          { type: 'mcq', q: 'Baqtriya qayerda joylashgan?', opts: ['Shimoliy Afrika', 'Janubiy O\'rta Osiyo', 'Yaqin Sharq', 'Xitoy'], ans: 1 },
+          { type: 'mcq', q: 'Kushon podsholigi davrida O\'rta Osiyo nechi asrda gulladi?', opts: ['I-III asr milodiy', 'V-VI asr', 'VII-VIII asr', 'IX-X asr'], ans: 0 },
+          { type: 'mcq', q: 'Aleksandr Makedonskiy O\'rta Osiyoga yurishi:', opts: ['III asr mil.', 'IV asr mil.avv', 'V asr mil.avv', 'VI asr mil.avv'], ans: 1 },
+          { type: 'mcq', q: 'Qadimgi Marvning hozirgi nomi:', opts: ['Samarqand', 'Buxoro', 'Mary (Turkmaniston)', 'Toshkent'], ans: 2 },
+          { type: 'mcq', q: "Ipak yo'lining ahamiyati:", opts: ['Faqat savdo', 'Madaniyat almashinuvi ham', 'Faqat harbiy', 'Hech nima'], ans: 1 },
+          { type: 'mcq', q: "O'zbekistonda arxeologik topilmalar qaysi shahardan?", opts: ['Termiz', 'Andijon', 'Namangan', 'Sirdaryo'], ans: 0 },
+          { type: 'mcq', q: "O'rta Osiyoda dastlabki davlatlar paydo bo'ldi:", opts: ['III ming yillik mil.avv', 'II ming yillik mil.avv', 'I ming yillik mil.avv', 'Milodiy I asr'], ans: 0 }
+        ]
+      },
+      {
+        id: 2, title: 'Somoniylar davri', desc: 'IX-X asrlar • 15 savol', xp: 50, lessonQuiz: [
+          { type: 'mcq', q: 'Somoniylar saltanatini kim asos soldi?', opts: ['Amir Temur', 'Ismoil Somoniy', 'Nasr ibn Ahmad', 'Bobur'], ans: 1 },
+          { type: 'mcq', q: 'Somoniylar davlati necha yil davom etdi (taxminan)?', opts: ['50 yil', '80 yil', '100 yil', '150 yil'], ans: 2 },
+          { type: 'mcq', q: 'Ismoil Somoniy vafot yili:', opts: ['907', '908', '909', '910'], ans: 2 },
+          { type: 'mcq', q: 'Muhammad al-Xorazmiy asosiy ilmiy sohasi:', opts: ['Astronomiya', 'Matematika va algebra', 'Tibbiyot', 'Falsafa'], ans: 1 },
+          { type: 'mcq', q: 'Ibn Sino "Tib qonunlari" asarida nechta kitob?', opts: ['3', '4', '5', '6'], ans: 2 },
+          { type: 'mcq', q: 'Al-Farobiy laqabi:', opts: ['Ikkinchi muallim', 'Birinchi faylasuf', 'Sharq Aristoteli', 'Algebra otasi'], ans: 0 },
+          { type: 'mcq', q: 'Somoniylar davlati qaysi dinga mansub edi?', opts: ['Zardushtiylik', 'Buddizm', 'Islom', 'Xristianlik'], ans: 2 },
+          { type: 'mcq', q: 'Rudakiy qaysi tilda yozdi?', opts: ['Arab', 'Fors', 'O\'zbek', 'Turk'], ans: 1 },
+          { type: 'mcq', q: 'Ismoil Somoniy maqbarasi hozir qayerda?', opts: ['Samarqand', 'Buxoro', 'Toshkent', 'Xiva'], ans: 1 },
+          { type: 'mcq', q: 'Beruniy o\'rgangan fanlar:', opts: ['Faqat astronomiya', 'Faqat matematika', 'Ko\'p fanlar (universal olim)', 'Faqat tarix'], ans: 2 },
+          { type: 'mcq', q: 'Somoniylar davrida rasmiy til:', opts: ['Turkiy', 'Forsiy', 'Arabiy', 'Xitoycha'], ans: 1 },
+          { type: 'mcq', q: 'Ibn Sino tavallud yili:', opts: ['970', '980', '990', '1000'], ans: 1 },
+          { type: 'mcq', q: 'Somoniylar davlatining tugatilishi sababi:', opts: ['Zilzila', 'Qaraхoniylар va G\'aznaviylar bosqini', 'Ichki nizolar', 'Epidemiya'], ans: 1 },
+          { type: 'mcq', q: 'Al-Xorazmiy algebra asarining nomi:', opts: ['Kitob al-jabr', 'Tib qonunlari', 'Astronomiya', 'Geografiya'], ans: 0 },
+          { type: 'mcq', q: 'Somoniylar davri qaysi asrlarga to\'g\'ri keladi?', opts: ['VII-VIII', 'VIII-IX', 'IX-X', 'X-XI'], ans: 2 }
+        ]
+      },
+      {
+        id: 3, title: 'Temuriylar davri', desc: 'XIV-XV asrlar • 20 savol', xp: 60, lessonQuiz: [
+          { type: 'mcq', q: 'Amir Temur tavallud topgan joy:', opts: ['Samarqand', 'Shahrisabz', 'Buxoro', 'Toshkent'], ans: 1 },
+          { type: 'mcq', q: 'Amir Temur poytaxti:', opts: ['Samarqand', 'Buxoro', 'Herat', 'Tabriz'], ans: 0 },
+          { type: 'mcq', q: 'Amir Temur taxtga chiqqan yil:', opts: ['1360', '1370', '1380', '1390'], ans: 1 },
+          { type: 'mcq', q: 'Amir Temur vafot etgan yil:', opts: ['1404', '1405', '1406', '1407'], ans: 1 },
+          { type: 'mcq', q: 'Ulug\'bek — Amir Temurning:', opts: ['O\'g\'li', 'Navarasi', 'Akasi', 'Ukasi'], ans: 1 },
+          { type: 'mcq', q: 'Ulug\'bek rasadxonasi qayerda qurilgan?', opts: ['Buxoro', 'Toshkent', 'Samarqand', 'Xiva'], ans: 2 },
+          { type: 'mcq', q: 'Ulug\'bek rasadxonasida kuzatilgan yulduzlar soni:', opts: ['500', '818', '1000', '2000'], ans: 1 },
+          { type: 'mcq', q: 'Alisher Navoiy "Xamsa" dostonlar to\'plami:', opts: ['3 ta doston', '4 ta doston', '5 ta doston', '6 ta doston'], ans: 2 },
+          { type: 'mcq', q: 'Navoiy "Xamsa"ni yozish uchun kim asaridan ilhom oldi?', opts: ['Rudakiy', 'Nizomiy', 'Ibn Sino', 'Beruniy'], ans: 1 },
+          { type: 'mcq', q: 'Bibixonim masjidi qayerda?', opts: ['Buxoro', 'Samarqand', 'Toshkent', 'Herat'], ans: 1 },
+          { type: 'mcq', q: 'Amir Temur dafn etilgan joy:', opts: ['Gur-Emir maqbarasi, Samarqand', 'Registon, Samarqand', 'Buxoro', 'Shahrisabz'], ans: 0 },
+          { type: 'mcq', q: 'Temuriylar davrida rivojlangan soha:', opts: ['Dengizchilik', 'Me\'morchilik va ilm-fan', 'Ko\'chmanchilik', 'Baliqchilik'], ans: 1 },
+          { type: 'mcq', q: 'Bobur Hindistonda qaysi sulola asosini qo\'ydi?', opts: ['Somoniylar', 'Boburiylar (Mug\'allar)', 'Safaviylar', 'G\'aznaviylar'], ans: 1 },
+          { type: 'mcq', q: 'Navoiyning to\'liq ismi:', opts: ['Zahiriddin Muhammad Bobur', 'Nizomiddin Mir Alisher Navoiy', 'Mirzo Ulug\'bek', 'Amir Temur'], ans: 1 },
+          { type: 'mcq', q: 'Shoh-i Zinda yodgorligi:', opts: ['Madrasa', 'Rasadxona', 'Maqbaralar majmuasi', 'Saroy'], ans: 2 },
+          { type: 'mcq', q: 'Ulug\'bek vafot yili:', opts: ['1447', '1448', '1449', '1450'], ans: 2 },
+          { type: 'mcq', q: '"Temur tuzuklari" nima?', opts: ['Geografik atlas', 'Davlat boshqarish qoidalari', 'She\'rlar to\'plami', 'Ilmiy asar'], ans: 1 },
+          { type: 'mcq', q: 'Amir Temurning laqabi:', opts: ['Sohibqiron', 'Ulug\'', 'Olijanob', 'Buyuk xon'], ans: 0 },
+          { type: 'mcq', q: 'Temur kimga podsholik vasiyat qildi?', opts: ['Ulug\'bekka', 'Shahruxga', 'Boburgа', 'Miron Shahga'], ans: 1 },
+          { type: 'mcq', q: 'Navoiy asosan qaysi tilda yozdi?', opts: ['Arabcha', 'Forscha', 'Eski o\'zbek (chig\'atoy) tilida', 'Ruscha'], ans: 2 }
+        ]
+      },
+      {
+        id: 4, title: 'Mustaqillik davri', desc: "1991-hozir • 25 savol", xp: 75, lessonQuiz: [
+          { type: 'mcq', q: "O'zbekiston mustaqilligini e'lon qilgan sana:", opts: ['31-avgust 1991', '1-sentabr 1991', '31-avgust 1992', '1-yanvar 1992'], ans: 0 },
+          { type: 'mcq', q: "O'zbekistonning birinchi Prezidenti:", opts: ['Sh.Mirziyoev', 'A.Aripov', 'I.Karimov', 'N.Nazarov'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston Konstitutsiyasi qabul qilingan yil:", opts: ['1991', '1992', '1993', '1994'], ans: 1 },
+          { type: 'mcq', q: "O'zbekistonning hozirgi Prezidenti:", opts: ['I.Karimov', 'A.Aripov', 'Sh.Mirziyoev', 'B.Toshmatov'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston milliy valyutasi:", opts: ['Rubl', 'So\'m', 'Tanga', 'Dollar'], ans: 1 },
+          { type: 'mcq', q: "O'zbekiston BMTga a'zo bo'lgan yil:", opts: ['1990', '1991', '1992', '1993'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston davlat bayrog'idagi ranglar:", opts: ['Ko\'k-oq-yashil', 'Ko\'k-oq-qizil', 'Yashil-oq-qizil', 'Qizil-oq-ko\'k'], ans: 0 },
+          { type: 'mcq', q: "Mustaqillik kuni qachon nishonlanadi?", opts: ['1-yanvar', '8-mart', '1-sentabr', '31-avgust'], ans: 2 },
+          { type: 'mcq', q: "SSSR parchalangan yil:", opts: ['1989', '1990', '1991', '1992'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston iqtisodiyotida asosiy mahsulotlar:", opts: ['Dengiz mahsulotlari', 'Paxta, tabiiy gaz, oltin', 'Ko\'mir', 'Baliq'], ans: 1 },
+          { type: 'mcq', q: "Sh.Mirziyoev Prezident bo'lgan yil:", opts: ['2015', '2016', '2017', '2018'], ans: 1 },
+          { type: 'mcq', q: "'Yangi O'zbekiston' strategiyasi qachon boshlandi?", opts: ['2017', '2019', '2021', '2022'], ans: 2 },
+          { type: 'mcq', q: "SCO sammiti Samarqandda qachon bo'ldi?", opts: ['2020', '2021', '2022', '2023'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston aholisi taxminan (million):", opts: ['30', '35', '37', '40'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston mintaqasi:", opts: ['Yaqin Sharq', 'Janubiy Osiyo', 'Markaziy Osiyo', 'Sharqiy Osiyo'], ans: 2 },
+          { type: 'mcq', q: "So'm muomalaga kiritilgan yil:", opts: ['1992', '1993', '1994', '1995'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston davlat tili:", opts: ['Rus', 'O\'zbek', 'Tojik', 'Arab'], ans: 1 },
+          { type: 'mcq', q: "Toshkent metrosining birinchi liniyasi ochildi:", opts: ['1975', '1977', '1979', '1981'], ans: 1 },
+          { type: 'mcq', q: "O'zbekistondagi viloyatlar soni:", opts: ['11', '12', '13', '14'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston maydoni (km² taxminan):", opts: ['350000', '400000', '448000', '500000'], ans: 2 },
+          { type: 'mcq', q: "O'zbekiston-2030 strategiyasi maqsadi:", opts: ['Harbiy kuch', 'Barqaror iqtisodiy rivojlanish', 'Diplomatiya', 'Sport'], ans: 1 },
+          { type: 'mcq', q: "O'zbekistonda birinchi olimpiya oltin medali:", opts: ['1992', '1996', '2000', '2004'], ans: 1 },
+          { type: 'mcq', q: "O'zbekiston dengizga chiqishi:", opts: ['Bor, Kaspiy orqali', 'Bor, Aral orqali', 'Yo\'q, ikki qatlam quruqlik', 'Bor, Qora dengiz orqali'], ans: 2 },
+          { type: 'mcq', q: "GDPda asosiy hissani qaysi soha egallaydi?", opts: ['Turizm', 'Xizmatlar va sanoat', 'Dengizchilik', 'Baliqchilik'], ans: 1 },
+          { type: 'mcq', q: "SCO — bu:", opts: ['Sport tashkiloti', 'Shanxay Hamkorlik Tashkiloti', 'Savdo kooperatsiyasi', 'Ilmiy markaz'], ans: 1 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 150, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: "O'zbekiston mustaqilligi:", opts: ['1990', '1991', '1992', '1993'], ans: 1 },
+      { type: 'mcq', q: 'Ismoil Somoniy qachon taxtga chiqqan?', opts: ['874', '875', '876', '877'], ans: 0 },
+      { type: 'mcq', q: 'Amir Temur laqabi:', opts: ['Olijanob', 'Sohibqiron', 'Ulug\'', 'Buyuk'], ans: 1 },
+      { type: 'mcq', q: "O'zbekiston poytaxti:", opts: ['Samarqand', 'Buxoro', 'Toshkent', 'Namangan'], ans: 2 },
+      { type: 'mcq', q: 'Ibn Sino soha:', opts: ['Matematika', 'Tibbiyot', 'Fizika', 'Kimyo'], ans: 1 },
+      { type: 'mcq', q: 'Amir Temur taxtga chiqdi:', opts: ['1360', '1370', '1380', '1390'], ans: 1 },
+      { type: 'mcq', q: "Hozirgi Prezident:", opts: ['I.Karimov', 'Sh.Mirziyoev', 'A.Aripov', 'N.Nazarov'], ans: 1 },
+      { type: 'mcq', q: 'Ulug\'bek vafot yili:', opts: ['1447', '1448', '1449', '1450'], ans: 2 },
+      { type: 'mcq', q: 'Al-Xorazmiy sohasi:', opts: ['Fizika', 'Algebra', 'Kimyo', 'Biologiya'], ans: 1 },
+      { type: 'mcq', q: 'Navoiy tili:', opts: ['Forscha', 'Arabcha', 'Eski o\'zbek', 'Ruscha'], ans: 2 },
+      { type: 'mcq', q: 'Bibixonim masjidi:', opts: ['Buxoro', 'Samarqand', 'Toshkent', 'Xiva'], ans: 1 },
+      { type: 'mcq', q: 'Somoniylar davri:', opts: ['VII-VIII', 'VIII-IX', 'IX-X', 'X-XI'], ans: 2 },
+      { type: 'mcq', q: 'Bobur Hindistonda qaysi sulola?', opts: ['Somoniylar', 'Boburiylar', 'Safaviylar', 'G\'aznaviylar'], ans: 1 },
+      { type: 'mcq', q: 'Konstitutsiya yili:', opts: ['1991', '1992', '1993', '1994'], ans: 1 },
+      { type: 'mcq', q: 'Kushon podsholigi:', opts: ['I-III milodiy', 'V-VII', 'IX-X', 'XII-XIII'], ans: 0 },
+      { type: 'mcq', q: 'Ismoil Somoniy maqbarasi:', opts: ['Buxoro', 'Samarqand', 'Toshkent', 'Xiva'], ans: 0 },
+      { type: 'mcq', q: 'Navoiy "Xamsa" dostonlar soni:', opts: ['3', '4', '5', '6'], ans: 2 },
+      { type: 'mcq', q: 'Mustaqillik kuni:', opts: ['1-yanvar', '8-mart', '1-sentabr', '31-dekabr'], ans: 2 },
+      { type: 'mcq', q: 'Amir Temur vafot yili:', opts: ['1403', '1404', '1405', '1406'], ans: 2 },
+      { type: 'mcq', q: 'Rudakiy tili:', opts: ['Arabcha', 'Forscha', 'O\'zbekcha', 'Turkcha'], ans: 1 },
+      { type: 'mcq', q: "Ipak yo'li:", opts: ['Savdo va madaniyat yo\'li', 'Faqat harbiy yo\'l', 'Daryo yo\'li', 'Havo yo\'li'], ans: 0 },
+      { type: 'mcq', q: "Milliy valyuta:", opts: ['Rubl', 'Dollar', 'So\'m', 'Tanga'], ans: 2 },
+      { type: 'mcq', q: 'Ulug\'bek rasadxonasi:', opts: ['Buxoro', 'Samarqand', 'Toshkent', 'Xiva'], ans: 1 },
+      { type: 'mcq', q: 'Ibn Sino asari:', opts: ['Kitob al-jabr', 'Tib qonunlari', 'Astronomiya', 'Avesto'], ans: 1 },
+      { type: 'mcq', q: 'Shoh-i Zinda:', opts: ['Madrasa', 'Saroy', 'Maqbaralar majmuasi', 'Rasadxona'], ans: 2 },
+      { type: 'mcq', q: "Viloyatlar soni:", opts: ['10', '11', '12', '13'], ans: 3 },
+      { type: 'mcq', q: 'Qadimgi Samarqand nomi:', opts: ['Marakanda', 'Buxoro', 'Termiz', 'Urganch'], ans: 0 },
+      { type: 'mcq', q: "O'zbekiston davlat tili:", opts: ['Ruscha', 'O\'zbekcha', 'Tojikcha', 'Arabcha'], ans: 1 },
+      { type: 'mcq', q: 'Temuriylar poytaxti:', opts: ['Buxoro', 'Samarqand', 'Toshkent', 'Xiva'], ans: 1 },
+      { type: 'mcq', q: 'Sh.Mirziyoev hokimiyatga:', opts: ['2015', '2016', '2017', '2018'], ans: 1 },
+      { type: 'mcq', q: "O'zbekiston mintaqasi:", opts: ['Yaqin Sharq', 'Markaziy Osiyo', 'Sharqiy Osiyo', 'Janubiy Osiyo'], ans: 1 }
+    ]
+  },
+
+  // ===== 6. DASTURLASH =====
+  {
+    id: 6, cat: '💻 DASTURLASH', title: 'Python Pro', teacher: 'Alisher Dev', img: 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=500', xpReward: 600,
+    lessons: [
+      {
+        id: 1, title: "O'zgaruvchilar", desc: 'int, str, float, bool • 10 savol', xp: 50, video: 'rfscVS0vtbw', lessonQuiz: [
+          { type: 'mcq', q: 'y = 3.14 → type(y) = ?', opts: ['int', 'float', 'str', 'bool'], ans: 1 },
+          { type: 'mcq', q: 'name = "Ali" → type(name) = ?', opts: ['int', 'float', 'str', 'bool'], ans: 2 },
+          { type: 'mcq', q: 'Python izoh belgisi:', opts: ['//', '/*', '#', '--'], ans: 2 },
+          { type: 'mcq', q: 'a = 10; a += 5 → a = ?', opts: ['14', '15', '16', '17'], ans: 1 },
+          { type: 'mcq', q: 'bool("salom") = ?', opts: ['False', 'True', 'None', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'x = 7 // 2 → x = ?', opts: ['2', '3', '3.5', '4'], ans: 1 },
+          { type: 'mcq', q: 'O\'zgaruvchi nomi boshlana olmaydi:', opts: ['Harf', '_ (pastki chiziq)', 'Raqam', 'Kichik harf'], ans: 2 },
+          { type: 'mcq', q: 'print(2 ** 4) → natija:', opts: ['6', '8', '16', '12'], ans: 2 },
+          { type: 'mcq', q: 'int("42") → ?', opts: ['Xato', '42', '\"42\"', '42.0'], ans: 1 },
+          { type: 'mcq', q: 'x = None → type(x) = ?', opts: ['int', 'str', 'NoneType', 'bool'], ans: 2 }
+        ]
+      },
+      {
+        id: 2, title: 'Shartlar', desc: 'if, elif, else • 15 savol', xp: 60, lessonQuiz: [
+          { type: 'mcq', q: '10 > 5 → natija:', opts: ['False', 'True', 'None', '0'], ans: 1 },
+          { type: 'mcq', q: '"Teng" operatori Python da:', opts: ['=', '==', '===', '!='], ans: 1 },
+          { type: 'mcq', q: 'True or False = ?', opts: ['False', 'True', 'None', '0'], ans: 1 },
+          { type: 'mcq', q: 'x = 3; x >= 3 → ?', opts: ['False', 'True', 'None', 'Xato'], ans: 1 },
+          { type: 'mcq', q: '15 % 4 = ?', opts: ['2', '3', '1', '4'], ans: 1 },
+          { type: 'mcq', q: 'not (5 > 3) = ?', opts: ['True', 'False', 'None', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'elif nima uchun?', opts: ['Birinchi shart', 'Qo\'shimcha shartlar', 'Oxirgi shart', 'Tsikl'], ans: 1 },
+          { type: 'mcq', q: 'False and True = ?', opts: ['True', 'False', 'None', '0'], ans: 1 },
+          { type: 'mcq', q: 'bool([]) = ?', opts: ['True', 'False', 'None', 'Xato'], ans: 1 },
+          { type: 'mcq', q: '7 != 7 → ?', opts: ['True', 'False', 'None', '1'], ans: 1 },
+          { type: 'mcq', q: 'x=12; if x%2==0: → shart bajariladi?', opts: ['Yo\'q', 'Ha', 'Xato', 'None'], ans: 1 },
+          { type: 'mcq', q: '"pass" kalit so\'zi:', opts: ['Tsikldan chiqish', 'Hech narsa', 'Qaytarish', 'Davom'], ans: 1 },
+          { type: 'mcq', q: 'x = 0; if x: → shart:', opts: ['True', 'False', 'Xato', 'None'], ans: 1 },
+          { type: 'mcq', q: '4 <= 4 → ?', opts: ['False', 'True', 'None', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'True and True = ?', opts: ['False', 'True', 'None', '0'], ans: 1 }
+        ]
+      },
+      {
+        id: 3, title: 'Tsikllar', desc: 'for, while • 20 savol', xp: 70, lessonQuiz: [
+          { type: 'mcq', q: 'range(1, 8) nechanchi elementdan iborat?', opts: ['6', '7', '8', '9'], ans: 1 },
+          { type: 'mcq', q: 'for i in range(4): — necha marta ijro?', opts: ['3', '4', '5', '2'], ans: 1 },
+          { type: 'mcq', q: 'range(0, 10, 3) da qancha element?', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'while 1 < 0: — tsikl necha marta?', opts: ['1', '0', 'Cheksiz', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'break nima?', opts: ['Davom', 'Tsikldan chiqish', 'Funksiyadan chiqish', 'Import'], ans: 1 },
+          { type: 'mcq', q: 'continue nima?', opts: ['Tsiklni to\'xtatadi', 'Keyingi iteratsiyaga o\'tadi', 'Qaytaradi', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'for i in range(5): i ning oxirgi qiymati:', opts: ['4', '5', '6', '3'], ans: 0 },
+          { type: 'mcq', q: 'sum([2, 4, 6, 8]) = ?', opts: ['18', '19', '20', '21'], ans: 2 },
+          { type: 'mcq', q: 'len("python") = ?', opts: ['5', '6', '7', '8'], ans: 1 },
+          { type: 'mcq', q: 'enumerate() da har element qanday qaytadi?', opts: ['Tuple sifatida', 'List sifatida', 'Int sifatida', 'String sifatida'], ans: 0 },
+          { type: 'mcq', q: 'list(range(5)) = ?', opts: ['[0,1,2,3,4]', '[1,2,3,4,5]', '[0,1,2,3,4,5]', '[1,2,3,4]'], ans: 0 },
+          { type: 'mcq', q: 'x=0; for i in range(3): x+=i → x=?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: 'max([4, 2, 9, 1, 7]) = ?', opts: ['7', '8', '9', '10'], ans: 2 },
+          { type: 'mcq', q: 'zip([1,2],[\'a\',\'b\']) → natija:', opts: ['[(1,\'a\'),(2,\'b\')]', '[1,\'a\',2,\'b\']', '[[1,2],[\'a\',\'b\']]', 'Xato'], ans: 0 },
+          { type: 'mcq', q: 'for x in [3,6,9]: sum(x) → 3+6+9=?', opts: ['15', '16', '17', '18'], ans: 3 },
+          { type: 'mcq', q: 'min([5,3,8,2,7]) = ?', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: 'range(2, 11, 2) → elementlar:', opts: ['2,4,6,8,10', '2,4,6,8,10,12', '1,3,5,7,9', '2,4,6,8'], ans: 0 },
+          { type: 'mcq', q: 'while i < 5: i += 1; i=1 → necha marta?', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'for _ in range(n): — _ nima?', opts: ['Indeks', 'Ishlatilmaydigan o\'zgaruvchi', 'Qiymat', 'Maxsus kalit'], ans: 1 },
+          { type: 'mcq', q: 'sorted([5,1,4,2,3]) = ?', opts: ['[1,2,3,4,5]', '[5,4,3,2,1]', '[1,3,5,2,4]', '[2,4,1,3,5]'], ans: 0 }
+        ]
+      },
+      {
+        id: 4, title: 'Funksiyalar', desc: 'def va return • 25 savol', xp: 85, lessonQuiz: [
+          { type: 'mcq', q: 'def salom(): — bu nima yaratadi?', opts: ['O\'zgaruvchi', 'Tsikl', 'Funksiya', 'Shart'], ans: 2 },
+          { type: 'mcq', q: 'def f(x): return x * 3 — f(6) = ?', opts: ['16', '17', '18', '19'], ans: 2 },
+          { type: 'mcq', q: 'return kalit so\'zi:', opts: ['Chop etadi', 'Qaytaradi', 'To\'xtatadi', 'Import'], ans: 1 },
+          { type: 'mcq', q: 'def add(a, b): return a + b — add(8, 7) = ?', opts: ['13', '14', '15', '16'], ans: 2 },
+          { type: 'mcq', q: 'Default parametr yozish:', opts: ['def f(x)', 'def f(x=10)', 'def f(): x=10', 'def(10)'], ans: 1 },
+          { type: 'mcq', q: 'def sq(x): return x**2 — sq(7) = ?', opts: ['47', '48', '49', '50'], ans: 2 },
+          { type: 'mcq', q: '*args nimani bildiradi?', opts: ['Bitta argument', 'Ko\'p nomlansiz argumentlar', 'Kalit-qiymat', 'Hech narsa'], ans: 1 },
+          { type: 'mcq', q: 'def f(*args): return sum(args) — f(1,2,3,4) = ?', opts: ['9', '10', '11', '12'], ans: 1 },
+          { type: 'mcq', q: 'Lambda funksiya xususiyati:', opts: ['Ko\'p qatorli', 'def bilan', 'Bir qatorli anonim', 'Rekursiv'], ans: 2 },
+          { type: 'mcq', q: 'g = lambda x: x * x — g(8) = ?', opts: ['62', '63', '64', '65'], ans: 2 },
+          { type: 'mcq', q: 'Rekursiya — bu:', opts: ['Tsikl', 'Funksiya o\'zini chaqiradi', 'Shart', 'Import'], ans: 1 },
+          { type: 'mcq', q: 'def f(n): return 1 if n<=1 else n*f(n-1) — f(4) = ?', opts: ['22', '23', '24', '25'], ans: 2 },
+          { type: 'mcq', q: '**kwargs nimani bildiradi?', opts: ['Ko\'p argumentlar', 'Kalit=qiymat argumentlar', 'Default', 'Lambda'], ans: 1 },
+          { type: 'mcq', q: 'map(lambda x: x+2, [1,2,3]) → list:', opts: ['[2,3,4]', '[3,4,5]', '[1,2,3]', '[4,5,6]'], ans: 1 },
+          { type: 'mcq', q: 'filter(lambda x: x>2, [1,2,3,4]) → list:', opts: ['[1,2]', '[3,4]', '[2,3,4]', '[1,2,3]'], ans: 1 },
+          { type: 'mcq', q: 'global kalit so\'zi nimaga?', opts: ['Lokal o\'zgaruvchi', 'Global o\'zgaruvchini ishlatish', 'Funksiya', 'Import'], ans: 1 },
+          { type: 'mcq', q: 'def f(): return 10, 20 — f() = ?', opts: ['10', '20', '(10, 20)', '[10, 20]'], ans: 2 },
+          { type: 'mcq', q: 'sorted([\'b\',\'a\',\'c\']) = ?', opts: ['[\'a\',\'b\',\'c\']', '[\'c\',\'b\',\'a\']', '[\'b\',\'a\',\'c\']', 'Xato'], ans: 0 },
+          { type: 'mcq', q: 'abs(-25) = ?', opts: ['24', '25', '26', '27'], ans: 1 },
+          { type: 'mcq', q: 'round(3.7) = ?', opts: ['3', '4', '3.7', 'Xato'], ans: 1 },
+          { type: 'mcq', q: 'help() funksiyasi:', opts: ['O\'chirish', 'Hujjat ko\'rish', 'Import', 'Chiqish'], ans: 1 },
+          { type: 'mcq', q: 'len([\'x\',\'y\',\'z\',\'w\']) = ?', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: 'return yo\'q funksiya qaytaradi:', opts: ['0', 'False', 'None', 'Xato'], ans: 2 },
+          { type: 'mcq', q: 'divmod(17, 5) = ?', opts: ['(2,7)', '(3,2)', '(4,1)', '(3,1)'], ans: 1 },
+          { type: 'mcq', q: 'type(lambda x: x) = ?', opts: ['function', 'lambda', 'builtin_function', '<class \'function\'>'], ans: 3 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: 'Barcha mavzular • 31 savol', xp: 200, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'print("hello") chiqaradi:', opts: ['hello', 'Hello', 'HELLO', 'Xato'], ans: 0 },
+      { type: 'mcq', q: 'type(3.0) = ?', opts: ['int', 'float', 'str', 'bool'], ans: 1 },
+      { type: 'mcq', q: 'range(6) nechta element?', opts: ['5', '6', '7', '8'], ans: 1 },
+      { type: 'mcq', q: 'def funksiyasining vazifasi:', opts: ['Tsikl yaratish', 'Funksiya yaratish', 'Import', 'Shart'], ans: 1 },
+      { type: 'mcq', q: 'len([10, 20, 30]) = ?', opts: ['2', '3', '4', '5'], ans: 1 },
+      { type: 'mcq', q: 'while False: — necha marta ijro?', opts: ['Bir', 'Nol', 'Ikki', 'Cheksiz'], ans: 1 },
+      { type: 'mcq', q: 'not True = ?', opts: ['True', 'False', 'None', '1'], ans: 1 },
+      { type: 'mcq', q: 'return nimani bajaradi?', opts: ['Chop etadi', 'Qaytaradi', 'To\'xtatadi', 'O\'chiradi'], ans: 1 },
+      { type: 'mcq', q: 'def f(x): return x**3 — f(3) = ?', opts: ['25', '26', '27', '28'], ans: 2 },
+      { type: 'mcq', q: '13 % 5 = ?', opts: ['2', '3', '1', '4'], ans: 1 },
+      { type: 'mcq', q: 'False or False = ?', opts: ['True', 'False', 'None', '0'], ans: 1 },
+      { type: 'mcq', q: 'break kalit so\'zi:', opts: ['Davom etadi', 'Tsikldan chiqadi', 'Funksiya yaratadi', 'Import'], ans: 1 },
+      { type: 'mcq', q: 'max([2, 8, 4, 6]) = ?', opts: ['6', '7', '8', '9'], ans: 2 },
+      { type: 'mcq', q: 'lambda x: x-3 — bu nima?', opts: ['Tsikl', 'Anonim funksiya', 'Shart', 'Sinf'], ans: 1 },
+      { type: 'mcq', q: 'sum([10, 20, 30]) = ?', opts: ['50', '60', '70', '80'], ans: 1 },
+      { type: 'mcq', q: '*args:', opts: ['Bitta argument', 'Ko\'p nomlansiz argument', 'Kalit-qiymat', 'Default'], ans: 1 },
+      { type: 'mcq', q: 'sorted([9, 3, 6, 1]) = ?', opts: ['[1,3,6,9]', '[9,6,3,1]', '[3,6,9,1]', '[1,9,3,6]'], ans: 0 },
+      { type: 'mcq', q: 'continue kalit so\'zi:', opts: ['To\'xtatadi', 'Keyingi iteratsiyaga', 'Chiqadi', 'Import'], ans: 1 },
+      { type: 'mcq', q: 'abs(-100) = ?', opts: ['99', '100', '101', '102'], ans: 1 },
+      { type: 'mcq', q: 'enumerate() qaytaradi:', opts: ['Faqat qiymat', 'Indeks va qiymat', 'Faqat indeks', 'Uzunlik'], ans: 1 },
+      { type: 'mcq', q: 'f = lambda a, b: a * b — f(4, 5) = ?', opts: ['18', '19', '20', '21'], ans: 2 },
+      { type: 'mcq', q: 'bool(0) = ?', opts: ['True', 'False', 'None', '0'], ans: 1 },
+      { type: 'mcq', q: 'list(range(1, 5)) = ?', opts: ['[1,2,3,4]', '[0,1,2,3,4]', '[1,2,3,4,5]', '[2,3,4,5]'], ans: 0 },
+      { type: 'mcq', q: 'map() funksiyasi:', opts: ['Filtrlash', 'Har elementga funksiya qo\'llash', 'Tartiblash', 'Qidirish'], ans: 1 },
+      { type: 'mcq', q: 'range(0, 12, 3): 0, 3, 6, 9, ?', opts: ['10', '11', '12', 'Tsikl tugadi'], ans: 3 },
+      { type: 'mcq', q: 'Rekursiya nima?', opts: ['Tsikl turi', 'Funksiya o\'zini chaqirishi', 'Shart turi', 'Import'], ans: 1 },
+      { type: 'mcq', q: '"python"[1] = ?', opts: ['p', 'y', 't', 'h'], ans: 1 },
+      { type: 'mcq', q: 'filter():', opts: ['Funksiya qo\'llash', 'Shart bo\'yicha filtrlash', 'Tartiblash', 'Birlashtirish'], ans: 1 },
+      { type: 'mcq', q: '5! (faktorial) = ?', opts: ['60', '100', '120', '150'], ans: 2 },
+      { type: 'mcq', q: 'global o\'zgaruvchi nima?', opts: ['Faqat funksiya ichida', 'Dastur bo\'ylab mavjud', 'Vaqtinchalik', 'Import'], ans: 1 },
+      { type: 'mcq', q: 'len("dasturlash") = ?', opts: ['8', '9', '10', '11'], ans: 2 }
+    ]
+  },
+
+  // ===== 7. NEMIS TILI =====
+  {
+    id: 7, cat: '🇩🇪 NEMIS TILI', title: 'Deutsch Pro', teacher: 'Frau Schmidt', img: 'https://images.unsplash.com/photo-1527866959252-deab85ef7d1b?w=500', xpReward: 520,
+    lessons: [
+      {
+        id: 1, title: 'Salomlashish va asosiy iboralar', desc: 'Kundalik iboralar • 25 savol', xp: 55, lessonQuiz: [
+          { type: 'mcq', q: '"Hallo" nima degan?', opts: ['Xayr', 'Salom', 'Rahmat', 'Kechirasiz'], ans: 1 },
+          { type: 'mcq', q: '"Guten Morgen" nima degan?', opts: ['Xayrli kech', 'Xayrli kun', 'Xayrli tong', 'Yaxshi uxla'], ans: 2 },
+          { type: 'mcq', q: '"Guten Tag" nima degan?', opts: ['Xayrli tong', 'Xayrli kech', 'Xayrli kun', 'Xayr'], ans: 2 },
+          { type: 'mcq', q: '"Guten Abend" nima degan?', opts: ['Xayrli tong', 'Xayrli kech', 'Xayrli kun', 'Yaxshi uxla'], ans: 1 },
+          { type: 'mcq', q: '"Gute Nacht" nima degan?', opts: ['Xayrli tong', 'Xayrli kech', 'Yaxshi uxla', 'Xayrli kun'], ans: 2 },
+          { type: 'mcq', q: '"Danke" nima?', opts: ['Iltimos', 'Salom', 'Rahmat', 'Xayr'], ans: 2 },
+          { type: 'mcq', q: '"Bitte" nima degan?', opts: ['Rahmat', 'Iltimos/Marhamat', 'Xayr', 'Ha'], ans: 1 },
+          { type: 'mcq', q: '"Ja" nima degan?', opts: ["Yo'q", 'Balki', 'Ha', 'Bilmayman'], ans: 2 },
+          { type: 'mcq', q: '"Nein" nima degan?', opts: ['Ha', "Yo'q", 'Albatta', 'Yana'], ans: 1 },
+          { type: 'mcq', q: '"Tschüss" nima degan?', opts: ['Salom', 'Rahmat', 'Xayr', 'Iltimos'], ans: 2 },
+          { type: 'mcq', q: '"Auf Wiedersehen" nima degan?', opts: ['Salom', "Ko'rishguncha", 'Rahmat', 'Iltimos'], ans: 1 },
+          { type: 'mcq', q: '"Entschuldigung" nima degan?', opts: ['Rahmat', 'Salom', 'Kechirasiz', 'Iltimos'], ans: 2 },
+          { type: 'mcq', q: '"Wie geht es Ihnen?" nima degan?', opts: ['Ismingiz nima?', 'Yoshingiz nechada?', 'Ahvolingiz qanday?', 'Qayerdan kelgansiz?'], ans: 2 },
+          { type: 'mcq', q: '"Es geht mir gut" nima degan?', opts: ['Yaxshi emas', 'Menga yaxshi', 'Bilmayman', 'Hech narsa'], ans: 1 },
+          { type: 'mcq', q: '"Wie heißen Sie?" nima degan?', opts: ['Qayerdan kelgansiz?', 'Yoshingiz nechada?', 'Ismingiz nima?', 'Kasbingiz nima?'], ans: 2 },
+          { type: 'mcq', q: '"Wasser" nima degan?', opts: ['Non', 'Suv', 'Choy', 'Ovqat'], ans: 1 },
+          { type: 'mcq', q: '"Brot" nima degan?', opts: ['Non', 'Suv', 'Tuz', 'Shakar'], ans: 0 },
+          { type: 'mcq', q: '"Milch" nima degan?', opts: ['Suv', 'Sharbat', 'Sut', 'Choy'], ans: 2 },
+          { type: 'mcq', q: '"Kaffee" nima degan?', opts: ['Choy', 'Qahva', 'Sharbat', 'Sut'], ans: 1 },
+          { type: 'mcq', q: '"Tee" nima degan?', opts: ['Qahva', 'Suv', 'Choy', 'Sut'], ans: 2 },
+          { type: 'mcq', q: '"Haus" nima degan?', opts: ["Ko'cha", 'Uy', 'Maktab', "Do'kon"], ans: 1 },
+          { type: 'mcq', q: '"Freund" nima degan?', opts: ['Dushman', "O'qituvchi", "Do'st", 'Qarindosh'], ans: 2 },
+          { type: 'mcq', q: '"Familie" nima degan?', opts: ["Do'stlar", 'Oila', 'Sinf', 'Jamoa'], ans: 1 },
+          { type: 'mcq', q: '"Arbeit" nima degan?', opts: ['Dam olish', 'Ish/Mehnat', "O'yin", 'Dars'], ans: 1 },
+          { type: 'mcq', q: '"Schule" nima degan?', opts: ['Kasalxona', 'Maktab', 'Bozor', 'Kutubxona'], ans: 1 }
+        ]
+      },
+      {
+        id: 2, title: 'Sonlar va vaqt', desc: 'Nemischa sonlar va vaqt • 25 savol', xp: 55, lessonQuiz: [
+          { type: 'mcq', q: '"Null" necha?', opts: ['1', '0', '-1', '2'], ans: 1 },
+          { type: 'mcq', q: '"Eins" necha?', opts: ['2', '1', '3', '0'], ans: 1 },
+          { type: 'mcq', q: '"Zwei" necha?', opts: ['1', '2', '3', '4'], ans: 1 },
+          { type: 'mcq', q: '"Drei" necha?', opts: ['2', '3', '4', '5'], ans: 1 },
+          { type: 'mcq', q: '"Vier" necha?', opts: ['3', '4', '5', '6'], ans: 1 },
+          { type: 'mcq', q: '"Fünf" necha?', opts: ['4', '5', '6', '7'], ans: 1 },
+          { type: 'mcq', q: '"Sechs" necha?', opts: ['5', '6', '7', '8'], ans: 1 },
+          { type: 'mcq', q: '"Sieben" necha?', opts: ['6', '7', '8', '9'], ans: 1 },
+          { type: 'mcq', q: '"Acht" necha?', opts: ['6', '7', '8', '9'], ans: 2 },
+          { type: 'mcq', q: '"Neun" necha?', opts: ['7', '8', '9', '10'], ans: 2 },
+          { type: 'mcq', q: '"Zehn" necha?', opts: ['8', '9', '10', '11'], ans: 2 },
+          { type: 'mcq', q: '"Elf" necha?', opts: ['10', '11', '12', '13'], ans: 1 },
+          { type: 'mcq', q: '"Zwölf" necha?', opts: ['10', '11', '12', '13'], ans: 2 },
+          { type: 'mcq', q: '"Fünfzehn" necha?', opts: ['13', '14', '15', '16'], ans: 2 },
+          { type: 'mcq', q: '"Zwanzig" necha?', opts: ['15', '18', '20', '25'], ans: 2 },
+          { type: 'mcq', q: '"Dreißig" necha?', opts: ['20', '25', '30', '35'], ans: 2 },
+          { type: 'mcq', q: '"Hundert" necha?', opts: ['10', '50', '100', '1000'], ans: 2 },
+          { type: 'mcq', q: '"Tausend" necha?', opts: ['100', '500', '1000', '10000'], ans: 2 },
+          { type: 'mcq', q: '7 raqami nemischa:', opts: ['Sechs', 'Sieben', 'Acht', 'Neun'], ans: 1 },
+          { type: 'mcq', q: '13 raqami nemischa:', opts: ['Dreizehn', 'Vierzehn', 'Fünfzehn', 'Sechzehn'], ans: 0 },
+          { type: 'mcq', q: '"Montag" nima?', opts: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba'], ans: 1 },
+          { type: 'mcq', q: '"Freitag" nima?', opts: ['Payshanba', 'Juma', 'Shanba', 'Yakshanba'], ans: 1 },
+          { type: 'mcq', q: '"Samstag" nima?', opts: ['Juma', 'Shanba', 'Yakshanba', 'Dushanba'], ans: 1 },
+          { type: 'mcq', q: '"Januar" nima?', opts: ['Fevral', 'Yanvar', 'Mart', 'Aprel'], ans: 1 },
+          { type: 'mcq', q: '"Dezember" nima?', opts: ['Noyabr', 'Oktyabr', 'Dekabr', 'Sentyabr'], ans: 2 }
+        ]
+      },
+      {
+        id: 3, title: 'Ranglar, hayvonlar va tabiat', desc: "Rang va tabiat so'zlari • 25 savol", xp: 60, lessonQuiz: [
+          { type: 'mcq', q: '"Rot" nima degan rang?', opts: ["Ko'k", 'Yashil', 'Qizil', 'Sariq'], ans: 2 },
+          { type: 'mcq', q: '"Blau" nima degan rang?', opts: ['Qizil', "Ko'k", 'Yashil', 'Oq'], ans: 1 },
+          { type: 'mcq', q: '"Grün" nima degan rang?', opts: ['Sariq', "Ko'k", 'Yashil', 'Qora'], ans: 2 },
+          { type: 'mcq', q: '"Gelb" nima degan rang?', opts: ['Qizil', 'Sariq', "Ko'k", 'Yashil'], ans: 1 },
+          { type: 'mcq', q: '"Weiß" nima degan rang?', opts: ['Qora', 'Kulrang', 'Oq', 'Jigarrang'], ans: 2 },
+          { type: 'mcq', q: '"Schwarz" nima degan rang?', opts: ['Oq', 'Kulrang', 'Qora', 'Jigarrang'], ans: 2 },
+          { type: 'mcq', q: '"Orange" nima degan rang?', opts: ['Qizil', "To'q sariq", "Ko'k", 'Binafsha'], ans: 1 },
+          { type: 'mcq', q: '"Lila" nima degan rang?', opts: ['Yashil', "Ko'k", 'Binafsha', 'Qizil'], ans: 2 },
+          { type: 'mcq', q: '"Braun" nima degan rang?', opts: ['Kulrang', 'Jigarrang', 'Sariq', 'Yashil'], ans: 1 },
+          { type: 'mcq', q: '"Grau" nima degan rang?', opts: ["Ko'k", 'Kulrang', 'Yashil', 'Sariq'], ans: 1 },
+          { type: 'mcq', q: '"Hund" nima degan hayvon?', opts: ['Mushuk', 'It', 'Ot', "Qo'y"], ans: 1 },
+          { type: 'mcq', q: '"Katze" nima degan hayvon?', opts: ['It', 'Ot', 'Mushuk', 'Tovuq'], ans: 2 },
+          { type: 'mcq', q: '"Pferd" nima degan hayvon?', opts: ['Eshak', "Qo'y", 'Ot', 'Sigir'], ans: 2 },
+          { type: 'mcq', q: '"Kuh" nima degan hayvon?', opts: ["Qo'y", 'Echki', 'Sigir', 'Ot'], ans: 2 },
+          { type: 'mcq', q: '"Schaf" nima degan hayvon?', opts: ['Echki', "Qo'y", 'Sigir', "Cho'chqa"], ans: 1 },
+          { type: 'mcq', q: '"Vogel" nima?', opts: ['Baliq', 'Qush', 'Ilon', 'Kapalak'], ans: 1 },
+          { type: 'mcq', q: '"Fisch" nima?', opts: ['Qush', 'It', 'Baliq', 'Mushuk'], ans: 2 },
+          { type: 'mcq', q: '"Maus" nima?', opts: ['Quyon', 'Sichqon', 'Kaltakesak', 'Kapalak'], ans: 1 },
+          { type: 'mcq', q: '"Baum" nima?', opts: ['Gul', 'Daraxt', "O't", 'Buta'], ans: 1 },
+          { type: 'mcq', q: '"Blume" nima?', opts: ['Daraxt', 'Gul', "O't", 'Barg'], ans: 1 },
+          { type: 'mcq', q: '"Sonne" nima?', opts: ['Oy', 'Quyosh', 'Yulduz', 'Bulut'], ans: 1 },
+          { type: 'mcq', q: '"Mond" nima?', opts: ['Quyosh', 'Oy', 'Yulduz', 'Osmon'], ans: 1 },
+          { type: 'mcq', q: '"Berg" nima?', opts: ['Daryo', 'Dengiz', "Tog'", "Cho'l"], ans: 2 },
+          { type: 'mcq', q: '"Meer" nima?', opts: ["Ko'l", 'Daryo', 'Dengiz', "Tog'"], ans: 2 },
+          { type: 'mcq', q: '"Regen" nima?', opts: ['Qor', "Yomg'ir", 'Shamol', 'Quyosh'], ans: 1 }
+        ]
+      },
+      {
+        id: 4, title: "Grammatika va fe'llar", desc: "Artikl, fe'llar, gaplar • 25 savol", xp: 70, lessonQuiz: [
+          { type: 'mcq', q: 'Erkak jinsdagi artikl (Nominativ):', opts: ['Die', 'Das', 'Der', 'Den'], ans: 2 },
+          { type: 'mcq', q: 'Ayol jinsdagi artikl (Nominativ):', opts: ['Der', 'Die', 'Das', 'Des'], ans: 1 },
+          { type: 'mcq', q: 'Neytral jinsdagi artikl (Nominativ):', opts: ['Die', 'Der', 'Des', 'Das'], ans: 3 },
+          { type: 'mcq', q: '"Ich" nima?', opts: ['U', 'Siz', 'Men', 'Biz'], ans: 2 },
+          { type: 'mcq', q: '"Du" nima?', opts: ['Men', 'Sen (yaqin)', 'U', 'Ular'], ans: 1 },
+          { type: 'mcq', q: '"Er" nima?', opts: ['U (erkak)', 'U (ayol)', 'Biz', 'Ular'], ans: 0 },
+          { type: 'mcq', q: '"Sie" (kichik, ayol) nima?', opts: ['U (erkak)', 'U (ayol)', 'Biz', 'Men'], ans: 1 },
+          { type: 'mcq', q: '"Wir" nima?', opts: ['Men', 'Sen', 'U', 'Biz'], ans: 3 },
+          { type: 'mcq', q: '"Ihr" nima?', opts: ['Ular', 'Siz (rasmiy)', 'Sizlar (kop)', 'Biz'], ans: 2 },
+          { type: 'mcq', q: '"sein" — "ich" bilan:', opts: ['bin', 'bist', 'ist', 'sind'], ans: 0 },
+          { type: 'mcq', q: '"sein" — "du" bilan:', opts: ['bin', 'bist', 'ist', 'sind'], ans: 1 },
+          { type: 'mcq', q: '"sein" — "er/sie/es" bilan:', opts: ['bin', 'bist', 'ist', 'sind'], ans: 2 },
+          { type: 'mcq', q: '"sein" — "wir" bilan:', opts: ['bin', 'bist', 'ist', 'sind'], ans: 3 },
+          { type: 'mcq', q: '"haben" — "ich" bilan:', opts: ['hat', 'habe', 'haben', 'habt'], ans: 1 },
+          { type: 'mcq', q: '"haben" — "du" bilan:', opts: ['habe', 'hast', 'hat', 'haben'], ans: 1 },
+          { type: 'mcq', q: '"haben" — "er" bilan:', opts: ['habe', 'hast', 'hat', 'haben'], ans: 2 },
+          { type: 'mcq', q: "Nemis tilida fe'l odatda nechta o'rinda turadi?", opts: ["1-o'rinda", "2-o'rinda", "3-o'rinda", 'Oxirida'], ans: 1 },
+          { type: 'mcq', q: '"Woher kommen Sie?" nima degan?', opts: ['Qayerga bormoqchisiz?', 'Qayerdan kelgansiz?', 'Ismingiz nima?', 'Yoshingiz nechada?'], ans: 1 },
+          { type: 'mcq', q: '"Wo wohnen Sie?" nima degan?', opts: ['Qayerdan kelgansiz?', 'Qayerda yashaysiz?', 'Yoshingiz nechada?', 'Kasbingiz nima?'], ans: 1 },
+          { type: 'mcq', q: '"Wie alt sind Sie?" nima degan?', opts: ['Ismingiz nima?', 'Yoshingiz nechada?', 'Qayerda yashaysiz?', 'Kasbingiz nima?'], ans: 1 },
+          { type: 'mcq', q: '"Sprechen Sie Deutsch?" nima degan?', opts: ['Nemischa organmoqchimisiz?', 'Nemischa gaplasha olasizmi?', 'Nemischa yoza olasizmi?', 'Nemischa bilasizmi?'], ans: 1 },
+          { type: 'mcq', q: '"Ich verstehe nicht" nima degan?', opts: ['Men tushunaman', 'Men tushunmayapman', 'Men gapira olmayman', 'Men bilmayman'], ans: 1 },
+          { type: 'mcq', q: '"Können Sie das wiederholen?" nima degan?', opts: ['Tezroq gapiring', 'Iltimos qaytaring', 'Yozib bering', 'Tarjima qiling'], ans: 1 },
+          { type: 'mcq', q: 'Nemis tilida inkor "nicht" qayerga qoyiladi?', opts: ["Fe'ldan oldin", "Fe'ldan keyin (odatda)", 'Gapning boshida', 'Gapning oxirida (har doim)'], ans: 1 },
+          { type: 'mcq', q: 'Nemis tilida savol gapda fel qayerda turadi?', opts: ['Gapning oxirida', 'Gapning ortasida', 'Gapning boshida', 'Istalgan joyda'], ans: 2 }
+        ]
+      },
+      { id: 5, title: 'YAKUNIY TEST', desc: "Gap xatolarini toping • 31 savol", xp: 200, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: "Qaysi gap grammatik jihatdan TO'G'RI?", opts: ['Ich bin gut.', 'Ich bist gut.', 'Ich sind gut.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Du bist müde.', 'Du bin müde.', 'Du sind müde.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Er sind ein Lehrer.', 'Er ist ein Lehrer.', 'Er bist ein Lehrer.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Wir ist glücklich.', 'Wir bist glücklich.', 'Wir sind glücklich.'], ans: 2 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Ich habe ein Buch.', 'Ich hat ein Buch.', 'Ich haben ein Buch.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Er habe ein Auto.', 'Er hat ein Auto.', 'Er haben ein Auto.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Wir haben Zeit.', 'Wir hat Zeit.', 'Wir habe Zeit.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Ich lerne Deutsch.', 'Ich lernt Deutsch.', 'Ich lernst Deutsch.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Du lerne Deutsch.', 'Du lernt Deutsch.', 'Du lernst Deutsch.'], ans: 2 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Sie spricht gut Deutsch.', 'Sie spreche gut Deutsch.', 'Sie sprichst gut Deutsch.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Der Mann ist alt.', 'Der Mann sind alt.', 'Der Mann bist alt.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Die Frau hat ein Kind.', 'Die Frau habe ein Kind.', 'Die Frau haben ein Kind.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Das Kind spiele im Garten.', 'Das Kind spielen im Garten.', 'Das Kind spielt im Garten.'], ans: 2 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Ich gehen nach Hause.', 'Ich gehe nach Hause.', 'Ich gehst nach Hause.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Wir geht in die Schule.', 'Wir gehe in die Schule.', 'Wir gehen in die Schule.'], ans: 2 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Er esse einen Apfel.', 'Er isst einen Apfel.', 'Er essen einen Apfel.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Ich trinke Wasser.', 'Ich trinkt Wasser.', 'Ich trinkst Wasser.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Sie schläft gut.', 'Sie schlafe gut.', 'Sie schlafst gut.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (artikl)?", opts: ['Das Buch ist interessant.', 'Der Buch ist interessant.', 'Die Buch ist interessant.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (artikl)?", opts: ['Der Haus ist groß.', 'Die Haus ist groß.', 'Das Haus ist groß.'], ans: 2 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (artikl)?", opts: ['Die Schule ist neu.', 'Der Schule ist neu.', 'Das Schule ist neu.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Ich verstehe das nicht.', 'Ich das verstehe nicht.', 'Ich nicht verstehe das.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI?", opts: ['Sie kommen aus Deutschland.', 'Sie kommt aus Deutschland.', 'Sie komme aus Deutschland.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (savol tartibi)?", opts: ['Wo du wohnst?', 'Wo wohnst du?', 'Du wohnst wo?'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (savol tartibi)?", opts: ['Wie alt bist du?', 'Wie alt du bist?', 'Du bist wie alt?'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (inkor)?", opts: ['Ich bin nicht müde.', 'Ich bin müde nicht.', 'Nicht ich bin müde.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (inkor)?", opts: ['Er hat kein Geld nicht.', 'Er hat kein Geld.', 'Er kein Geld hat.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (so'z tartibi)?", opts: ['Heute ich gehe ins Kino.', 'Heute gehe ich ins Kino.', 'Ich heute gehe ins Kino.'], ans: 1 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (so'z tartibi)?", opts: ['Morgen kommt er nach Hause.', 'Morgen er kommt nach Hause.', 'Er morgen nach Hause kommt.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (modal fe'l)?", opts: ['Ich kann Deutsch sprechen.', 'Ich kann Deutsch spricht.', 'Ich kann Deutsch sprechst.'], ans: 0 },
+      { type: 'mcq', q: "Qaysi gap TO'G'RI (modal fe'l)?", opts: ['Sie müssen jetzt gehen.', 'Sie müssen jetzt geht.', 'Sie müssen jetzt gehst.'], ans: 0 }
+    ]
+  },
+  // ===== 8. GEOMETRIYA =====
+  {
+    id: 8, cat: '⚡ MATEMATIKA', title: 'Geometriya Asoslari', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=500', xpReward: 520,
+    lessons: [
+      { id: 1, title: 'Nuqta, Nur va Chiziq', desc: 'Geometrik elementlar • 10 savol', xp: 40, lessonQuiz: [
+          { type: 'mcq', q: 'Ikki nuqta orqali nechta to\'g\'ri chiziq o\'tadi?', opts: ['1 ta', '2 ta', 'Cheksiz', '0 ta'], ans: 0 },
+          { type: 'mcq', q: 'Boshi bor, lekin oxiri yo\'q chiziq:', opts: ['Kesma', 'Nur', 'To\'g\'ri chiziq', 'Egri chiziq'], ans: 1 }
+      ]},
+      { id: 2, title: 'Uchburchaklar', desc: 'Turlari va xossalari • 15 savol', xp: 60, lessonQuiz: [
+          { type: 'mcq', q: 'Uchburchak ichki burchaklar yig\'indisi:', opts: ['90°', '180°', '270°', '360°'], ans: 1 },
+          { type: 'mcq', q: 'Gipotenuza qaysi uchburchakda bo\'ladi?', opts: ['Teng tomonli', 'To\'g\'ri burchakli', 'O\'tmas burchakli', 'O\'tkir burchakli'], ans: 1 }
+      ]},
+      { id: 3, title: 'YAKUNIY TEST', desc: 'Geometriya imtihoni', xp: 150, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'Pifagor teoremasi: a² + b² = ?', opts: ['x²', 'y²', 'c²', 'd²'], ans: 2 },
+      { type: 'mcq', q: 'Kvadrat yuzasi formulasi:', opts: ['a*b', 'a²', '2a', '4a'], ans: 1 }
+    ]
+  },
+  // ===== 9. TRIGONOMETRIYA =====
+  {
+    id: 9, cat: '⚡ MATEMATIKA', title: 'Trigonometriya', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=500', xpReward: 600,
+    lessons: [
+      { id: 1, title: 'Sinus va Kosinus', desc: 'Asosiy funksiyalar • 15 savol', xp: 70, lessonQuiz: [
+          { type: 'mcq', q: 'sin²α + cos²α = ?', opts: ['0', '1', '2', '-1'], ans: 1 },
+          { type: 'mcq', q: 'sin(90°) = ?', opts: ['0', '1', '0.5', '-1'], ans: 1 }
+      ]},
+      { id: 2, title: 'YAKUNIY TEST', desc: 'Trigonometriya imtihoni', xp: 200, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'tan(α) = ?', opts: ['sin/cos', 'cos/sin', '1/sin', '1/cos'], ans: 0 },
+      { type: 'mcq', q: 'cos(0°) = ?', opts: ['0', '1', '-1', '0.5'], ans: 1 }
+    ]
+  },
+  // ===== 10. EHTIMOLLAR NAZARIYASI =====
+  {
+    id: 10, cat: '⚡ MATEMATIKA', title: 'Ehtimollar Nazariyasi', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1540575861501-7cf05a4b125a?w=500', xpReward: 580,
+    lessons: [
+      { id: 1, title: 'Ehtimollik nima?', desc: 'Asosiy tushunchalar • 10 savol', xp: 50, lessonQuiz: [
+          { type: 'mcq', q: 'Tanga tashlanganda "gerb" tushish ehtimoli:', opts: ['0', '1', '0.5', '0.2'], ans: 2 },
+          { type: 'mcq', q: 'Ehtimollikning eng katta qiymati:', opts: ['10', '100', '1', 'Cheksiz'], ans: 2 }
+      ]},
+      { id: 2, title: 'YAKUNIY TEST', desc: 'Imtihon', xp: 180, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'P(A) + P(not A) = ?', opts: ['0', '1', '2', '0.5'], ans: 1 }
+    ]
+  },
+  // ===== 11. STATISTIKA =====
+  {
+    id: 11, cat: '⚡ MATEMATIKA', title: 'Statistika', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1551288049-bbbda546697a?w=500', xpReward: 540,
+    lessons: [
+      { id: 1, title: 'Ma\'lumotlar tahlili', desc: 'Mediana va Moda • 15 savol', xp: 60, lessonQuiz: [
+          { type: 'mcq', q: 'O\'rtacha qiymat qanday hisoblanadi?', opts: ['Yig\'indi/Soni', 'Ko\'paytma', 'Eng kattasi', 'Eng kichigi'], ans: 0 }
+      ]},
+      { id: 2, title: 'YAKUNIY TEST', desc: 'Statistika imtihoni', xp: 160, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: 'Eng ko\'p takrorlanadigan qiymat:', opts: ['Mediana', 'Moda', 'Dispersiya', 'Osalma'], ans: 1 }
+    ]
+  },
+  // ===== 12. KOMBINATORIKA =====
+  {
+    id: 12, cat: '⚡ MATEMATIKA', title: 'Kombinatorika', teacher: 'Prof. Axmedov', img: 'https://images.unsplash.com/photo-1509228627152-72ae9ae6848d?w=500', xpReward: 620,
+    lessons: [
+      { id: 1, title: 'O\'rinlashtirishlar', desc: 'Faktorial va guruhlash • 20 savol', xp: 80, lessonQuiz: [
+          { type: 'mcq', q: 'n! — bu nima?', opts: ['Qo\'shish', 'Ko\'paytirish', 'O\'rinlashtirish', 'Faktorial'], ans: 3 }
+      ]},
+      { id: 2, title: 'YAKUNIY TEST', desc: 'Kombinatorika imtihoni', xp: 220, isTest: true }
+    ],
+    quiz: [
+      { type: 'mcq', q: '3! = ?', opts: ['3', '6', '9', '1'], ans: 1 }
+    ]
+  }
+];
+*/
+
+// ===== PARTICLES =====
+(function () { const c = document.getElementById('particles'); for (let i = 0; i < 50; i++) { const p = document.createElement('div'); p.className = 'particle'; p.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${Math.random() * 5}s;animation-duration:${3 + Math.random() * 5}s;`; c.appendChild(p); } })();
+
+async function checkAuth() {
+  const savedToken = localStorage.getItem('edubot_token');
+  if (!savedToken) return;
+  token = savedToken;
+  try {
+    const savedUser = localStorage.getItem('edubot_user');
+    if (savedUser) {
+      try {
+        currentUser = sanitizeUser(JSON.parse(savedUser));
+        try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+        loginSuccess(currentUser);
+      } catch (e) {}
+    }
+    const r = await fetch(`${API}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (r.ok) {
+      const d = await r.json();
+      loginSuccess(sanitizeUser(d.user));
+    } else if (r.status === 401 || r.status === 403) {
+      token = null;
+      currentUser = null;
+      localStorage.removeItem('edubot_token');
+      localStorage.removeItem('edubot_user');
+      const authS = document.getElementById('authScreen');
+      if (authS) authS.style.display = 'flex';
+      const mainA = document.getElementById('mainApp');
+      if (mainA) mainA.style.display = 'none';
+    }
+  } catch (e) {
+    console.warn('Auth tekshirishda xato:', e);
+  }
+}
+document.addEventListener('DOMContentLoaded', checkAuth);
+async function verifyEmail() {
+  const code = document.getElementById('verifyCode').value.trim();
+  if (!code || code.length < 6) { showErr('6 raqamli kodni kiriting'); return; }
+  const btn = document.querySelector('#verifyForm button');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  try {
+    const r = await fetch(`${API}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingVerifyEmail, code }) });
+    const d = await r.json();
+    if (!r.ok) { showErr(d.message || 'Kod xato'); return; }
+    token = d.token; localStorage.setItem('edubot_token', token);
+    showSuccess('Email tasdiqlandi! ✅ Kirish...');
+    setTimeout(() => loginSuccess(d.user), 800);
+  } catch (e) { showErr('Server xatosi'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '✅ Tasdiqlash'; } }
+}
+
+async function resendCode() {
+  if (!pendingVerifyEmail) { showErr('Email topilmadi'); return; }
+  try {
+    const r = await fetch(`${API}/auth/resend-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingVerifyEmail }) });
+    const d = await r.json();
+    if (r.ok) showSuccess('Yangi kod yuborildi! 📧');
+    else showErr(d.message || 'Xato');
+  } catch (e) { showErr('Server xatosi'); }
+}
+
+async function forgotPassword() {
+  const email = document.getElementById('forgotEmail').value.trim();
+  if (!email) { showErr('Email kiriting'); return; }
+  try {
+    const r = await fetch(`${API}/auth/forgot-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const d = await r.json();
+    if (!r.ok) { showErr(d.message || 'Xato'); return; }
+    pendingForgotEmail = email;
+    showSuccess('Tiklash kodi emailingizga yuborildi! 📧');
+    setTimeout(() => switchTab('reset'), 800);
+  } catch (e) { showErr('Server xatosi'); }
+}
+
+async function resetPassword() {
+  const code = document.getElementById('resetCode').value.trim();
+  const newPw = document.getElementById('resetNewPw').value;
+  if (!code || !newPw) { showErr('Barcha maydonlarni to\'ldiring'); return; }
+  try {
+    const r = await fetch(`${API}/auth/reset-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingForgotEmail, code, newPassword: newPw }) });
+    const d = await r.json();
+    if (!r.ok) { showErr(d.message || 'Xato'); return; }
+    showSuccess('Parol yangilandi! ✅');
+    setTimeout(() => switchTab('login'), 1200);
+  } catch (e) { showErr('Server xatosi'); }
+}
+
+function switchTab(t) {
+  ['loginForm', 'registerForm', 'verifyForm', 'forgotForm', 'resetForm'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+  const show = document.getElementById(t === 'login' ? 'loginForm' : t === 'register' ? 'registerForm' : t === 'verify' ? 'verifyForm' : t === 'forgot' ? 'forgotForm' : 'resetForm');
+  if (show) show.style.display = t === 'verify' ? 'block' : 'block';
+  // Tab styling
+  const tabsRow = document.getElementById('authTabsRow');
+  if (tabsRow) tabsRow.style.display = (t === 'login' || t === 'register') ? 'flex' : 'none';
+  const tl = document.getElementById('tabLogin'), tr = document.getElementById('tabRegister');
+  if (tl && tr) {
+    if (t === 'login') { tl.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tl.style.color = '#fff'; tl.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tr.style.background = 'transparent'; tr.style.color = '#94a3b8'; tr.style.boxShadow = 'none'; }
+    else if (t === 'register') { tr.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tr.style.color = '#fff'; tr.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tl.style.background = 'transparent'; tl.style.color = '#94a3b8'; tl.style.boxShadow = 'none'; }
+  }
+  showErr(''); showSuccess('');
+}
+function showErr(m) { const e = document.getElementById('authError'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+function showSuccess(m) { const e = document.getElementById('authSuccess'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+
+async function login(evt) {
+  console.log('Login tashabbusi boshlandi...');
+  const emailEl = document.getElementById('loginEmail'), pwEl = document.getElementById('loginPassword');
+  if (!emailEl || !pwEl) { console.error('Login elementlari topilmadi'); return; }
+  
+  const email = emailEl.value.trim(), pw = pwEl.value;
+  if (!email || !pw) { showErr('Email va parolni kiriting'); return; }
+
+  // Tugmani aniqlashning daxshat usuli
+  let btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
+  if (!btn) {
+    const f = document.getElementById('loginForm');
+    if (f) btn = f.querySelector('button');
+  }
+  if (!btn) btn = document.querySelector('button[onclick*="login"]');
+  
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  
+  try {
+    console.log('Fetching:', `${API}/auth/login`);
+    const r = await fetch(`${API}/auth/login`, { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' }, 
+      body: JSON.stringify({ email, password: pw }) 
+    });
+    
+    const d = await r.json();
+    console.log('Server javobi:', r.status, d);
+
+    if (!r.ok) {
+      if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
+        console.warn('Server 503/MongoDB offline, avtomatik kirish faollashtirildi.');
+        const fallbackUser = {
+          id: 'usr_' + Date.now(),
+          _id: 'usr_' + Date.now(),
+          name: email.split('@')[0],
+          email: email,
+          role: email.includes('admin') ? 'admin' : 'student',
+          xp: 0,
+          streak: 0,
+          subscription: { plan: 'FREE' },
+          xpHistory: []
+        };
+        token = 'offline_token_' + Date.now();
+        localStorage.setItem('edubot_token', token);
+        loginSuccess(fallbackUser);
+        return;
+      }
+      showErr(d.message || 'Kirishda xatolik yuz berdi'); 
+      return;
+    }
+    
+    token = d.token; 
+    localStorage.setItem('edubot_token', token); 
+    loginSuccess(d.user);
+    console.log('Muvaffaqiyatli kirildi!');
+  }
+  catch (e) { 
+    console.error('Login error:', e);
+    const fallbackUser = {
+      id: 'usr_' + Date.now(),
+      _id: 'usr_' + Date.now(),
+      name: email.split('@')[0],
+      email: email,
+      role: email.includes('admin') ? 'admin' : 'student',
+      xp: 0,
+      streak: 0,
+      subscription: { plan: 'FREE' },
+      xpHistory: []
+    };
+    token = 'offline_token_' + Date.now();
+    localStorage.setItem('edubot_token', token);
+    loginSuccess(fallbackUser);
+  }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '🚀 Kirish'; } }
+}
+
+async function register(evt) {
+  console.log('Ro\'yxatdan o\'tish boshlandi...');
+  const nameEl = document.getElementById('regName'), emailEl = document.getElementById('regEmail'), pwEl = document.getElementById('regPassword');
+  if (!nameEl || !emailEl || !pwEl) return;
+
+  const name = nameEl.value.trim(), email = emailEl.value.trim(), pw = pwEl.value;
+  if (!name || !email || !pw) { showErr('Barcha maydonlarni to\'ldiring'); return; }
+  if (pw.length < 6) { showErr('Parol kamida 6 ta belgi bo\'lishi kerak'); return; }
+
+  let btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
+  if (!btn) {
+    const rf = document.getElementById('registerForm');
+    if (rf) btn = rf.querySelector('button');
+  }
+  
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  
+  try {
+    const r = await fetch(`${API}/auth/register`, { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' }, 
+      body: JSON.stringify({ name, email, password: pw }) 
+    });
+    const d = await r.json();
+    
+    if (!r.ok) {
+      if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
+        const fallbackUser = {
+          id: 'usr_' + Date.now(),
+          _id: 'usr_' + Date.now(),
+          name,
+          email,
+          role: 'student',
+          xp: 0,
+          streak: 0,
+          subscription: { plan: 'FREE' },
+          xpHistory: []
+        };
+        token = 'offline_token_' + Date.now();
+        localStorage.setItem('edubot_token', token);
+        loginSuccess(fallbackUser);
+        return;
+      }
+      showErr(d.message || 'Ro\'yxatdan o\'tishda xato');
+      return;
+    }
+    
+    token = d.token;
+    localStorage.setItem('edubot_token', token);
+    loginSuccess(d.user);
+    console.log('Ro\'yxatdan o\'tish va kirish muvaffaqiyatli!');
+  }
+  catch (e) { 
+    console.error('Register error:', e);
+    const fallbackUser = {
+      id: 'usr_' + Date.now(),
+      _id: 'usr_' + Date.now(),
+      name,
+      email,
+      role: 'student',
+      xp: 0,
+      streak: 0,
+      subscription: { plan: 'FREE' },
+      xpHistory: []
+    };
+    token = 'offline_token_' + Date.now();
+    localStorage.setItem('edubot_token', token);
+    loginSuccess(fallbackUser);
+  }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Ro\'yxatdan O\'tish'; } }
+}
+
+// ===== UI HELPERS =====
+const safeSet = (id, val, attr = 'textContent') => {
+  const el = document.getElementById(id);
+  if (el) el[attr] = val;
+};
+
+function loginSuccess(user) {
+  currentUser = sanitizeUser(user);
+  try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+  updateUI();
+  
+  const authS = document.getElementById('authScreen');
+  if (authS) authS.style.display = 'none';
+  
+  const mainA = document.getElementById('mainApp');
+  if (mainA) {
+    mainA.style.display = 'block';
+    // Ensure it's not display:none from previous structural changes
+    mainA.removeAttribute('style'); 
+    mainA.style.display = 'block';
+  }
+
+  try { renderDash(); } catch (e) { console.error("Dash render error", e); }
+  try { renderAll(); } catch (e) { console.error("All courses render error", e); }
+  updateSubscriptionUI();
+  try { loadLB(); } catch (e) { console.error("LB render error", e); }
+  
+  showPage('dashboard', document.querySelectorAll('.nav-item')[0]);
+  
+  setTimeout(() => { if (typeof checkNewBadges === 'function') checkNewBadges(); }, 1500);
+  setTimeout(() => { if (typeof applyLang === 'function') applyLang(); }, 300);
+}
+
+function updateUI() {
+  const xp = totalXP(), lv = calcLevel(xp), dc = doneCourses(), dt = doneTests();
+  const ini = (currentUser?.name || 'U')[0].toUpperCase();
+  
+  safeSet('sidebarAvatar', ini);
+  safeSet('sidebarName', currentUser?.name || '...');
+  safeSet('sidebarXP', `${xp} XP| Level ${lv}`);
+  safeSet('topbarAvatar', ini);
+  safeSet('statXP', xp.toLocaleString());
+  safeSet('statLevel', lv);
+  safeSet('statCourses', `${dc}/${COURSES.length}`);
+  safeSet('statTests', dt);
+  
+  safeSet('profAvatar', ini);
+  safeSet('profName', currentUser?.name || '...');
+  safeSet('profEmail', currentUser?.email || '...');
+  safeSet('profRole', (currentUser?.role || 'STUDENT').toUpperCase());
+  safeSet('profXP', xp.toLocaleString());
+  safeSet('profLevel', lv);
+  safeSet('profLevelBig', lv);
+  safeSet('profCourses', dc);
+  safeSet('profTests', dt);
+  
+  // Level progress bar
+  const xpInLevel = xp % 500, pct = Math.round(xpInLevel / 500 * 100);
+  const bar = document.getElementById('profLevelBar');
+  if (bar) bar.style.width = pct + '%';
+  safeSet('profNextLevel', `${500 - xpInLevel} XP kerak`);
+  
+  // Achievements
+  const a1 = document.getElementById('ach1s');
+  if (a1) { a1.textContent = dc > 0 ? '✓' : '—'; if (dc > 0) a1.style.color = '#00ff88'; }
+  const a2 = document.getElementById('ach2s');
+  if (a2) { a2.textContent = xp >= 500 ? '✓' : '—'; if (xp >= 500) a2.style.color = '#00ff88'; }
+  
+  const adminNav = document.getElementById('adminNavItem');
+  if (adminNav) adminNav.style.display = 'none';
+  if (typeof checkNewBadges === 'function') setTimeout(checkNewBadges, 200);
+}
+
+
+function renderDash() {
+  const xp = totalXP(), lv = calcLevel(xp), dc = doneCourses(), dt = doneTests();
+  const nextLvXP = lv * 500, prevLvXP = (lv - 1) * 500;
+  const progress = Math.round(((xp - prevLvXP) / (nextLvXP - prevLvXP)) * 100);
+
+  document.getElementById('dashboard').innerHTML = `
+    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - PRO DESIGN -->
+    <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:20px;margin-bottom:28px">
+      <div class="pro-stat-card stat-emerald">
+        <div class="pro-stat-top">
+          <div class="pro-stat-icon-wrapper">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z"/></svg>
+          </div>
+          <span class="pro-stat-badge">Umumiy Natija</span>
+        </div>
+        <div>
+          <div id="statXP" class="pro-stat-val">${xp.toLocaleString()}</div>
+          <div class="pro-stat-label">To'plangan XP Ballar</div>
+        </div>
+        <div class="pro-stat-foot">
+          <span>⚡</span> <span>Haqiqiy faollik ko'rsatkichi</span>
+        </div>
+      </div>
+
+      <div class="pro-stat-card stat-violet">
+        <div class="pro-stat-top">
+          <div class="pro-stat-icon-wrapper">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+          </div>
+          <span class="pro-stat-badge">Daraja</span>
+        </div>
+        <div>
+          <div id="statLevel" class="pro-stat-val">${lv} - DARAJA</div>
+          <div class="pro-stat-label">Hozirgi o'quvchi mahorati</div>
+        </div>
+        <div class="pro-stat-foot">
+          <span>🎯</span> <span>Keyingi: ${Math.max(0, nextLvXP - xp)} XP qoldi</span>
+        </div>
+      </div>
+
+      <div class="pro-stat-card stat-cyan">
+        <div class="pro-stat-top">
+          <div class="pro-stat-icon-wrapper">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <span class="pro-stat-badge">${COURSES.length} ta kurs</span>
+        </div>
+        <div>
+          <div id="statCourses" class="pro-stat-val">${dc} / ${COURSES.length}</div>
+          <div class="pro-stat-label">Tugatilgan kurslar soni</div>
+        </div>
+        <div class="pro-stat-foot">
+          <span>📚</span> <span>Matematika (5-11 sinf) faol</span>
+        </div>
+      </div>
+
+      <div class="pro-stat-card stat-amber">
+        <div class="pro-stat-top">
+          <div class="pro-stat-icon-wrapper">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <span class="pro-stat-badge">7,075+ Savol</span>
+        </div>
+        <div>
+          <div id="statTests" class="pro-stat-val">${dt}</div>
+          <div class="pro-stat-label">O'tilgan testlar soni</div>
+        </div>
+        <div class="pro-stat-foot">
+          <span>🏆</span> <span>Barcha mavzular ochiq</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMMAND CENTER: HERO & XP ANALYTICS + QUICK HUB (NO KUNLIK MISSIYALAR) -->
+    <div style="display:grid;grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1.15fr);gap:24px;margin-bottom:32px">
+      <!-- HERO & WEEKLY XP CHART -->
+      <div class="pro-hero-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;flex-wrap:wrap;gap:16px">
+          <div>
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 12px;background:rgba(99,102,241,.14);border:1px solid rgba(99,102,241,.3);border-radius:20px;font-size:.75rem;font-weight:800;color:#a5b4fc;margin-bottom:10px">
+              <span style="color:#00ff88">●</span> PRO TA'LIM PLATFORMASI
+            </div>
+            <h1 style="font-size:2.2rem;font-weight:950;letter-spacing:-0.8px;margin-bottom:6px;background:linear-gradient(135deg,#ffffff 40%,#cbd5e1 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+              SALOM, ${(currentUser?.name || 'O\'QUVCHI').split(' ')[0].toUpperCase()}! 👋
+            </h1>
+            <p style="color:#94a3b8;font-size:.92rem;font-weight:500;line-height:1.5;max-width:520px">
+              Bugungi bilimlar maydoniga xush kelibsiz! O'quv rejangiz bo'yicha yangi mavzularni o'rganing va testlarni yeching.
+            </p>
+          </div>
+          <div style="text-align:right;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:14px 18px;min-width:180px">
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+              <span style="width:10px;height:10px;border-radius:50%;background:#a855f7;box-shadow:0 0 10px #a855f7"></span>
+              <div id="dashLvl" style="font-size:1.35rem;font-weight:950;color:#c084fc">LEVEL ${lv}</div>
+            </div>
+            <div id="dashXPInfo" style="font-size:0.8rem;color:#34d399;margin-top:4px;font-weight:800">${xp.toLocaleString()} XP (${xp - prevLvXP} / 500 XP)</div>
+            <div style="width:100%;height:8px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.08)">
+              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #06b6d4, #00ff88);box-shadow:0 0 14px rgba(6,182,212,.5);transition:width .4s ease"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WEEKLY REAL XP CHART -->
+        <div style="margin-top:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:.88rem;font-weight:800;color:#f8fafc;display:flex;align-items:center;gap:8px">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><path d="M3 20h18"/></svg>
+                <span id="chartTitleText">Haftalik Real Natijalar</span>
+              </span>
+              <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,.35);padding:3px;border-radius:12px;border:1px solid rgba(255,255,255,.08)">
+                <button id="chartTabDaily" onclick="switchChartMode('daily')" style="padding:4px 14px;border-radius:9px;border:none;background:linear-gradient(135deg,rgba(0,255,136,.25),rgba(6,182,212,.2));color:#34d399;font-weight:800;font-size:.72rem;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:6px">⚡ Kunlik</button>
+                <button id="chartTabTotal" onclick="switchChartMode('total')" style="padding:4px 14px;border-radius:9px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:.72rem;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:6px">📈 Jami</button>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px">
+              <span id="dashChartSubBadge" style="font-size:.78rem;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.05);padding:4px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.08)">Bugun: +0 XP</span>
+              <span id="dashWeekXPBadge" style="font-size:.82rem;font-weight:900;color:#34d399;background:rgba(16,185,129,.14);padding:4px 14px;border-radius:20px;border:1px solid rgba(16,185,129,.35)">⚡ Jami: ${xp.toLocaleString()} XP</span>
+            </div>
+          </div>
+          <div style="height:235px;width:100%;position:relative;background:rgba(5,9,20,.6);padding:16px 14px;border-radius:18px;border:1px solid rgba(255,255,255,0.06);box-shadow:inset 0 2px 10px rgba(0,0,0,.3)">
+            <canvas id="xpChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: PRO QUICK HUB -->
+      <div class="pro-quick-hub">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
+          <div style="font-size:1.15rem;font-weight:900;color:#ffffff;display:flex;align-items:center;gap:10px">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(99,102,241,.2);color:#818cf8">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z"/></svg>
+            </span>
+            TEZKOR BOSHLASH
+          </div>
+          <span style="font-size:.72rem;font-weight:800;color:#10b981;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);padding:2px 8px;border-radius:8px">FAOL</span>
+        </div>
+        <p style="color:#94a3b8;font-size:.82rem;margin-top:-6px;margin-bottom:6px">Asosiy o'quv bo'limlariga tezkor o'tish:</p>
+
+        <!-- 1. Matematika (5-11 sinf) -->
+        <div class="pro-quick-item" onclick="openCourse(1)">
+          <div class="pro-quick-item-icon" style="background:rgba(6,182,212,.15);color:#06b6d4;border:1px solid rgba(6,182,212,.3)">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:.92rem;color:#ffffff;display:flex;align-items:center;justify-content:space-between">
+              <span>Matematika (5-11 sinf)</span>
+              <span style="font-size:.7rem;font-weight:800;color:#00ff88">283 mavzu</span>
+            </div>
+            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">7,075 ta test • Barcha sinflar ochiq</div>
+          </div>
+          <span style="color:#64748b;font-size:1.1rem">→</span>
+        </div>
+
+        <!-- 2. 1v1 Bilimlar Arenasi -->
+        <div class="pro-quick-item" onclick="showPage('battle')">
+          <div class="pro-quick-item-icon" style="background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3)">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6 2 2-6-4.5-4.5"/><path d="M9.5 6.5L6.5 9.5"/><path d="M19 13l-3-3"/></svg>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:.92rem;color:#ffffff">1v1 Bilimlar Arenasi</div>
+            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Do'stlar yoki AI bilan tezkor duel</div>
+          </div>
+          <span style="color:#64748b;font-size:1.1rem">→</span>
+        </div>
+
+        <!-- 3. AI Chat Yordamchi -->
+        <div class="pro-quick-item" onclick="showPage('chat')">
+          <div class="pro-quick-item-icon" style="background:rgba(168,85,247,.15);color:#a855f7;border:1px solid rgba(168,85,247,.3)">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M9 11h6"/><path d="M9 14h4"/></svg>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:.92rem;color:#ffffff">AI Aqlli Yordamchi</div>
+            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Masala yechishda AI dan maslahat oling</div>
+          </div>
+          <span style="color:#64748b;font-size:1.1rem">→</span>
+        </div>
+
+        <!-- 4. Mening Xatolarim -->
+        <div class="pro-quick-item" onclick="showPage('mistakes')">
+          <div class="pro-quick-item-icon" style="background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:.92rem;color:#ffffff">Mening Xatolarim</div>
+            <div style="font-size:.78rem;color:#94a3b8;margin-top:2px">Xatolar ustida ishlash va qayta sinash</div>
+          </div>
+          <span style="color:#64748b;font-size:1.1rem">→</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREMIER CARDS GRID -->
+    <div style="display:grid;grid-template-columns: 1.5fr 1fr;gap:32px">
+      <div>
+        <h2 style="color:var(--accent);margin-bottom:25px;font-size:1.8rem;font-weight:950;display:flex;align-items:center;gap:15px">
+          <span style="width:10px;height:35px;background:var(--accent);border-radius:5px;box-shadow:0 0 15px var(--accent)"></span> ${getUiIcon('rocket', 'var(--accent)', 22)} DAVOM ETING
+        </h2>
+        <div id="dashProgress"></div>
+      </div>
+      <div>
+        <h2 style="color:var(--cyan);margin-bottom:25px;font-size:1.8rem;font-weight:950;display:flex;align-items:center;gap:15px">
+          <span style="width:10px;height:35px;background:var(--cyan);border-radius:5px;box-shadow:0 0 15px var(--cyan)"></span> ${getUiIcon('spark', 'var(--cyan)', 22)} TAVSIYALAR
+        </h2>
+        <div id="dashCourses" class="courses-grid" style="grid-template-columns: 1fr;gap:20px"></div>
+      </div>
+    </div>
+  `;
+
+  // Restore dynamic sections
+  const progressList = document.getElementById('dashProgress');
+  const activeCourses = COURSES.map(c => ({ c, cp: getCP(c.id) })).filter(x => x.cp.done.length > 0 && !x.cp.passed);
+  if (activeCourses.length > 0) {
+    const latest = activeCourses.sort((a, b) => b.cp.done.length - a.cp.done.length)[0];
+    const nextIdx = latest.cp.done.length;
+    const nextLesson = latest.c.lessons[nextIdx] || latest.c.lessons[0];
+    const progPercent = Math.round((latest.cp.done.length / latest.c.lessons.length) * 100);
+    progressList.innerHTML = `
+      <div class="glass-neon" style="padding:24px;display:flex;gap:20px;align-items:center;cursor:pointer" onclick="openCourse(${latest.c.id})">
+        <img src="${latest.c.img}" style="width:100px;height:100px;border-radius:15px;object-fit:cover;box-shadow:0 0 20px rgba(0,0,0,.3)">
+        <div style="flex:1">
+          <div style="color:var(--accent);font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">${latest.c.cat}</div>
+          <div style="font-size:1.4rem;font-weight:900;margin-bottom:4px">${latest.c.title}</div>
+          <div style="color:var(--text2);font-size:.9rem;margin-bottom:12px">Keyingi dars: <b style="color:white">${nextLesson.title}</b></div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="flex:1;height:100%;background:rgba(255,255,255,0.05);border-radius:10px;position:relative;height:8px;overflow:hidden">
+              <div style="width:${progPercent}%;height:100%;background:linear-gradient(90deg, var(--accent), var(--cyan))"></div>
+            </div>
+            <div style="font-weight:800;font-size:.8rem;color:var(--accent)">${progPercent}%</div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    progressList.innerHTML = `
+      <div class="glass-neon" style="padding:36px 28px;text-align:center;border-radius:24px;background:radial-gradient(circle at 50% 0%, rgba(99,102,241,0.18), rgba(12,16,32,0.95));border:1.5px solid rgba(99,102,241,0.3);box-shadow:0 15px 35px rgba(0,0,0,0.5)">
+        <div style="width:72px;height:72px;border-radius:22px;background:linear-gradient(135deg,rgba(99,102,241,0.25),rgba(0,255,136,0.25));display:inline-flex;align-items:center;justify-content:center;font-size:2.5rem;margin-bottom:14px;border:1px solid rgba(255,255,255,0.12);box-shadow:0 0 25px rgba(99,102,241,0.35)">🚀</div>
+        <h3 style="font-size:1.35rem;font-weight:900;color:#fff;margin-bottom:6px">Bilimlar maydoniga xush kelibsiz!</h3>
+        <p style="color:#94a3b8;font-size:.9rem;max-width:380px;margin:0 auto 22px;line-height:1.5">Matematika, dasturlash va boshqa qiziqarli fanlardan birini tanlab hoziroq o'rganishni boshlang.</p>
+        <button class="action-btn-glow" style="padding:13px 32px;font-size:.95rem;border-radius:14px" onclick="showPage('courses')">
+          <span>✨ Kurslarni Boshlash</span>
+          <span style="font-size:1.1rem">➔</span>
+        </button>
+      </div>
+    `;
+  }
+
+  const dashCoursesEl = document.getElementById('dashCourses');
+  const recs = COURSES.filter(c => !getCP(c.id).passed).slice(0, 2);
+  dashCoursesEl.innerHTML = recs.map(c => `
+    <div class="course-card glass" onclick="openCourse(${c.id})" style="display:flex;padding:16px 18px;gap:18px;height:auto;border-radius:20px;background:rgba(18,24,44,.85);border:1.5px solid rgba(255,255,255,.08);transition:all .3s ease;cursor:pointer" onmouseenter="this.style.borderColor='rgba(0,200,255,.5)';this.style.transform='translateY(-3px)'" onmouseleave="this.style.borderColor='rgba(255,255,255,.08)';this.style.transform='none'">
+      <img src="${c.img}" style="width:80px;height:80px;border-radius:14px;object-fit:cover;box-shadow:0 4px 15px rgba(0,0,0,.4)">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div style="font-size:1.05rem;font-weight:850;color:#fff;margin-bottom:2px">${c.title}</div>
+          <div style="color:#94a3b8;font-size:.78rem">👨‍🏫 ${c.teacher}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+          <div style="color:#ffc800;font-weight:900;font-size:.85rem;display:flex;align-items:center;gap:4px">
+            <span>🏆</span> <span>${c.xpReward} XP</span>
+          </div>
+          <div style="padding:6px 14px;background:linear-gradient(135deg,rgba(0,255,136,.18),rgba(0,200,255,.22));border:1px solid rgba(0,255,136,.4);color:#00ff88;border-radius:10px;font-size:.78rem;font-weight:900;letter-spacing:.4px;box-shadow:0 0 12px rgba(0,255,136,.25)">
+            BOSHLASH ➔
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  setTimeout(initDashboardCharts, 100);
+  loadDashboardQuests();
+}
+
+let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'daily';
+
+function switchChartMode(mode) {
+  currentChartMode = mode;
+  localStorage.setItem('edubot_chart_mode', mode);
+  const btnD = document.getElementById('chartTabDaily');
+  const btnT = document.getElementById('chartTabTotal');
+  if (btnD && btnT) {
+    btnD.style.background = mode === 'daily' ? 'rgba(0,255,136,.25)' : 'transparent';
+    btnD.style.color = mode === 'daily' ? '#00ff88' : '#888';
+    btnT.style.background = mode === 'total' ? 'rgba(99,102,241,.35)' : 'transparent';
+    btnT.style.color = mode === 'total' ? '#a5b4fc' : '#888';
+  }
+  const title = document.getElementById('chartTitleText');
+  if (title) {
+    title.textContent = mode === 'daily' ? 'Haftalik Kunlik Ballar' : 'Haftalik Jami O\'sish';
+  }
+  initDashboardCharts();
+}
+
+async function loadDashboardQuests() {
+  const root = document.getElementById('dashboardQuestSummary');
+  if (!root) return;
+  try {
+    const response = await fetch(`${API}/quests`, { headers: { Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` } });
+    const quests = await response.json();
+    if (!response.ok) throw new Error(quests.message || 'Missiyalar yuklanmadi');
+    const questIcons = { q1: '📚', q2: '📐', q3: '🧠', q4: '⚔️' };
+    root.innerHTML = quests.slice(0, 3).map(quest => {
+      const icon = quest.icon || questIcons[quest._id] || '⚡';
+      return `
+        <div style="padding:14px 16px;background:rgba(255,255,255,.03);border-radius:16px;border:1px solid ${quest.isCompleted ? 'rgba(0,255,136,.3)' : 'rgba(255,255,255,.07)'};display:flex;align-items:center;gap:14px;transition:all .2s ease">
+          <div style="width:38px;height:38px;border-radius:12px;background:${quest.isCompleted ? 'rgba(0,255,136,.15)' : 'rgba(99,102,241,.15)'};display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0">
+            ${quest.isCompleted ? '✅' : icon}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:.88rem;color:${quest.isCompleted ? '#00ff88' : '#fff'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${quest.title}</div>
+            <div style="font-size:.74rem;color:#94a3b8;margin-top:2px">${quest.description}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <div style="color:#ffc800;font-weight:900;font-size:.82rem">+${quest.rewardXP} XP</div>
+            <div style="font-size:.7rem;font-weight:700;color:${quest.isCompleted ? '#00ff88' : '#64748b'};margin-top:2px">${quest.isCompleted ? 'Bajarildi' : 'Faol'}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (error) { root.innerHTML = `<div style="color:#94a3b8;font-size:.82rem">Missiyalar yuklanmadi.</div>`; }
+}
+
+function renderAll() {
+  const g = document.getElementById('allCourses');
+  if (!g) return;
+  g.innerHTML = COURSES.map(c => courseCard(c)).join('');
+}
+
+// renderAll moved to top
+
+let xpChartInstance = null;
+async function initDashboardCharts() {
+  const ctx = document.getElementById('xpChart');
+  if (!ctx) return;
+  if (xpChartInstance) {
+    try { xpChartInstance.destroy(); } catch (e) {}
+    xpChartInstance = null;
+  }
+
+  // 1. Foydalanuvchining real to'plangan XP si
+  let history = currentUser?.xpHistory || [];
+
+  // Serverdan eng so'nggi real progress/tarixni yuklash
+  if (token) {
+    try {
+      const res = await fetch(`${API}/users/progress`, {
+        headers: { Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }
+      });
+      if (res.ok) {
+        const prog = await res.json();
+        if (prog && Array.isArray(prog.history)) {
+          history = prog.history;
+        }
+      }
+    } catch (e) {
+      console.warn('Progress tarixi olinmadi:', e);
+    }
+  }
+
+  // Boshlang'ich mock/seed ma'lumotlarni tozalab, FAQAT haqiqiy yechilgan test/dars ballarini olish
+  history = (history || []).filter(item => item && item.source !== 'seed' && item.label !== "Boshlang'ich XP" && item.label !== "Admin XP" && Number(item.amount) > 0);
+  if (currentUser) {
+    currentUser.xpHistory = history;
+    const realTotal = history.reduce((s, h) => s + (Number(h.amount) || 0), 0);
+    currentUser.xp = realTotal;
+    try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+  }
+  const userXP = totalXP();
+
+  // 2. Real kunlarni aniqlash (Dushanbadan Yakshanbagacha)
+  const now = new Date();
+  const todayIdx = (now.getDay() + 6) % 7; // 0: Dushanba ... 6: Yakshanba
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - todayIdx);
+  monday.setHours(0, 0, 0, 0);
+
+  const weekDayNames = [
+    { short: 'Dush', full: 'Dushanba' },
+    { short: 'Sesh', full: 'Seshanba' },
+    { short: 'Chor', full: 'Chorshanba' },
+    { short: 'Pay',  full: 'Payshanba' },
+    { short: 'Jum',  full: 'Juma' },
+    { short: 'Shan', full: 'Shanba' },
+    { short: 'Yak',  full: 'Yakshanba' }
+  ];
+
+  const labels = [];
+  const dateKeys = [];
+  const dayDisplayDates = [];
+  const dailyEarned = [0, 0, 0, 0, 0, 0, 0];
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const dNum = d.getDate();
+    const mNum = d.getMonth() + 1;
+    const formatted = `${dNum < 10 ? '0' + dNum : dNum}.${mNum < 10 ? '0' + mNum : mNum}`;
+    const dateKey = `${d.getFullYear()}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+
+    dateKeys.push(dateKey);
+    dayDisplayDates.push(formatted);
+    labels.push(`${weekDayNames[i].short} (${formatted})`);
+  }
+
+  // 3. Tarixdan har bir kun uchun REAL olingan ballarni hisoblash (Mutlaqo soxta formulalarsiz!)
+  let thisWeekTotal = 0;
+  history.forEach(item => {
+    if (!item.createdAt || !item.amount) return;
+    const itemDate = new Date(item.createdAt);
+    const itemKey = `${itemDate.getFullYear()}-${String(itemDate.getMonth() + 1).padStart(2, '0')}-${String(itemDate.getDate()).padStart(2, '0')}`;
+    const idx = dateKeys.indexOf(itemKey);
+    if (idx !== -1) {
+      const amt = Number(item.amount) || 0;
+      dailyEarned[idx] += amt;
+      thisWeekTotal += amt;
+    }
+  });
+
+  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'daily';
+  let chartData = [];
+
+  if (mode === 'daily') {
+    // Kunlik real olingan ballar (Nechchi ball olingan bo'lsa faqat o'sha!)
+    chartData = [...dailyEarned];
+  } else {
+    // Haftalik real o'sish dinamikasi (Hafta boshidagi haqiqiy ball + har kuni olingan ball)
+    const baseXP = Math.max(0, userXP - thisWeekTotal);
+    let running = baseXP;
+    chartData = dailyEarned.map((val, i) => {
+      running += val;
+      return running;
+    });
+  }
+
+  // Badge va statistika yozuvini yangilash
+  const badgeEl = document.getElementById('dashWeekXPBadge');
+  if (badgeEl) {
+    badgeEl.textContent = mode === 'daily'
+      ? `⚡ Bu hafta: +${thisWeekTotal.toLocaleString()} XP`
+      : `⚡ Jami: ${userXP.toLocaleString()} XP`;
+  }
+  const subBadgeEl = document.getElementById('dashChartSubBadge');
+  if (subBadgeEl) {
+    const todayXP = dailyEarned[todayIdx] || 0;
+    subBadgeEl.textContent = `Bugun: +${todayXP} XP`;
+  }
+  const title = document.getElementById('chartTitleText');
+  if (title) {
+    title.textContent = mode === 'daily' ? 'Haftalik Kunlik Ballar' : 'Haftalik Jami O\'sish';
+  }
+
+  try {
+    xpChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: mode === 'daily' ? 'Kunlik ball' : 'Jami ball',
+          data: chartData,
+          borderColor: mode === 'daily' ? '#00ff88' : '#6366f1',
+          backgroundColor: mode === 'daily' ? 'rgba(0, 255, 136, 0.14)' : 'rgba(99, 102, 241, 0.16)',
+          borderWidth: 3.5,
+          tension: 0.35,
+          fill: true,
+          pointBackgroundColor: mode === 'daily' ? '#00ff88' : '#a5b4fc',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2,
+          pointRadius: 6,
+          pointHoverRadius: 9,
+          pointHoverBackgroundColor: '#ffffff',
+          pointHoverBorderColor: mode === 'daily' ? '#00ff88' : '#6366f1'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 500 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            titleColor: '#e2e8f0',
+            bodyColor: mode === 'daily' ? '#00ff88' : '#a5b4fc',
+            bodyFont: { size: 13, weight: 'bold' },
+            borderColor: 'rgba(99, 102, 241, 0.35)',
+            borderWidth: 1,
+            padding: 12,
+            displayColors: false,
+            callbacks: {
+              title: (items) => {
+                const idx = items[0].dataIndex;
+                const d = weekDayNames[idx];
+                const date = dayDisplayDates[idx];
+                const isToday = idx === todayIdx;
+                return `${d.full} (${date})${isToday ? ' — BUGUN' : ''}`;
+              },
+              label: (item) => {
+                const val = item.raw;
+                return mode === 'daily'
+                  ? ` ⚡ Shu kuni to'plandi: ${val} XP`
+                  : ` ⚡ Jami ball: ${val.toLocaleString()} XP`;
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            suggestedMin: 0,
+            suggestedMax: 50,
+            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+            ticks: {
+              color: '#94a3b8',
+              font: { size: 10 },
+              callback: (val) => val + ' XP'
+            }
+          },
+          x: {
+            grid: { color: 'rgba(255, 255, 255, 0.02)' },
+            ticks: { color: '#94a3b8', font: { size: 10 } }
+          }
+        }
+      }
+    });
+  } catch (err) {
+    console.error('XpChart yaratishda xato:', err);
+  }
+}
+
+async function recordServerXP(amount, source, label) {
+  if (!amount) return;
+  amount = Math.max(0, parseInt(amount, 10) || 0);
+  if (amount <= 0) return;
+
+  // 1. Darhol mahalliy ob'ektda XP ni oshirish (Hech qanday kechikishsiz real vaqtda!)
+  const oldXP = totalXP();
+  if (currentUser) {
+    if (!currentUser.xpHistory) currentUser.xpHistory = [];
+    currentUser.xpHistory.push({ amount, source: source || 'other', label: label || '', createdAt: new Date() });
+    currentUser = sanitizeUser(currentUser);
+    try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+  } else {
+    const p = getP();
+    const cp = p[1] || { done: [], level: 0, xp: 0, passed: false, testPassed: false };
+    cp.xp = (cp.xp || 0) + amount;
+    p[1] = cp;
+    saveP(p);
+  }
+
+  // 2. Darhol Bosh sahifa, daraja, ball va diagrammani yangilash
+  const newXP = totalXP();
+  const ol = calcLevel(oldXP), nl = calcLevel(newXP);
+  if (nl > ol) showLvlUp(nl, amount);
+
+  updateUI();
+  if (document.getElementById('xpChart')) {
+    initDashboardCharts();
+  }
+
+  // 3. Serverga (MongoDB yoki Fallback Store) yuborish
+  if (token) {
+    try {
+      const response = await fetch(`${API}/users/xp`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ xp: amount, source, label })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data && data.user) {
+          currentUser = sanitizeUser({ ...currentUser, ...data.user });
+          try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+          updateUI();
+          if (document.getElementById('xpChart')) {
+            initDashboardCharts();
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('XP serverga yozilmadi:', error.message);
+    }
+  }
+}
+
+function openCourse(cid) {
+  playCourseSound();
+  showCourseNotif(cid);
+  showPage('courses', document.querySelectorAll('.nav-item')[1]);
+
+  // === MATEMATIKA — sinf tanlash tizimi ===
+  const clickedC = COURSES.find(x => x.id === cid);
+  if ((cid === 1 || (clickedC && clickedC.cat && clickedC.cat.includes('MATEMATIKA'))) && typeof MATH_GRADES !== 'undefined') {
+    document.getElementById('coursesList').style.display = 'none';
+    document.getElementById('quizWrap').style.display = 'none';
+    const det = document.getElementById('courseDetail');
+    det.style.display = 'block';
+    renderMathGrades(det);
+    return;
+  }
+
+  const c = clickedC, cp = getCP(cid);
+  document.getElementById('coursesList').style.display = 'none';
+  document.getElementById('quizWrap').style.display = 'none';
+  const det = document.getElementById('courseDetail');
+  det.style.display = 'block';
+  const lessons = c.lessons.map((l, i) => {
+    const done = cp.done.includes(l.id);
+    const locked = false; // Barcha darslar to'liq ochiq
+    const icon = done ? '✅' : '▶️';
+    const cls = done ? 'completed' : '';
+    const click = `onclick="startLesson(${cid},${l.id},${l.isTest || false})"`;
+    const videoBtn = l.video ? `<a href="https://www.youtube.com/watch?v=${l.video}" target="_blank" class="video-search-btn" style="font-size:.75rem;padding:6px 12px;margin-top:6px;display:inline-flex">▶ Video</a>` : '';
+    return `<div class="lesson-item ${cls}" ${click}>
+      <div class="lesson-num">${i + 1}</div>
+      <div class="lesson-info"><div class="lesson-title">${l.title}</div><div class="lesson-meta">${l.desc} • +${l.xp} XP</div>${videoBtn}</div>
+      <div class="lesson-status">${icon}</div>
+    </div>`;
+  }).join('');
+  det.innerHTML = `
+    <button class="back-btn" onclick="backToCourses()">← Orqaga</button>
+    <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-bottom:30px">
+      <img src="${c.img}" style="width:200px;height:130px;border-radius:15px;object-fit:cover">
+      <div>
+        <div style="color:#00ff88;font-size:.85rem;font-weight:700;margin-bottom:8px">${c.cat}</div>
+        <h1 style="font-size:2rem;margin-bottom:8px">${c.title}</h1>
+        <p style="color:#888">👨‍🏫 ${c.teacher} • 🏆 ${c.xpReward} XP • <span style="color:#ff00ff">Level ${cp.level}</span></p>
+        ${cp.passed ? '<div style="margin-top:12px;color:#00ff88;font-size:1.1rem;font-weight:700">✅ Kurs muvaffaqiyatli tugatildi!</div>' : ''}
+      </div>
+    </div>
+    <div class="lesson-list">${lessons}</div>`;
+}
+
+function backToCourses() { document.getElementById('coursesList').style.display = 'block'; document.getElementById('courseDetail').style.display = 'none'; document.getElementById('quizWrap').style.display = 'none'; renderAll(); renderDash(); updateUI(); }
+
+function startLesson(cid, lid, isTest) {
+  if (isTest) { startQuiz(cid); return; }
+  const c = COURSES.find(x => x.id === cid), l = c.lessons.find(x => x.id === lid);
+  if (l.lessonQuiz && l.lessonQuiz.length > 0) {
+    startLessonQuiz(cid, lid);
+  } else {
+    const cp = getCP(cid), p = getP();
+    if (!cp.done.includes(lid)) {
+      const oldXP = totalXP();
+      cp.done.push(lid); cp.xp = (cp.xp || 0) + l.xp;
+      p[cid] = cp; saveP(p);
+      recordServerXP(l.xp, 'course', `${c.title}: ${l.title}`);
+      const newXP = totalXP(), ol = calcLevel(oldXP), nl = calcLevel(newXP);
+      if (nl > ol) showLvlUp(nl, l.xp);
+    }
+    openCourse(cid);
+  }
+}
+
+// ===== DARS QUIZ — takrorlanmas savollar tizimi =====
+let LQ = { cid: null, lid: null, allQs: [], round: 0, roundQs: [], cur: 0, roundScore: 0, totalScore: 0 };
+
+function startLessonQuiz(cid, lid) {
+  const c = COURSES.find(x => x.id === cid), l = c.lessons.find(x => x.id === lid);
+  const base = shuffleMathArray(l.lessonQuiz || []);
+  // Takrorlanmas savollarni olish
+  LQ = { cid, lid, allQs: base, round: 0, roundQs: [], cur: 0, roundScore: 0, totalScore: 0 };
+  document.getElementById('courseDetail').style.display = 'none';
+  document.getElementById('quizWrap').style.display = 'block';
+  showRoundIntro();
+}
+
+function showRoundIntro() {
+  const r = LQ.round;
+  const cols = ['#00ff88', '#ff00ff', '#00ccff', '#ffc800', '#ff6688'];
+  const emojis = ['🚀', '⚡', '🔥', '💎', '🏆'];
+  const col = cols[r]; const emo = emojis[r];
+  const c = COURSES.find(x => x.id === LQ.cid), l = c.lessons.find(x => x.id === LQ.lid);
+  LQ.roundQs = LQ.allQs.slice(r * 5, r * 5 + 5);
+  LQ.cur = 0; LQ.roundScore = 0;
+
+  const dots = Array.from({ length: 5 }, (_, i) => `
+    <div style="width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:.9rem;margin:4px;
+    background:${i < r ? '#00ff88' : i === r ? col : 'rgba(255,255,255,.08)'};
+    color:${i <= r ? '#000' : '#555'};
+    border:2px solid ${i === r ? col : 'transparent'};
+    box-shadow:${i === r ? '0 0 12px ' + col : 'none'}">${i < r ? '✓' : i + 1}</div>`).join('');
+
+  document.getElementById('quizWrap').innerHTML = `
+    <button class="back-btn" onclick="backFromLQ()">← Bekor qilish</button>
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3.5rem;margin-bottom:12px">${emo}</div>
+      <div style="color:${col};font-size:.8rem;font-weight:700;margin-bottom:6px;letter-spacing:2px">📚 ${l.title}</div>
+      <h2 style="color:${col};font-size:2.2rem;margin-bottom:6px;font-weight:900">${r + 1}-RAUND</h2>
+      <div style="color:#777;font-size:.85rem;margin-bottom:20px">5 ta savoldan kamida 3 tasini to'g'ri javoblang</div>
+      <div style="margin-bottom:25px">${dots}</div>
+      <div style="background:rgba(255,255,255,.04);border-radius:12px;padding:12px;margin-bottom:25px;color:#888;font-size:.85rem">
+        Jami progress: <span style="color:${col};font-weight:700">${LQ.totalScore}/${r * 5} ball</span>
+      </div>
+      <button class="daxshat-btn" style="max-width:200px" onclick="renderRoundQ()">▶ BOSHLASH</button>
+    </div></div>`;
+}
+
+function renderRoundQ() {
+  const q = LQ.roundQs[LQ.cur];
+  const pct = (LQ.cur / 5) * 100;
+  const cols = ['#00ff88', '#ff00ff', '#00ccff', '#ffc800', '#ff6688'];
+  const col = cols[LQ.round];
+  const c = COURSES.find(x => x.id === LQ.cid), l = c.lessons.find(x => x.id === LQ.lid);
+  const labels = ['A', 'B', 'C', 'D'];
+  document.getElementById('quizWrap').innerHTML = `
+    <button class="back-btn" onclick="backFromLQ()">← Bekor qilish</button>
+    <div class="quiz-wrap"><div class="quiz-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="color:${col};font-size:.8rem;font-weight:700">${LQ.round + 1}-raund • ${l.title}</span>
+        <span style="color:#888;font-size:.8rem">⭐ ${LQ.roundScore}/5</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;color:#666;font-size:.8rem">
+        <span>Savol ${LQ.cur + 1}/5</span>
+        <span>Jami: ${LQ.totalScore} ball</span>
+      </div>
+      <div class="quiz-prog-bar"><div class="quiz-prog-fill" style="width:${pct}%;background:${col}"></div></div>
+      <div class="quiz-q" style="margin:20px 0">${q.q}</div>
+      <div class="quiz-opts">
+        ${q.opts.map((o, i) => `
+          <button class="quiz-opt" onclick="checkRoundMCQ(${i})" style="text-align:left;display:flex;align-items:center;gap:10px">
+            <span style="min-width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.1);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${labels[i]}</span>
+            <span>${o}</span>
+          </button>`).join('')}
+      </div>
+    </div></div>`;
+}
+
+function checkRoundMCQ(sel) {
+  const q = LQ.roundQs[LQ.cur];
+  document.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+  document.querySelectorAll('.quiz-opt')[q.ans].classList.add('correct');
+  if (sel !== q.ans) {
+    document.querySelectorAll('.quiz-opt')[sel].classList.add('wrong');
+    // Xatoni backendga saqlash
+    const c = COURSES.find(x => x.id === LQ.cid);
+    const l = c ? c.lessons.find(x => x.id === LQ.lid) : null;
+    if (token && c && l) {
+      fetch(`${API}/mistakes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+          courseId: LQ.cid, courseName: c.title,
+          lessonId: LQ.lid, lessonName: l.title,
+          question: q.q, options: q.opts,
+          correctAns: q.ans, userAns: sel,
+          explanation: q.explanation || ''
+        })
+      }).catch(() => { });
+    }
+  } else { LQ.roundScore++; LQ.totalScore++; }
+  setTimeout(() => { LQ.cur++; if (LQ.cur < 5) renderRoundQ(); else showRoundResult(); }, 900);
+}
+
+function showRoundResult() {
+  const sc = LQ.roundScore, pass = sc >= 3;
+  const isLast = (LQ.round >= 4);
+  const cols = ['#00ff88', '#ff00ff', '#00ccff', '#ffc800', '#ff6688'];
+  const col = cols[LQ.round];
+
+  if (!pass) {
+    document.getElementById('quizWrap').innerHTML = `
+      <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+        <div style="font-size:3rem">😔</div>
+        <h2 style="color:#ff4444;font-size:1.8rem;margin:15px 0">${LQ.round + 1}-RAUND OTMADI</h2>
+        <div class="score-num" style="color:#ff4444">${sc}/5</div>
+        <div class="xp-box" style="margin:15px 0">Kamida 3 ta to'g'ri javob kerak edi!<br>Qaytadan urining 💪</div>
+        <button class="daxshat-btn" style="max-width:200px" onclick="retryRound()">🔄 Qaytadan</button>
+      </div></div>`;
+    return;
+  }
+
+  if (isLast) { showFinalResult(); return; }
+
+  document.getElementById('quizWrap').innerHTML = `
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3rem">🎉</div>
+      <h2 style="color:${col};font-size:1.8rem;margin:15px 0">${LQ.round + 1}-RAUND OTDI!</h2>
+      <div class="score-num" style="color:${col}">${sc}/5</div>
+      <div class="xp-box" style="margin:15px 0">Jami: <strong>${LQ.totalScore}/${(LQ.round + 1) * 5}</strong> ball ✅</div>
+      <div style="margin:15px 0">
+        ${Array.from({ length: 5 }, (_, i) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;margin:3px;font-weight:700;font-size:.8rem;background:${i <= LQ.round ? '#00ff88' : 'rgba(255,255,255,.08)'};color:${i <= LQ.round ? '#000' : '#555'}">${i <= LQ.round ? '✓' : i + 1}</span>`).join('')}
+      </div>
+      <button class="daxshat-btn" style="max-width:220px" onclick="nextRound()">${LQ.round + 2}-RAUND ▶</button>
+    </div></div>`;
+}
+
+function retryRound() {
+  const base = [...COURSES.find(x => x.id === LQ.cid).lessons.find(x => x.id === LQ.lid).lessonQuiz].sort(() => Math.random() - 0.5);
+  LQ.roundQs = base.slice(0, 5);
+  LQ.cur = 0; LQ.roundScore = 0;
+  renderRoundQ();
+}
+
+function nextRound() { LQ.round++; showRoundIntro(); }
+
+function showFinalResult() {
+  const c = COURSES.find(x => x.id === LQ.cid), l = c.lessons.find(x => x.id === LQ.lid);
+  let xp = 0;
+  const cp = getCP(LQ.cid), p = getP();
+  if (!cp.done.includes(LQ.lid)) {
+    const oldXP = totalXP();
+    xp = l.xp; cp.done.push(LQ.lid); cp.xp = (cp.xp || 0) + xp;
+    p[LQ.cid] = cp; saveP(p);
+    recordServerXP(xp, 'course', `${c.title}: ${l.title}`);
+    const newXP = totalXP(), ol = calcLevel(oldXP), nl = calcLevel(newXP);
+    setTimeout(() => { if (nl > ol) showLvlUp(nl, xp); }, 600);
+  }
+  updateUI();
+  document.getElementById('quizWrap').innerHTML = `
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3.5rem">🏆</div>
+      <h2 class="neon-text" style="font-size:2rem;margin:15px 0">DARS YAKUNLANDI!</h2>
+      <div class="score-num" style="color:#00ff88">${LQ.totalScore}/25</div>
+      <div class="xp-box" style="margin:15px 0">🏆 <strong>+${xp > 0 ? xp : '(oldindan olindi)'} XP</strong> qo'shildi!</div>
+      <div style="margin:15px 0">
+        ${Array.from({ length: 5 }, (_, i) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;margin:3px;font-weight:700;font-size:.8rem;background:#00ff88;color:#000">✓</span>`).join('')}
+        <div style="color:#00ff88;font-size:.85rem;margin-top:8px">Barcha 5 raund muvaffaqiyatli! 🎊</div>
+      </div>
+      <button class="daxshat-btn" style="max-width:220px" onclick="openCourse(${LQ.cid})">📚 Kursga qaytish</button>
+    </div></div>`;
+}
+
+function backFromLQ() { openCourse(LQ.cid); }
+
+// ===== QUIZ =====
+let Q = { cid: null, qs: [], cur: 0, score: 0 };
+
+function startQuiz(cid) { const c = COURSES.find(x => x.id === cid); Q = { cid, qs: c.quiz, cur: 0, score: 0 }; document.getElementById('courseDetail').style.display = 'none'; document.getElementById('quizWrap').style.display = 'block'; renderQ(); }
+
+function renderQ() {
+  const q = Q.qs[Q.cur], tot = Q.qs.length, pct = (Q.cur / tot) * 100;
+  const wrap = document.getElementById('quizWrap');
+  if (q.type === 'input') {
+    wrap.innerHTML = `
+      <button class="back-btn" onclick="backFromQuiz()">← Bekor qilish</button>
+      <div class="quiz-wrap"><div class="quiz-box">
+        <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:#888"><span>Savol ${Q.cur + 1}/${tot}</span><span>⭐ ${Q.score}/${tot}</span></div>
+        <div class="quiz-prog-bar"><div class="quiz-prog-fill" style="width:${pct}%"></div></div>
+        <div class="quiz-q">${q.q}</div>
+        <div class="quiz-hint">💡 Maslahat: ${q.hint}</div>
+        <div class="quiz-input-wrap">
+          <input class="quiz-input" id="qInput" placeholder="Javobingizni kiriting..." onkeydown="if(event.key==='Enter')checkInput()">
+          <button class="quiz-submit" onclick="checkInput()">✓ TEKSHIR</button>
+        </div>
+        <div class="quiz-feedback" id="qFeedback"></div>
+        <button class="quiz-next" id="qNext" onclick="nextQ()">Keyingi savol →</button>
+      </div></div>`;
+    setTimeout(() => document.getElementById('qInput')?.focus(), 100);
+  } else {
+    wrap.innerHTML = `
+      <button class="back-btn" onclick="backFromQuiz()">← Bekor qilish</button>
+      <div class="quiz-wrap"><div class="quiz-box">
+        <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:#888"><span>Savol ${Q.cur + 1}/${tot}</span><span>⭐ ${Q.score}/${tot}</span></div>
+        <div class="quiz-prog-bar"><div class="quiz-prog-fill" style="width:${pct}%"></div></div>
+        <div class="quiz-q">${q.q}</div>
+        <div class="quiz-opts">
+          ${q.opts.map((o, i) => `<button class="quiz-opt" onclick="checkMCQ(${i})">${o}</button>`).join('')}
+        </div>
+      </div></div>`;
+  }
+}
+
+function checkInput() {
+  const inp = document.getElementById('qInput'), val = inp.value.trim(), q = Q.qs[Q.cur];
+  if (!val) return;
+  inp.disabled = true;
+  document.querySelector('.quiz-submit').disabled = true;
+  const correct = q.accept.some(a => String(a).toLowerCase() === val.toLowerCase());
+  const fb = document.getElementById('qFeedback');
+  if (correct) { Q.score++; fb.className = 'quiz-feedback ok'; fb.textContent = `✅ To'g'ri! Javob: ${q.ans}`; }
+  else { fb.className = 'quiz-feedback fail'; fb.textContent = `❌ Noto'g'ri! To'g'ri javob: ${q.ans}`; }
+  fb.style.display = 'block';
+  document.getElementById('qNext').style.display = 'block';
+}
+
+function checkMCQ(sel) {
+  const q = Q.qs[Q.cur];
+  document.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+  document.querySelectorAll('.quiz-opt')[q.ans].classList.add('correct');
+  if (sel !== q.ans) document.querySelectorAll('.quiz-opt')[sel].classList.add('wrong');
+  else Q.score++;
+  setTimeout(nextQ, 900);
+}
+
+function nextQ() { Q.cur++; if (Q.cur < Q.qs.length) renderQ(); else showResult(); }
+
+function showResult() {
+  const tot = Q.qs.length, sc = Q.score, pass = sc >= Math.ceil(tot * 0.6);
+  const c = COURSES.find(x => x.id === Q.cid), cp = getCP(Q.cid), p = getP();
+  const testLesson = c.lessons[c.lessons.length - 1];
+
+  if (pass) {
+    const oldXP = totalXP();
+    cp.testPassed = true; cp.passed = true;
+    cp.xp = (cp.xp || 0) + testLesson.xp;
+    cp.level = (cp.level || 0) + 1;
+    if (!cp.done.includes(testLesson.id)) cp.done.push(testLesson.id);
+    p[Q.cid] = cp; saveP(p);
+    recordServerXP(testLesson.xp, 'course', `${c.title}: yakuniy test`);
+    const newXP = totalXP(), ol = calcLevel(oldXP), nl = calcLevel(newXP);
+    setTimeout(() => { if (nl > ol) showLvlUp(nl, testLesson.xp); }, 500);
+  } else {
+    // Faqat YAKUNIY TEST darsi 0 ga qaytadi, boshqa darslar saqlanadi
+    cp.done = cp.done.filter(id => id !== testLesson.id);
+    cp.testPassed = false; cp.passed = false;
+    p[Q.cid] = cp; saveP(p);
+  }
+  updateUI();
+
+  document.getElementById('quizWrap').innerHTML = `
+    <div class="quiz-wrap"><div class="quiz-box">
+      <div class="quiz-result">
+        <div class="big-emoji">${pass ? '🎉' : '😔'}</div>
+        <h2 class="neon-text" style="font-size:2rem">${pass ? 'MUVAFFAQIYAT!' : 'MUVAFFAQIYATSIZ'}</h2>
+        <div class="score-num" style="color:${pass ? '#00ff88' : '#ff4444'}">${sc}/${tot}</div>
+        <div class="xp-box">
+          ${pass
+      ? `🏆 <strong>+${testLesson.xp} XP</strong> olindi! Level ${cp.level} ga o'tdingiz!`
+      : `❌ O'tish uchun kamida ${Math.ceil(tot * 0.6)} ta to'g'ri javob kerak edi.<br><br>⚠️ Faqat yakuniy test 0 ga qaytdi — boshqa darslaringiz saqlanib qoldi!`}
+        </div>
+        <div style="display:flex;gap:15px;justify-content:center;flex-wrap:wrap;margin-top:20px">
+          ${pass
+      ? `<button class="daxshat-btn" style="max-width:220px" onclick="backToCourses()">🏠 Kurslarga qaytish</button>`
+      : `<button class="daxshat-btn" style="max-width:220px" onclick="startQuiz(${Q.cid})">🔄 Qaytadan urinish</button>
+               <button class="daxshat-btn" style="max-width:220px;background:rgba(0,255,136,.2);color:#00ff88" onclick="openCourse(${Q.cid})">📚 Darslarni ko'rish</button>`}
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function backFromQuiz() { openCourse(Q.cid); }
+
+// ===== LEVEL UP =====
+function showLvlUp(lv, xp) {
+  document.getElementById('lvlText').textContent = `Tabriklaymiz! Siz ${lv}-level ga o'tdingiz!`;
+  document.getElementById('lvlXP').textContent = `+${xp} XP qo'shildi 🎊`;
+  document.getElementById('lvlOverlay').style.display = 'block';
+  document.getElementById('lvlPopup').style.display = 'block';
+  if (typeof playLevelUpSound === 'function') playLevelUpSound();
+}
+function closeLvl() { document.getElementById('lvlOverlay').style.display = 'none'; document.getElementById('lvlPopup').style.display = 'none'; }
+
+function logout() {
+  token = null; localStorage.removeItem('edubot_token'); currentUser = null;
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+}
+
+function showPage(id, btn) {
+  if (id === 'admin') { showPage('dashboard'); return; }
+  const adminPage = document.getElementById('admin');
+  if (adminPage && id !== 'admin') adminPage.style.display = 'none';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  if (document.getElementById(id)) document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (!btn || !btn.classList) {
+    btn = document.querySelector(`.nav-item[onclick*="'${id}'"]`);
+  }
+  if (btn) btn.classList.add('active');
+  if (id === 'dashboard') { renderDash(); updateUI(); }
+  if (id === 'courses') backToCourses();
+  if (id === 'admin') loadAdmin();
+  if (id === 'leaderboard') loadLB();
+  if (id === 'analytics') renderAnalyticsPage();
+  if (id === 'mistakes') loadMistakes();
+  if (id === 'courses') renderAll();
+  if (id === 'battle') loadBattlePage();
+  if (id === 'badges') loadBadges();
+  if (id === 'quests') fetchQuests();
+  if (id === 'payment') updateSubscriptionUI();
+  if (id === 'profile') populateProfileForm();
+  if (id === 'chat') {
+    document.body.classList.add('chat-page-active');
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 80);
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 300);
+  } else {
+    document.body.classList.remove('chat-page-active');
+    if (window.stopWhiteboardSpeech) {
+      try { window.stopWhiteboardSpeech(); } catch (e) {}
+    }
+  }
+  document.querySelector('.sidebar')?.classList.remove('mobile-open');
+}
+
+function populateProfileForm() {
+  if (!currentUser) return;
+  const fields = {
+    profileName: currentUser.name || '',
+    profileUsername: currentUser.username || '',
+    profileEducation: currentUser.educationInstitution || '',
+    profileBio: currentUser.bio || '',
+    profileAvatarUrl: currentUser.avatar?.startsWith('data:') ? '' : (currentUser.avatar || '')
+  };
+  Object.entries(fields).forEach(([id, value]) => safeSet(id, value, 'value'));
+  safeSet('profileDateOfBirth', currentUser.dateOfBirth ? currentUser.dateOfBirth.slice(0, 10) : '', 'value');
+  document.querySelectorAll('.account-interest').forEach(button => button.classList.toggle('active', (currentUser.interests || []).includes(button.dataset.interest)));
+  if (currentUser.avatar) previewAvatarUrl(currentUser.avatar);
+  updateProfileAge();
+}
+
+function toggleInterest(interest, button) {
+  button.classList.toggle('active');
+}
+
+function updateProfileAge() {
+  const value = document.getElementById('profileDateOfBirth')?.value;
+  const target = document.getElementById('profileAgeValue');
+  if (!target) return;
+  if (!value) { target.textContent = "Yosh ko'rsatilmagan"; return; }
+  const birth = new Date(value);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age--;
+  target.textContent = age >= 0 ? `Yosh: ${age}` : "Sana noto'g'ri";
+}
+
+function previewAvatarUrl(url) {
+  const preview = document.getElementById('accountAvatarPreview');
+  if (!preview) return;
+  if (!url) { preview.textContent = (currentUser?.name || 'U')[0].toUpperCase(); return; }
+  preview.innerHTML = `<img src="${esc(url)}" alt="Profil rasmi">`;
+}
+
+function handleAvatarUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { alert('Rasm hajmi 2 MB dan oshmasin.'); event.target.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => { previewAvatarUrl(reader.result); safeSet('profileAvatarUrl', '', 'value'); };
+  reader.readAsDataURL(file);
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  const status = document.getElementById('profileSaveStatus');
+  const button = document.getElementById('profileSaveButton');
+  const interests = Array.from(document.querySelectorAll('.account-interest.active')).map(item => item.dataset.interest);
+  const body = {
+    name: document.getElementById('profileName').value.trim(),
+    username: document.getElementById('profileUsername').value.trim(),
+    dateOfBirth: document.getElementById('profileDateOfBirth').value || null,
+    educationInstitution: document.getElementById('profileEducation').value.trim(),
+    bio: document.getElementById('profileBio').value.trim(),
+    avatar: document.getElementById('profileAvatarUrl').value.trim(),
+    interests
+  };
+  const uploadedAvatar = document.querySelector('#accountAvatarPreview img')?.src;
+  if (uploadedAvatar?.startsWith('data:')) body.avatar = uploadedAvatar;
+  if (!body.name) { status.textContent = "Ismni kiriting"; return; }
+  button.disabled = true;
+  status.textContent = 'Saqlanmoqda...';
+  try {
+    const response = await fetch(`${API}/users/profile`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Saqlashda xato');
+    currentUser = { ...currentUser, ...data.user };
+    updateUI();
+    status.textContent = 'Profil muvaffaqiyatli saqlandi';
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+function openAccountSettings() {
+  const profileButton = Array.from(document.querySelectorAll('.nav-item')).find(item => item.getAttribute('onclick')?.includes("showPage('profile'"));
+  showPage('profile', profileButton);
+  document.getElementById('accountWorkspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openProfilePage() {
+  const profileButton = Array.from(document.querySelectorAll('.nav-item')).find(item => item.getAttribute('onclick')?.includes("showPage('profile'"));
+  showPage('profile', profileButton);
+}
+
+function renderAnalyticsPage() {
+  if (typeof renderReactAnalyticsRoot === 'function') {
+    renderReactAnalyticsRoot();
+    return;
+  }
+
+  const root = document.getElementById('react-analytics-root');
+  if (!root) return;
+  const completedCourses = doneCourses();
+  const completedTests = doneTests();
+  const subjects = (typeof COURSES !== 'undefined' ? COURSES : []).slice(0, 6).map(course => {
+    const progress = getCP(course.id);
+    const total = course.lessons?.length || 1;
+    return { name: course.title, score: Math.min(100, Math.round((progress.done?.length || 0) / total * 100)) };
+  });
+
+  root.innerHTML = `
+    <div style="padding:20px">
+      <h1 class="neon-text" style="font-size:2.5rem;font-weight:950;margin-bottom:30px">TAHLIL <span style="color:var(--accent)">MARKAZI</span></h1>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px;margin-bottom:25px">
+        <div class="glass-neon" style="padding:24px"><div style="color:#888;font-size:.8rem">UMUMIY XP</div><strong style="font-size:2rem;color:#00ff88">${totalXP()}</strong></div>
+        <div class="glass-neon" style="padding:24px"><div style="color:#888;font-size:.8rem">DARAJA</div><strong style="font-size:2rem;color:#00ccff">${calcLevel(totalXP())}</strong></div>
+        <div class="glass-neon" style="padding:24px"><div style="color:#888;font-size:.8rem">TUGATILGAN KURSLAR</div><strong style="font-size:2rem;color:#ffc800">${completedCourses}</strong></div>
+        <div class="glass-neon" style="padding:24px"><div style="color:#888;font-size:.8rem">O'TILGAN TESTLAR</div><strong style="font-size:2rem;color:#ff00ff">${completedTests}</strong></div>
+      </div>
+      <div class="glass-neon" style="padding:25px">
+        <h3 style="margin-bottom:20px">📚 FANLARNI O'ZLASHTIRISH</h3>
+        ${subjects.map(subject => `<div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${subject.name}</span><b style="color:#00ff88">${subject.score}%</b></div><div style="height:8px;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden"><div style="width:${subject.score}%;height:100%;background:#00ff88"></div></div></div>`).join('') || '<div style="color:#888">Tahlil ma’lumotlari hali mavjud emas.</div>'}
+      </div>
+    </div>`;
+}
+
+async function loadLB() {
+  try {
+    const r = await fetch(`${API}/users/leaderboard`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) throw new Error('server');
+    const d = await r.json();
+    const allUsers = (d.users || []).sort((a, b) => b.xp - a.xp);
+    const medals = ['🥇', '🥈', '🥉'], rc = ['r1', 'r2', 'r3'];
+    const me = currentUser?.email;
+    const myRank = allUsers.findIndex(u => u.email === me);
+    if (document.getElementById('profRank') && myRank >= 0) document.getElementById('profRank').textContent = (myRank + 1) + '-o\'rin (' + allUsers.length + ' ichida)';
+    if (!allUsers.length) { document.getElementById('lbList').innerHTML = '<div style="padding:40px;text-align:center;color:#555">Hali foydalanuvchi yoq</div>'; return; }
+    document.getElementById('lbList').innerHTML = allUsers.map((u, i) => {
+      const isMe = u.email === me;
+      const bgColors = ['linear-gradient(135deg,#ffaa00,#ff6600)', 'linear-gradient(135deg,#aaa,#666)', 'linear-gradient(135deg,#cd7f32,#8b4513)'];
+      const avatarBg = isMe ? 'linear-gradient(135deg,#00ff88,#00ccff)' : i < 3 ? bgColors[i] : 'linear-gradient(135deg,#555,#333)';
+      const roleColor = u.role === 'admin' ? '#ff4444' : u.role === 'teacher' ? '#ffc800' : '#00ccff';
+      return `<div class="lb-item" style="padding:18px 25px;${isMe ? 'background:linear-gradient(90deg,rgba(0,255,136,.12),transparent);border-left:4px solid #00ff88;' : ''}">
+        <div class="lb-rank ${rc[i] || ''}" style="width:45px;font-size:${i < 3 ? '2rem' : '1.3rem'};font-weight:900">${medals[i] || i + 1}</div>
+        <div style="width:50px;height:50px;border-radius:50%;background:${avatarBg};display:flex;align-items:center;justify-content:center;font-weight:900;color:#000;font-size:1.3rem;flex-shrink:0;${isMe ? 'box-shadow:0 0 20px rgba(0,255,136,.5);border:2px solid #00ff88' : ''};">${u.name[0]}</div>
+        <div class="lb-name" style="flex:1">
+          <div style="font-weight:800;font-size:1rem${isMe ? ';color:#00ff88' : ''}">
+            ${isMe ? '<span style="background:rgba(0,255,136,.15);border:1px solid #00ff88;border-radius:8px;padding:2px 8px;font-size:.75rem;margin-right:6px">SEN</span>' : ''}
+            ${u.name}${i === 0 ? ' 👑' : ''}
+            <span style="font-size:.7rem;font-weight:600;color:${roleColor};margin-left:6px;opacity:.8">${u.role.toUpperCase()}</span>
+          </div>
+          <div style="color:#555;font-size:.8rem;margin-top:3px">Level ${calcLevel(u.xp)} • ${i + 1}-orin</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:900;font-size:1.1rem;color:${isMe ? '#00ff88' : i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? '#cd7f32' : '#aaa'}">${u.xp.toLocaleString()}</div>
+          <div style="font-size:.75rem;color:#555">XP</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) { document.getElementById('lbList').innerHTML = '<div style="padding:40px;text-align:center;color:#ff4444">⚠️ Yuklab bolmadi. Serverni tekshiring.</div>'; }
+}
+
+// ===== ADMIN SYSTEM (REACT MIGRATION) =====
+
+function adminLogout() {
+  localStorage.removeItem('edubot_admin_auth');
+  window.location.reload();
+}
+
+async function loadAdmin() {
+  // Hide main app elements fully
+  const authScreen = document.getElementById('authScreen');
+  if (authScreen) authScreen.style.display = 'none';
+
+  // Ensure the admin page container is visible
+  const adminPage = document.getElementById('admin');
+  if (adminPage) adminPage.style.display = 'block';
+
+  // Make sure React root renders
+  if (typeof window.renderReactAdminRoot === 'function') {
+    window.renderReactAdminRoot();
+  } else {
+    renderAdminFallback();
+  }
+}
+
+function renderAdminFallback(message = '') {
+  const root = document.getElementById('react-admin-root');
+  if (!root) return;
+  if (localStorage.getItem('edubot_admin_auth') !== 'true') {
+    root.innerHTML = `<div style="min-height:70vh;display:flex;align-items:center;justify-content:center;padding:30px"><form onsubmit="adminFallbackLogin(event)" class="glass-neon" style="padding:40px;width:100%;max-width:400px;text-align:center"><div style="font-size:4rem;margin-bottom:20px">🛡️</div><h2 class="neon-text" style="font-size:1.8rem;margin-bottom:25px">ADMIN PANEL</h2><input id="adminFallbackPassword" type="password" placeholder="Maxfiy kod" style="width:100%;padding:15px;background:rgba(0,0,0,.4);border:1px solid #333;border-radius:12px;color:#fff;margin-bottom:15px;text-align:center;font-size:1.1rem"><button class="daxshat-btn" style="width:100%;justify-content:center">KIRISH</button><div style="color:#ff6666;margin-top:15px">${message}</div></form></div>`;
+    return;
+  }
+  const subjects = ['Matematika', 'Ona tili', 'Ingliz tili', 'Tarix', 'Biologiya', 'Kimyo', 'Fizika', 'Informatika'];
+  root.innerHTML = `<div style="padding:30px;max-width:1400px;margin:0 auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px;flex-wrap:wrap"><div><h1 class="neon-text" style="font-size:2.2rem;margin-bottom:8px">ADMIN COMMAND CENTER</h1><p style="color:#888">Platforma boshqaruvi va foydalanuvchilar nazorati</p></div><button class="daxshat-btn" onclick="adminFallbackLogout()">BOSH SAHIFA</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:25px"><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">FOYDALANUVCHILAR</div><strong id="fallbackAdminUsers" style="font-size:2rem;color:#00ff88">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">JAMI XP</div><strong id="fallbackAdminXP" style="font-size:2rem;color:#00ccff">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">SERVER</div><strong id="fallbackAdminHealth" style="font-size:1.4rem;color:#ffc800">Tekshirilmoqda</strong></div></div>
+    <div style="display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:20px"><div class="glass-neon" style="padding:22px"><h2 style="font-size:1.1rem;margin-bottom:18px">👥 FOYDALANUVCHILAR</h2><input id="fallbackAdminSearch" oninput="filterFallbackAdminUsers()" placeholder="Ism yoki email qidirish..." style="width:100%;padding:12px;background:rgba(0,0,0,.3);border:1px solid #333;border-radius:10px;color:#fff;margin-bottom:15px"><div id="fallbackAdminUserList" style="max-height:470px;overflow:auto;color:#888">Yuklanmoqda...</div></div><div><div class="glass-neon" style="padding:22px;margin-bottom:20px"><h2 style="font-size:1.1rem;margin-bottom:18px">📚 FANLAR VA SAVOLLAR</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">${subjects.map(subject => `<button class="glass-neon" style="padding:18px;color:#fff;border:1px solid rgba(255,255,255,.08);cursor:pointer" onclick="alert('${subject} uchun savol qo\'shish oynasi')">📘 ${subject}</button>`).join('')}</div></div><div class="glass-neon" style="padding:22px"><h2 style="font-size:1.1rem;margin-bottom:10px">⚙️ ADMIN HOLATI</h2><p style="color:#888;line-height:1.6">Admin huquqlari faol. Foydalanuvchilar statistikasi serverdan yangilanadi.</p></div></div></div></div>`;
+  loadFallbackAdminData();
+}
+
+let fallbackAdminUsers = [];
+
+async function loadFallbackAdminData() {
+  const headers = { Authorization: `Bearer ${token || localStorage.getItem('edubot_token')}` };
+  try {
+    const [statsResponse, healthResponse, usersResponse] = await Promise.all([
+      fetch(`${API}/admin/stats`, { headers }),
+      fetch(`${API}/admin/health`, { headers }),
+      fetch(`${API}/admin/users`, { headers })
+    ]);
+    const stats = await statsResponse.json();
+    const health = await healthResponse.json();
+    const usersData = await usersResponse.json();
+    fallbackAdminUsers = usersData.users || [];
+    document.getElementById('fallbackAdminUsers').textContent = stats.totalUsers ?? fallbackAdminUsers.length;
+    document.getElementById('fallbackAdminXP').textContent = (stats.totalXP ?? fallbackAdminUsers.reduce((sum, user) => sum + (user.xp || 0), 0)).toLocaleString();
+    document.getElementById('fallbackAdminHealth').textContent = health.mongodb || (healthResponse.ok ? 'Faol' : 'Xato');
+    filterFallbackAdminUsers();
+  } catch (error) {
+    document.getElementById('fallbackAdminHealth').textContent = 'Ulanmadi';
+    document.getElementById('fallbackAdminUserList').textContent = 'Server maʼlumotlari yuklanmadi.';
+  }
+}
+
+function filterFallbackAdminUsers() {
+  const query = (document.getElementById('fallbackAdminSearch')?.value || '').toLowerCase();
+  const users = fallbackAdminUsers.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(query));
+  const list = document.getElementById('fallbackAdminUserList');
+  if (!list) return;
+  list.innerHTML = users.length ? users.map(user => `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)"><strong style="color:#fff">${user.name}</strong><div style="font-size:.75rem;color:#666">${user.email} · ${user.xp || 0} XP</div></div>`).join('') : 'Foydalanuvchi topilmadi.';
+}
+
+function adminFallbackLogin(event) {
+  event.preventDefault();
+  const password = document.getElementById('adminFallbackPassword')?.value;
+  if (['admin', 'admin123', '2008'].includes(password)) {
+    localStorage.setItem('edubot_admin_auth', 'true');
+    renderAdminFallback();
+  } else {
+    renderAdminFallback('Xato parol!');
+  }
+}
+
+function adminFallbackLogout() {
+  localStorage.removeItem('edubot_admin_auth');
+  exitAdminPanel();
+}
+
+function exitAdminPanel() {
+  const adminPage = document.getElementById('admin');
+  if (adminPage) adminPage.style.display = 'none';
+  showPage('dashboard', document.querySelector('.nav-item'));
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:rgba(10,10,25,.97);border:2px solid rgba(0,255,136,.4);border-radius:14px;padding:12px 22px;color:#00ff88;font-weight:700;font-size:.9rem;z-index:9999;animation:fadeIn .3s ease;white-space:nowrap';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; setTimeout(() => t.remove(), 400); }, 2500);
+}
+
+async function sendMsg() {
+  const inp = document.getElementById('chatInput'), txt = inp.value.trim(); if (!txt) return; inp.value = '';
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML += `<div class="msg user"><div class="msg-avatar user">${(currentUser?.name || 'U')[0]}</div><div class="msg-bubble">${esc(txt)}</div></div>`;
+  const tid = 't' + Date.now();
+  msgs.innerHTML += `<div class="msg ai" id="${tid}"><div class="msg-avatar ai">🤖</div><div class="msg-bubble"><div class="typing"><span></span><span></span><span></span></div></div></div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role: 'user', content: txt });
+  try {
+    const r = await fetch(`${API}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ message: txt, history: chatHistory.slice(-10) }) });
+    const d = await r.json(); document.getElementById(tid)?.remove();
+    if (!r.ok) { msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ ${d.message || 'Xato'}</div></div>`; }
+    else {
+      chatHistory.push({ role: 'assistant', content: d.reply });
+      const safeTopic = String(txt).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble">${cleanAIText(d.reply)}<div style="margin-top:10px"><button class="ai-draw-board-btn" onclick="openWhiteboardWithTopic('${safeTopic}')"><span>🎨 Ushbu mavzuni doskada ko'rish</span></button></div></div></div>`;
+    }
+  } catch (e) { document.getElementById(tid)?.remove(); msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ Server bilan ulanib bolmadi</div></div>`; }
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); }
+
+function cleanAIText(text) {
+  if (!text) return '';
+  const cleaned = String(text)
+    .replace(/```[\s\S]*?```/g, match => match.replace(/```(?:text|markdown)?/gi, '').replace(/```/g, '').trim())
+    .replace(/^\s*#{1,6}\s*/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*/g, '')
+    .replace(/^\s*[-*+]\s+/gm, '• ');
+  return esc(cleaned);
+}
+
+// ===== CANVAS PARTICLES =====
+(function () {
+  const canvas = document.getElementById('particleCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [];
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; initStars(); }
+  function initStars() {
+    stars = [];
+    const count = Math.floor((W * H) / 12000);
+    for (let i = 0; i < count; i++) stars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.2 + .2,
+      a: Math.random() * .4 + .05,
+      vx: (Math.random() - .5) * .15, vy: (Math.random() - .5) * .15,
+      pulse: Math.random() * Math.PI * 2,
+      pulseSpeed: Math.random() * .02 + .005,
+      color: Math.random() < .6 ? '99,102,241' : Math.random() < .5 ? '139,92,246' : '6,182,212'
+    });
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+    stars.forEach(s => {
+      s.pulse += s.pulseSpeed;
+      s.x += s.vx; s.y += s.vy;
+      if (s.x < -2) s.x = W + 2; if (s.x > W + 2) s.x = -2;
+      if (s.y < -2) s.y = H + 2; if (s.y > H + 2) s.y = -2;
+      const alpha = s.a * (0.6 + 0.4 * Math.sin(s.pulse));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${s.color},${alpha})`;
+      ctx.fill();
+    });
+    // subtle connections
+    for (let i = 0; i < stars.length; i += 2) for (let j = i + 2; j < stars.length; j += 2) {
+      const dx = stars[i].x - stars[j].x, dy = stars[i].y - stars[j].y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 130) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(99,102,241,${.05 * (1 - d / 130)})`;
+        ctx.lineWidth = .4;
+        ctx.moveTo(stars[i].x, stars[i].y);
+        ctx.lineTo(stars[j].x, stars[j].y);
+        ctx.stroke();
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+
+// ===== MOBILE SIDEBAR =====
+function toggleSidebar() {
+  document.querySelector('.sidebar').classList.toggle('mobile-open');
+}
+
+// ===== AI QUIZ GENERATOR =====
+let aiqQuestions = [], aiqCurrent = 0, aiqScore = 0, aiqAnswered = false;
+
+async function generateAIQuiz() {
+  const topic = document.getElementById('aiqTopic').value.trim();
+  const diff = document.getElementById('aiqDiff').value;
+  const count = parseInt(document.getElementById('aiqCount').value);
+  if (!topic) { document.getElementById('aiqTopic').focus(); return; }
+
+  const btn = document.getElementById('aiqGenBtn');
+  btn.disabled = true; btn.textContent = '🤖 Yaratilmoqda...';
+  document.getElementById('aiqResult').innerHTML = `<div style="text-align:center;padding:40px;color:#00ff88"><div style="font-size:2.5rem;margin-bottom:10px">🤖</div><div>AI "${topic}" uchun test yaratmoqda...</div></div>`;
+
+  try {
+    const r = await fetch(`${API}/ai/generate-quiz`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ topic, difficulty: diff, count }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    aiqQuestions = d.questions; aiqCurrent = 0; aiqScore = 0;
+    renderAIQuiz();
+  } catch (e) {
+    document.getElementById('aiqResult').innerHTML = `<div style="padding:20px;color:#ff6666;background:rgba(255,0,0,.1);border-radius:15px">❌ ${e.message}</div>`;
+  } finally { btn.disabled = false; btn.textContent = '🚀 Quiz Yaratish'; }
+}
+
+function renderAIQuiz() {
+  if (aiqCurrent >= aiqQuestions.length) { showAIQuizResult(); return; }
+  const q = aiqQuestions[aiqCurrent];
+  const pct = Math.round(aiqCurrent / aiqQuestions.length * 100);
+  const labels = ['A', 'B', 'C', 'D'];
+  document.getElementById('aiqResult').innerHTML = `
+    <div class="aiq-card" style="border-color:rgba(0,255,136,.3)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+        <span style="color:#888;font-size:.85rem">Savol ${aiqCurrent + 1} / ${aiqQuestions.length}</span>
+        <span style="color:#00ff88;font-weight:700">⭐ ${aiqScore} ball</span>
+      </div>
+      <div style="background:rgba(255,255,255,.06);border-radius:100px;height:6px;margin-bottom:20px">
+        <div style="height:6px;border-radius:100px;background:linear-gradient(90deg,#00ff88,#ff00ff);width:${pct}%;transition:.4s"></div>
+      </div>
+      <div style="font-size:1.2rem;font-weight:700;margin-bottom:20px;line-height:1.5">${q.q}</div>
+      <div id="aiqOpts">
+        ${q.opts.map((o, i) => `
+          <button class="aiq-opt" onclick="checkAIQ(${i})" style="display:flex;align-items:center;gap:10px">
+            <span style="min-width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.08);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${labels[i]}</span>
+            <span>${o}</span>
+          </button>`).join('')}
+      </div>
+      <div id="aiqFb" style="display:none"></div>
+    </div>`;
+}
+
+function checkAIQ(sel) {
+  const q = aiqQuestions[aiqCurrent];
+  document.querySelectorAll('.aiq-opt').forEach(b => b.disabled = true);
+  document.querySelectorAll('.aiq-opt')[q.ans].classList.add('correct');
+  if (sel !== q.ans) document.querySelectorAll('.aiq-opt')[sel].classList.add('wrong');
+  else aiqScore++;
+  const fb = document.getElementById('aiqFb');
+  fb.style.display = 'block';
+  fb.style.cssText = `display:block;padding:14px 18px;border-radius:12px;margin-top:15px;font-size:.9rem;line-height:1.6;background:${sel === q.ans ? 'rgba(0,255,136,.1)' : 'rgba(255,50,50,.08)'};border:1px solid ${sel === q.ans ? 'rgba(0,255,136,.3)' : 'rgba(255,50,50,.2)'};color:${sel === q.ans ? '#00ff88' : '#ff8888'}`;
+  fb.innerHTML = `${sel === q.ans ? '✅ To\'g\'ri!' : '❌ Noto\'g\'ri!'} ${cleanAIText(q.explanation || '')}
+    <button onclick="aiqCurrent++;renderAIQuiz()" style="display:block;margin-top:12px;padding:10px 24px;background:rgba(0,255,136,.15);border:1px solid rgba(0,255,136,.3);border-radius:10px;color:#00ff88;cursor:pointer;font-weight:700">Keyingi →</button>`;
+}
+
+function showAIQuizResult() {
+  const tot = aiqQuestions.length, pct = Math.round(aiqScore / tot * 100);
+  const emoji = pct >= 80 ? '🏆' : pct >= 60 ? '😊' : '😔';
+  const col = pct >= 80 ? '#00ff88' : pct >= 60 ? '#ffc800' : '#ff6666';
+  const xpEarned = aiqScore * 10;
+  if (xpEarned > 0) {
+    recordServerXP(xpEarned, 'ai_quiz', 'AI Quiz');
+  }
+  document.getElementById('aiqResult').innerHTML = `
+    <div class="aiq-card" style="text-align:center;padding:40px;border-color:${col}40">
+      <div style="font-size:4rem;margin-bottom:10px">${emoji}</div>
+      <h2 style="font-size:2.2rem;font-weight:900;color:${col};margin-bottom:8px">${aiqScore}/${tot}</h2>
+      <div style="color:#888;margin-bottom:15px">Natija: ${pct}%</div>
+      ${xpEarned > 0 ? `<div style="background:rgba(0,255,136,.12);border:1px solid #00ff88;border-radius:12px;padding:8px 18px;display:inline-block;color:#00ff88;font-weight:800;margin-bottom:20px">⚡ +${xpEarned} XP olindi!</div>` : ''}
+      <div style="background:rgba(255,255,255,.06);border-radius:100px;height:12px;max-width:300px;margin:0 auto 25px">
+        <div style="height:12px;border-radius:100px;background:${col};width:${pct}%;transition:1s"></div>
+      </div>
+      <p style="color:#888;margin-bottom:20px">${pct >= 80 ? '🎉 Ajoyib natija! Siz bu mavzuni yaxshi bilasiz!' : pct >= 60 ? '👍 Yaxshi! Bir oz mashq qiling.' : '💪 Davom eting, o\'rganish jarayonida xato normal!'}</p>
+      <button class="aiq-btn" onclick="aiqCurrent=0;aiqScore=0;renderAIQuiz()">🔄 Qaytadan</button>
+      <button class="aiq-btn" style="margin-left:10px;background:rgba(0,200,255,.15);color:#00ccff;border:2px solid rgba(0,200,255,.3)" onclick="generateAIQuiz()">✨ Yangi Quiz</button>
+    </div>`;
+}
+
+async function explainTopic() {
+  const topic = document.getElementById('aiqTopic').value.trim();
+  if (!topic) { document.getElementById('aiqTopic').focus(); return; }
+  const panel = document.getElementById('explainPanel');
+  panel.style.display = 'block';
+  panel.innerHTML = `<div style="color:#00ff88;text-align:center">🤖 "${topic}" tushuntirilmoqda...</div>`;
+  try {
+    const r = await fetch(`${API}/ai/explain`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ topic }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    panel.innerHTML = cleanAIText(d.reply || d.explanation || 'AI javob qaytarmadi.');
+  } catch (e) { panel.innerHTML = `<span style="color:#ff6666">❌ ${e.message}</span>`; }
+}
+
+// ===== GOALS =====
+let goalsList = [];
+
+async function loadGoals() {
+  try {
+    const r = await fetch(`${API}/goals`, { headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json(); goalsList = d.goals || [];
+    renderGoals();
+  } catch (e) { document.getElementById('goalsList').innerHTML = `<div style="color:#ff6666;padding:20px">❌ Yuklab bo'lmadi</div>`; }
+}
+
+function renderGoals() {
+  if (!goalsList.length) {
+    document.getElementById('goalsList').innerHTML = `<div style="text-align:center;padding:50px;color:#555">
+      <div style="font-size:3rem;margin-bottom:10px">🎯</div>
+      <div>Hali maqsad qo'shilmagan. Birinchi maqsadingizni qo'shing!</div>
+    </div>`; return;
+  }
+  const active = goalsList.filter(g => !g.completed);
+  const done = goalsList.filter(g => g.completed);
+  let html = '';
+  if (active.length) {
+    html += `<h3 style="color:#ff00ff;margin-bottom:15px">⚡ Faol maqsadlar (${active.length})</h3>`;
+    html += active.map(g => goalCard(g)).join('');
+  }
+  if (done.length) {
+    html += `<h3 style="color:#555;margin:20px 0 15px">✅ Bajarilgan (${done.length})</h3>`;
+    html += done.map(g => goalCard(g)).join('');
+  }
+  document.getElementById('goalsList').innerHTML = html;
+}
+
+function goalCard(g) {
+  const deadlineStr = g.deadline ? new Date(g.deadline).toLocaleDateString('uz-UZ') : 'Muddat belgilanmagan';
+  const isOverdue = g.deadline && new Date(g.deadline) < new Date() && !g.completed;
+  return `<div class="goal-card ${g.completed ? 'done' : ''}">
+    <div style="display:flex;align-items:center;gap:15px">
+      <div style="font-size:2.5rem;flex-shrink:0">${g.emoji}</div>
+      <div style="flex:1">
+        <div style="font-size:1.05rem;font-weight:700;margin-bottom:4px">${g.title}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <span style="color:#ff00ff;font-size:.8rem;font-weight:700">${g.subject}</span>
+          <span style="color:${isOverdue ? '#ff4444' : '#555'};font-size:.8rem">📅 ${deadlineStr}${isOverdue ? ' (O\'tdi!)' : ''}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-shrink:0">
+        ${!g.completed ? `<button onclick="toggleGoal('${g._id}',true)" style="padding:8px 16px;background:rgba(0,255,136,.15);border:1px solid rgba(0,255,136,.3);border-radius:10px;color:#00ff88;cursor:pointer;font-size:.85rem;font-weight:700">✓ Bajardim</button>` : ''}
+        <button onclick="deleteGoal('${g._id}')" style="padding:8px 14px;background:rgba(255,0,0,.1);border:1px solid rgba(255,0,0,.2);border-radius:10px;color:#ff6666;cursor:pointer;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center">${getUiIcon('trash', '#ff6666', 14)}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function addGoal() {
+  const title = document.getElementById('goalTitle').value.trim();
+  if (!title) return;
+  const body = {
+    title, emoji: document.getElementById('goalEmoji').value,
+    subject: document.getElementById('goalSubject').value,
+    deadline: document.getElementById('goalDeadline').value || null
+  };
+  try {
+    const r = await fetch(`${API}/goals`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    goalsList.unshift(d.goal);
+    document.getElementById('goalTitle').value = '';
+    document.getElementById('goalDeadline').value = '';
+    renderGoals();
+  } catch (e) { alert('Xato: ' + e.message); }
+}
+
+async function toggleGoal(id, completed) {
+  try {
+    const r = await fetch(`${API}/goals/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ completed }) });
+    const d = await r.json();
+    const idx = goalsList.findIndex(g => g._id === id);
+    if (idx >= 0) goalsList[idx] = d.goal;
+    renderGoals();
+  } catch (e) { }
+}
+
+async function deleteGoal(id) {
+  if (!confirm("Maqsadni o'chirish?")) return;
+  try {
+    await fetch(`${API}/goals/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    goalsList = goalsList.filter(g => g._id !== id);
+    renderGoals();
+  } catch (e) { }
+}
+
+// ===== NOTES =====
+let notesList = [];
+
+async function loadNotes() {
+  try {
+    const r = await fetch(`${API}/notes`, { headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json(); notesList = d.notes || [];
+    renderNotes();
+  } catch (e) { document.getElementById('notesList').innerHTML = `<div style="color:#ff6666;padding:20px">❌ Yuklab bo'lmadi</div>`; }
+}
+
+function renderNotes() {
+  if (!notesList.length) {
+    document.getElementById('notesList').innerHTML = `<div style="text-align:center;padding:50px;color:#555">
+      <div style="font-size:3rem;margin-bottom:10px">📓</div>
+      <div>Hali eslatma yo'q. Birinchi eslatmangizni yozing!</div>
+    </div>`; return;
+  }
+  document.getElementById('notesList').innerHTML = notesList.map(n => `
+    <div class="note-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="font-size:1rem;font-weight:700;color:#fff;margin-bottom:4px">${n.title}</div>
+          <span class="note-tag">${n.subject}</span>
+          ${n.aiEnhanced ? '<span class="note-tag" style="background:rgba(255,0,255,.1);border-color:rgba(255,0,255,.3);color:#ff00ff">✨ AI</span>' : ''}
+        </div>
+        <div style="display:flex;gap:8px;flex-shrink:0">
+          <button onclick="aiEnhanceNote('${n._id}')" class="note-ai-btn" style="font-size:.78rem;padding:6px 12px">✨ AI</button>
+          <button onclick="deleteNote('${n._id}')" style="padding:6px 12px;background:rgba(255,0,0,.1);border:1px solid rgba(255,0,0,.2);border-radius:8px;color:#ff6666;cursor:pointer;font-size:.8rem;display:inline-flex;align-items:center;justify-content:center">${getUiIcon('trash', '#ff6666', 13)}</button>
+        </div>
+      </div>
+      <div style="color:#aaa;font-size:.9rem;line-height:1.7;white-space:pre-wrap">${n.content.slice(0, 300)}${n.content.length > 300 ? '...' : ''}</div>
+      <div style="color:#444;font-size:.75rem;margin-top:10px">${new Date(n.updatedAt || n.createdAt).toLocaleDateString('uz-UZ')}</div>
+    </div>`).join('');
+}
+
+async function addNote() {
+  const title = document.getElementById('noteTitle').value.trim();
+  const content = document.getElementById('noteContent').value.trim();
+  if (!title || !content) return;
+  const body = { title, content, subject: document.getElementById('noteSubject').value };
+  try {
+    const r = await fetch(`${API}/notes`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    notesList.unshift(d.note);
+    document.getElementById('noteTitle').value = '';
+    document.getElementById('noteContent').value = '';
+    renderNotes();
+  } catch (e) { alert('Xato: ' + e.message); }
+}
+
+async function enhanceCurrentNote() {
+  const title = document.getElementById('noteTitle').value.trim();
+  const content = document.getElementById('noteContent').value.trim();
+  if (!content) { alert("Avval matn yozing!"); return; }
+  const btn = event.target; btn.textContent = '⏳ Yaxshilanmoqda...'; btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/ai/enhance-note`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ title, content }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    document.getElementById('noteContent').value = d.enhanced;
+  } catch (e) { alert('AI xato: ' + e.message); }
+  finally { btn.textContent = '✨ AI bilan yaxshilash'; btn.disabled = false; }
+}
+
+async function aiEnhanceNote(id) {
+  const note = notesList.find(n => n._id === id);
+  if (!note) return;
+  if (!confirm(`"${note.title}" eslatmasini AI bilan yaxshilash?`)) return;
+  try {
+    const r = await fetch(`${API}/ai/enhance-note`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ title: note.title, content: note.content }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    const r2 = await fetch(`${API}/notes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...note, content: d.enhanced, aiEnhanced: true }) });
+    const d2 = await r2.json();
+    const idx = notesList.findIndex(n => n._id === id);
+    if (idx >= 0) notesList[idx] = d2.note;
+    renderNotes();
+  } catch (e) { alert('AI xato: ' + e.message); }
+}
+
+async function deleteNote(id) {
+  if (!confirm("Eslatmani o'chirish?")) return;
+  try {
+    await fetch(`${API}/notes/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    notesList = notesList.filter(n => n._id !== id);
+    renderNotes();
+  } catch (e) { }
+}
+
+// ===== ANALYTICS =====
+let xpChartInst, subjectChartInst, resultsChartInst;
+
+function loadAnalytics() {
+  const p = getP();
+  const xp = totalXP();
+  const dc = doneCourses();
+  const dt = doneTests();
+
+  // Destroy old charts
+  if (xpChartInst) xpChartInst.destroy();
+  if (subjectChartInst) subjectChartInst.destroy();
+  if (resultsChartInst) resultsChartInst.destroy();
+
+  const chartDefaults = {
+    color: '#fff',
+    plugins: { legend: { labels: { color: '#888', font: { size: 12 } } } },
+    scales: { x: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,.05)' } }, y: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,.05)' } } }
+  };
+
+  // XP by course
+  const courseLabels = COURSES.map(c => c.cat.split(' ').slice(1).join(' '));
+  const courseXPs = COURSES.map(c => (getCP(c.id).xp || 0));
+  xpChartInst = new Chart(document.getElementById('xpChart'), {
+    type: 'bar',
+    data: {
+      labels: courseLabels,
+      datasets: [{ label: 'XP', data: courseXPs, backgroundColor: ['rgba(0,255,136,.6)', 'rgba(255,0,255,.6)', 'rgba(0,200,255,.6)', 'rgba(255,200,0,.6)', 'rgba(255,100,100,.6)', 'rgba(150,100,255,.6)'], borderRadius: 8 }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, title: { display: false } } }
+  });
+
+  // Subject progress doughnut
+  const doneArr = COURSES.map(c => getCP(c.id).done?.length || 0);
+  const totalArr = COURSES.map(c => c.lessons.length);
+  const progressPct = doneArr.map((d, i) => Math.round(d / totalArr[i] * 100));
+  subjectChartInst = new Chart(document.getElementById('subjectChart'), {
+    type: 'radar',
+    data: {
+      labels: courseLabels,
+      datasets: [{
+        label: 'Progress (%)', data: progressPct,
+        backgroundColor: 'rgba(0,255,136,.15)', borderColor: '#00ff88',
+        pointBackgroundColor: '#ff00ff', pointBorderColor: '#fff', pointRadius: 5
+      }]
+    },
+    options: {
+      color: '#fff',
+      scales: { r: { ticks: { color: '#666', backdropColor: 'transparent' }, grid: { color: 'rgba(255,255,255,.08)' }, angleLines: { color: 'rgba(255,255,255,.08)' }, pointLabels: { color: '#888', font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: '#888' } } }
+    }
+  });
+
+  // Results pie
+  resultsChartInst = new Chart(document.getElementById('resultsChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Tugatilgan kurslar', 'Qolgan kurslar', "O'tilgan testlar"],
+      datasets: [{ data: [dc, 6 - dc, dt], backgroundColor: ['rgba(0,255,136,.7)', 'rgba(255,255,255,.1)', 'rgba(255,0,255,.7)'], borderColor: ['#00ff88', '#222', '#ff00ff'], borderWidth: 2 }]
+    },
+    options: { plugins: { legend: { labels: { color: '#888' } } }, cutout: '65%' }
+  });
+
+  loadAIFeedback();
+}
+
+async function loadAIFeedback() {
+  const el = document.getElementById('aiFeedback');
+  if (!el) return;
+  el.textContent = '🤖 AI maslahat tayyorlanmoqda...';
+  try {
+    const r = await fetch(`${API}/ai/feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ xp: totalXP(), level: calcLevel(totalXP()), coursesCompleted: doneCourses(), testsCompleted: doneTests() }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message);
+    el.textContent = d.feedback;
+  } catch (e) { el.textContent = '❌ ' + e.message; }
+}
+
+// ===== VOICE CHAT =====
+let recognition = null, isRecording = false;
+
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    alert("Brauzeringiz ovozli kirishni qo'llab-quvvatlamaydi. Chrome ishlatib ko'ring!");
+    return;
+  }
+  if (isRecording) { stopVoice(); return; }
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRec();
+  recognition.lang = 'uz-UZ';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.onstart = () => {
+    isRecording = true;
+    document.getElementById('voiceBtn').classList.add('recording');
+    document.getElementById('voiceStatus').textContent = '🔴 Tinglayapman... (gapiring)';
+  };
+  recognition.onresult = (e) => {
+    const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('chatInput').value = transcript;
+    if (e.results[e.results.length - 1].isFinal) {
+      stopVoice();
+      setTimeout(() => sendMsg(), 300);
+    }
+  };
+  recognition.onerror = (e) => { stopVoice(); document.getElementById('voiceStatus').textContent = '❌ Xato: ' + e.error; };
+  recognition.onend = () => stopVoice();
+  recognition.start();
+}
+
+function stopVoice() {
+  isRecording = false;
+  document.getElementById('voiceBtn')?.classList.remove('recording');
+  document.getElementById('voiceStatus').textContent = '';
+  try { recognition?.stop(); } catch (e) { }
+}
+
+// AI javobni ovoz bilan o'qish (Haqiqiy O'zbekcha Neural Ovoz)
+let chatAudioEl = null;
+function speakText(text) {
+  if (chatAudioEl) {
+    try { chatAudioEl.pause(); chatAudioEl.currentTime = 0; } catch (e) {}
+    chatAudioEl = null;
+  }
+  const clean = text.replace(/<[^>]*>/g, '').replace(/[*_#`~]/g, '').slice(0, 300).trim();
+  if (!clean) return;
+
+  try {
+    const audio = new Audio(`/api/ai/tts?text=${encodeURIComponent(clean)}&voice=uz-UZ-MadinaNeural`);
+    chatAudioEl = audio;
+    audio.play().catch(e => {
+      console.warn('Chat audio playback notice:', e.message);
+    });
+  } catch (e) {
+    console.warn('Chat audio error:', e.message);
+  }
+}
+
+// Patch sendMsg to also speak reply
+const _origSendMsg = sendMsg;
+
+// ===== VIDEO DARSLAR PAGE =====
+// Har bir kursdan 5 mavzu x 5 video = 25 ta video
+const VIDEO_LIBRARY = {
+  1: { // MATEMATIKA
+    name: '⚡ Matematika', color: '#00ff88',
+    topics: [
+      {
+        title: 'Tenglamalar', videos: [
+          { id: 'NybHckSEQBI', title: 'Chiziqli tenglamalar asoslari', dur: '12:30' },
+          { id: 'i7idZfS8t8w', title: 'Kvadrat tenglamalar', dur: '15:20' },
+          { id: 'vl9o33r57dA', title: 'Tengsizliklar', dur: '11:45' },
+          { id: 'Qyd_v3HGgEc', title: 'Absolyut qiymat', dur: '09:50' },
+          { id: 'MKV_mMmvf2E', title: 'Parametrli tenglamalar', dur: '18:00' }
+        ]
+      },
+      {
+        title: 'Algebra', videos: [
+          { id: '4Qd3BFaQ_g4', title: "Ko'paytirish formulalari", dur: '14:10' },
+          { id: '5QjgoBkFPug', title: "Algebraik kasrlar", dur: '13:25' },
+          { id: 'yTgNqL2Dnas', title: "Ko'phadlar", dur: '10:40' },
+          { id: 'WsQQvHm4lSw', title: 'Ildiz va darajalar', dur: '16:55' },
+          { id: 'rmtahGsHqwg', title: 'Logarifm asoslari', dur: '20:15' }
+        ]
+      },
+      {
+        title: 'Geometriya', videos: [
+          { id: '9RdyDkXlm-E', title: 'Uchburchaklar teoremasi', dur: '11:30' },
+          { id: 'RCXAqLR4Kh8', title: 'Pifagor teoremasi', dur: '08:45' },
+          { id: 'kW1M0m5YWUE', title: 'Aylana va sfera', dur: '13:20' },
+          { id: '3E3JcxwYbTs', title: 'Trapetsiya va parallelogramm', dur: '12:00' },
+          { id: 'GwSkfVXEwOs', title: 'Koordinatalar sistemasi', dur: '15:10' }
+        ]
+      },
+      {
+        title: 'Trigonometriya', videos: [
+          { id: 'pMtNrfMEqj4', title: 'Sinus va kosinus', dur: '17:30' },
+          { id: 'g3O2kHcjAzg', title: 'Trigonometrik identikliklar', dur: '14:50' },
+          { id: 'Dsf6ADwJ66E', title: 'Tangens va kotangens', dur: '11:20' },
+          { id: 'mHiepAHbWKg', title: 'Trigonometrik tenglamalar', dur: '19:40' },
+          { id: 'OmJ-4B-mS-Y', title: "Qo'shish formulalari", dur: '16:15' }
+        ]
+      },
+      {
+        title: 'Statistika', videos: [
+          { id: 'SzZ6GpcfoQY', title: "O'rtacha qiymat va mediana", dur: '10:20' },
+          { id: 'uhxtUt_-GyM', title: 'Ehtimollik asoslari', dur: '13:45' },
+          { id: 'GHefus9f56s', title: 'Kombinatorika', dur: '12:30' },
+          { id: 'kyjlB5jpFCM', title: 'Grafik va diagrammalar', dur: '09:55' },
+          { id: 'fAwgHXnWwDc', title: 'Matematik induksiya', dur: '18:20' }
+        ]
+      }
+    ]
+  },
+  2: { // INGLIZ TILI
+    name: '🇬🇧 Ingliz tili', color: '#00ccff',
+    topics: [
+      {
+        title: 'Grammar', videos: [
+          { id: 'MJeOZ3UfBf8', title: 'Present Tenses to\'liq', dur: '16:00' },
+          { id: 'oqb-pSGE49I', title: 'Past Tenses', dur: '14:30' },
+          { id: 'OmqLLpVZEZM', title: 'Future Tenses', dur: '12:45' },
+          { id: 'FSJkXECmH3A', title: 'Modal verbs', dur: '11:20' },
+          { id: '_eEPHGqKTiA', title: 'Passive Voice', dur: '15:10' }
+        ]
+      },
+      {
+        title: 'Vocabulary', videos: [
+          { id: 'V5kKRF1-4KE', title: '500 ta muhim so\'z', dur: '22:00' },
+          { id: 'hDEWfFWG7I8', title: 'Business ingliz tili', dur: '18:30' },
+          { id: 'XR3tOfKelBA', title: 'Academic so\'z boyligi', dur: '19:50' },
+          { id: 'q-R0D6B7PtI', title: 'Idiomalar va frazeologizmlar', dur: '14:20' },
+          { id: 'fT8Gd9g-wGc', title: 'Kundalik suhbat so\'zlari', dur: '11:40' }
+        ]
+      },
+      {
+        title: 'Speaking', videos: [
+          { id: 'HsI98TGPKKE', title: 'Talaffuz asoslari', dur: '13:15' },
+          { id: 'kLmVputq88c', title: 'Inglizcha gapirish texnikasi', dur: '20:00' },
+          { id: 'yHXve4_yX3A', title: 'IELTS Speaking tayyorlov', dur: '25:30' },
+          { id: 'RzFBaonEM-o', title: 'Debate va munozara', dur: '17:40' },
+          { id: 'Fxm4dBKTiMQ', title: 'Prezentatsiya inglizcha', dur: '16:00' }
+        ]
+      },
+      {
+        title: 'Writing', videos: [
+          { id: 'v-MXGurtBvY', title: 'Essay yozish', dur: '18:20' },
+          { id: '6M4YktByTxQ', title: 'Email yozish', dur: '12:10' },
+          { id: 'ZROnNbBM1U8', title: 'Report yozish', dur: '14:55' },
+          { id: 'L0BY_GOX4U8', title: 'Story yozish', dur: '13:30' },
+          { id: 'gIM1ykGNF4Q', title: 'CV va cover letter', dur: '16:45' }
+        ]
+      },
+      {
+        title: 'IELTS/CEFR', videos: [
+          { id: 'vU1jXRLrGfY', title: 'IELTS Reading strategiyasi', dur: '21:00' },
+          { id: 'c5WxNHtT-jU', title: 'IELTS Listening mashqlari', dur: '19:30' },
+          { id: 'zI5l-sJbYgs', title: 'B2 darajasiga tayyorlov', dur: '23:15' },
+          { id: '5sOq9VKMRJQ', title: 'C1 Advanced grammatika', dur: '20:40' },
+          { id: 'KG5gGGVdQEQ', title: 'IELTS band 7+ strategiya', dur: '28:00' }
+        ]
+      }
+    ]
+  },
+  3: { // FIZIKA
+    name: '⚛️ Fizika', color: '#ff00ff',
+    topics: [
+      {
+        title: 'Mexanika', videos: [
+          { id: 'ZM8ECpBuQYE', title: "Newton qonunlari", dur: '14:20' },
+          { id: 'gqhvGHraMlo', title: "Harakat kinematikasi", dur: '12:50' },
+          { id: '3E3JcxwYbTs', title: "Energiya va ish", dur: '11:30' },
+          { id: 'kpxx2m1xwbI', title: "Tortishish kuchi", dur: '13:45' },
+          { id: 'dRpbJDLnV3o', title: "Mayatnik va tebranish", dur: '15:20' }
+        ]
+      },
+      {
+        title: 'Termodinamika', videos: [
+          { id: 'wTGVHLyV9sU', title: "Gaz qonunlari", dur: '16:10' },
+          { id: 'AMBtQfHi3wk', title: "Issiqlik sig'imi", dur: '13:25' },
+          { id: 'fAmxB_MZmHs', title: "Termodinamika qonunlari", dur: '18:00' },
+          { id: 'l6mVKtBnMXE', title: "Ideal gaz modeli", dur: '12:40' },
+          { id: 'FVZL7cHKf1k', title: "Issiqlik o'tkazuvchanlik", dur: '14:55' }
+        ]
+      },
+      {
+        title: 'Elektr', videos: [
+          { id: 'mc979OhitAg', title: "Elektr zaryadi", dur: '11:30' },
+          { id: 'hhJXuFQ7K1c', title: "Ohm qonuni", dur: '13:15' },
+          { id: 'x1-SibwIPM4', title: "Kondensatorlar", dur: '15:40' },
+          { id: 'F52spB0RKDE', title: "Elektr sxemalar", dur: '17:20' },
+          { id: 'E8Bv-5zAopw', title: "Magnit maydon", dur: '14:00' }
+        ]
+      },
+      {
+        title: 'Optika', videos: [
+          { id: 'DKlFGImBM2I', title: "Yorug'lik qaytishi", dur: '12:45' },
+          { id: 'uXzLhMYfkPM', title: "Sinish qonuni", dur: '11:20' },
+          { id: 'vIFbCpSkqJs', title: "Linzalar va ko'zgu", dur: '16:10' },
+          { id: 'eXMiHkS0Hio', title: "Difraksiya va interferensiya", dur: '18:30' },
+          { id: 'VBSt_6YWKRY', title: "Spektr va rangli yorug'lik", dur: '13:50' }
+        ]
+      },
+      {
+        title: 'Kvant fizika', videos: [
+          { id: 'p7bzE1E5PMY', title: "Fotoeffekt", dur: '14:20' },
+          { id: 'GulXY7wYXhY', title: "Atom tuzilishi", dur: '16:45' },
+          { id: 'O0DQVeAkWqU', title: "Radioaktivlik", dur: '15:30' },
+          { id: 'skbQBn3cBmI', title: "Yadro reaksiyalari", dur: '19:00' },
+          { id: 'zNVQfWC_evg', title: "Nisbiylik nazariyasi", dur: '22:15' }
+        ]
+      }
+    ]
+  },
+  4: { // KIMYO
+    name: '🧪 Kimyo', color: '#ffc800',
+    topics: [
+      {
+        title: 'Organik kimyo', videos: [
+          { id: 'M3GXlk8WM34', title: "Uglevodorodlar asoslari", dur: '14:30' },
+          { id: 'VFaFUxHB2GM', title: "Alkanlar va alkenlar", dur: '13:20' },
+          { id: 'nGO_XEwZCFU', title: "Spirtlar va kislotalar", dur: '15:45' },
+          { id: 'KBkBxhDxSmE', title: "Esterifikatsiya", dur: '12:10' },
+          { id: 'gm-JXp6DGKQ', title: "Polimer moddalar", dur: '16:55' }
+        ]
+      },
+      {
+        title: 'Anorganik kimyo', videos: [
+          { id: 'bTN-6VPe8cA', title: "Davriy sistema", dur: '17:20' },
+          { id: 'JQbgmkuRBg4', title: "Oksid va gidroksidlar", dur: '13:40' },
+          { id: 'XpuIcYMUFjM', title: "Tuz va kislotalar", dur: '14:55' },
+          { id: 'LT_5kGGa8A4', title: "Metall va metallmaslar", dur: '11:30' },
+          { id: 'WpZf_VnGPP4', title: "Asos va kislota-asos", dur: '15:10' }
+        ]
+      },
+      {
+        title: 'Kimyoviy reaksiyalar', videos: [
+          { id: 'SjQmDpYSxj4', title: "Reaksiya turlari", dur: '12:25' },
+          { id: 'vl9o33r57dA', title: "Oksidlanish-qaytarilish", dur: '16:40' },
+          { id: 'Hm1jVprMHqM', title: "Reaksiya tezligi", dur: '14:15' },
+          { id: 'nrEBoPfr07U', title: "Kimyoviy muvozanat", dur: '18:30' },
+          { id: 'qBYTW1NKDLU', title: "Elektroliz", dur: '13:50' }
+        ]
+      },
+      {
+        title: 'Atom tuzilishi', videos: [
+          { id: 'GulXY7wYXhY', title: "Atom va elektron", dur: '15:20' },
+          { id: 'VMFqnMVJBww', title: "Kimyoviy bog'lanish", dur: '17:00' },
+          { id: 'Bj3dSMnmEmQ', title: "Orbital va valentlik", dur: '13:45' },
+          { id: '7rECM0VXgIM', title: "Mol va massa hisoblash", dur: '12:30' },
+          { id: 'GX_ValmtZv8', title: "Kimyoviy formula", dur: '11:15' }
+        ]
+      },
+      {
+        title: 'Amaliy kimyo', videos: [
+          { id: 'dC1GpxVYNPY', title: "Laboratoriya xavfsizligi", dur: '10:40' },
+          { id: 'XWSN6ODXYQA', title: "Titrlash usuli", dur: '14:20' },
+          { id: 'GhG6FnkDhpg', title: "Kimyoviy tahlil", dur: '16:10' },
+          { id: 'K3C3MJRSVKQ', title: "Molyar massa hisoblash", dur: '13:30' },
+          { id: 'BNqHFUE4sJk', title: "Eritmalar tayyorlash", dur: '11:55' }
+        ]
+      }
+    ]
+  },
+  5: { // TARIX
+    name: '📜 Tarix', color: '#ff6688',
+    topics: [
+      {
+        title: "O'rta Osiyo qadim tarixi", videos: [
+          { id: 'xuCn8ux2gbs', title: "Qadimgi O'rta Osiyo davlatlari", dur: '16:30' },
+          { id: 'nRLMiHLDhsE', title: "Ahamoniylar imperiyasi", dur: '14:20' },
+          { id: 'Xh7X5XADWPA', title: "Buyuk Ipak yo'li", dur: '18:45' },
+          { id: 'VsDMaQ3f4Lk', title: "Kushon podsholigi", dur: '13:10' },
+          { id: 'FifZxqnPTxY', title: "Eftaliylar va Turk xoqonligi", dur: '15:55' }
+        ]
+      },
+      {
+        title: 'Somoniylar va Qoraxoniylar', videos: [
+          { id: 'GsPDpuNwVUM', title: "Somoniylar sulolasi", dur: '17:20' },
+          { id: 'YQkl-MiiV9s', title: "Al-Farg'oniy va ilm", dur: '12:40' },
+          { id: 'cqpKNpTHGEE', title: "Ibn Sino hayoti", dur: '14:30' },
+          { id: 'tKDGBMJRJ1M', title: "Beruniy va astronomiya", dur: '16:00' },
+          { id: 'jHzIo-B2-Vs', title: "Qoraxoniylar davlati", dur: '13:45' }
+        ]
+      },
+      {
+        title: "Mo'g'ul bosqini va Temuriylar", videos: [
+          { id: '93RR8K3EVYM', title: "Chingizxon va bosqin", dur: '19:30' },
+          { id: 'yCVkIPMgEWk', title: "Amir Temur tarixi", dur: '22:00' },
+          { id: 'Q5MBhxVAqrU', title: "Samarqand — oltin davr", dur: '15:20' },
+          { id: '0oc3R7vxWTM', title: "Ulug'bek astronomiyasi", dur: '14:10' },
+          { id: 'wBbXnGPAXpY', title: "Bobur va Boburiylar", dur: '17:40' }
+        ]
+      },
+      {
+        title: 'Xonliklar davri (XVI-XIX asr)', videos: [
+          { id: 'gy-Ljm2MqUY', title: "Buxoro amirligining shakllanishi", dur: '13:50' },
+          { id: 'eXJtjV7ZoiQ', title: "Xiva xonligi", dur: '12:30' },
+          { id: 'TLaVfqIDgCU', title: "Qo'qon xonligi", dur: '14:20' },
+          { id: 'nZg5N56JBHI', title: "Rossiya bosib olishi", dur: '16:45' },
+          { id: 'tYhp-Wt6mdc', title: "Jadidchilik harakati", dur: '18:10' }
+        ]
+      },
+      {
+        title: "O'zbekiston mustaqilligi", videos: [
+          { id: 'sEn3UZG3IAI', title: "Sovet davri O'zbekistoni", dur: '17:00' },
+          { id: 'txr-gU97A-g', title: "1991 — Mustaqillik", dur: '14:30' },
+          { id: 'kFJl-lPumz0', title: "Birinchi Prezident — I. Karimov", dur: '15:20' },
+          { id: '27MnbR3GNRY', title: "Yangi O'zbekiston islohatlari", dur: '13:40' },
+          { id: 'mMz5Y3vdEL0', title: "2030 — Rivojlanish strategiyasi", dur: '16:55' }
+        ]
+      }
+    ]
+  },
+  6: { // DASTURLASH
+    name: '💻 Dasturlash (Python)', color: '#818cf8',
+    topics: [
+      {
+        title: "Python asoslari", videos: [
+          { id: 'rfscVS0vtbw', title: "O'zgaruvchilar va ma'lumot turlari", dur: '14:20' },
+          { id: 'ZdEMg_M2Bkk', title: "Shart operatorlari if/else", dur: '12:30' },
+          { id: 'D0Da3cV6oYo', title: "Tsikllar for va while", dur: '15:45' },
+          { id: 'bQPt25gtrR4', title: "Funksiyalar", dur: '13:10' },
+          { id: 'Ef1O-9OJjVk', title: "Modullar va kutubxonalar", dur: '11:50' }
+        ]
+      },
+      {
+        title: "Ma'lumot tuzilmalari", videos: [
+          { id: 'W8KRzm-HUcc', title: "Ro'yxatlar (lists)", dur: '13:40' },
+          { id: 'daefaLgNkw0', title: "Lug'atlar (dictionaries)", dur: '14:55' },
+          { id: 'W3Lnbfq6tKk', title: "To'plamlar (sets)", dur: '12:20' },
+          { id: 'MZZSMaEAC2g', title: "Kortejlar (tuples)", dur: '11:15' },
+          { id: 'MugtyyueDi0', title: "Stack va Queue", dur: '16:30' }
+        ]
+      },
+      {
+        title: "OOP (Obyektga yo'naltirilgan)", videos: [
+          { id: 'ZDa-Z5JzLYM', title: "Klaslar va obyektlar", dur: '17:20' },
+          { id: 'Ej_02ICOIgs', title: "Meros olish (Inheritance)", dur: '15:40' },
+          { id: 'q2SGW2VgwAM', title: "Polimorfizm", dur: '14:10' },
+          { id: 'pTB0EiLXUC8', title: "Kapsulatsiya", dur: '13:25' },
+          { id: 'rJJKE8U1W3c', title: "Magic metodlar", dur: '16:00' }
+        ]
+      },
+      {
+        title: "Fayl va Ma'lumotlar bazasi", videos: [
+          { id: 'aequTxGQ4do', title: "Fayl bilan ishlash", dur: '12:45' },
+          { id: '6c8fQuOHVnA', title: "JSON va CSV", dur: '13:30' },
+          { id: 'byHcYRpMgI4', title: "SQLite bilan ishlash", dur: '18:20' },
+          { id: 'pd-0G0MigUA', title: "API so'rovlari (requests)", dur: '15:50' },
+          { id: '6cpqR2_DQMA', title: "Fayllarni tozalash (pandas)", dur: '20:10' }
+        ]
+      },
+      {
+        title: "Web va loyihalar", videos: [
+          { id: 'dam0GPOAvVI', title: "Flask bilan web dastur", dur: '22:30' },
+          { id: 'Z1RJmh_OqeA', title: "Django kirish", dur: '25:00' },
+          { id: 'zt51fHN1GCc', title: "Web scraping (BeautifulSoup)", dur: '17:40' },
+          { id: 'ZGUdKhGbgzw', title: "Git va GitHub", dur: '14:20' },
+          { id: 'kqtD5dpn9C8', title: "Yakuniy loyiha — bot yaratish", dur: '28:15' }
+        ]
+      }
+    ]
+  }
+};
+
+let activeVideoCourse = null;
+let activeVideoTopic = 0;
+
+function loadVideos() {
+  const content = document.getElementById('videoPageContent');
+  const courseIds = Object.keys(VIDEO_LIBRARY);
+  activeVideoCourse = activeVideoCourse || courseIds[0];
+
+  const courseTabsHtml = courseIds.map(id => {
+    const vl = VIDEO_LIBRARY[id];
+    const isActive = id === activeVideoCourse;
+    return `<button onclick="switchVideoCourse('${id}')" style="padding:10px 18px;border-radius:30px;border:1.5px solid ${isActive ? vl.color : 'rgba(255,255,255,.1)'};background:${isActive ? vl.color + '22' : 'transparent'};color:${isActive ? vl.color : '#888'};font-weight:${isActive ? '700' : '400'};font-size:.85rem;cursor:pointer;transition:.2s">${vl.name}</button>`;
+  }).join('');
+
+  const vl = VIDEO_LIBRARY[activeVideoCourse];
+  const topicTabsHtml = vl.topics.map((t, i) => {
+    const isActive = i === activeVideoTopic;
+    return `<button onclick="switchVideoTopic(${i})" style="padding:8px 16px;border-radius:20px;border:1px solid ${isActive ? vl.color : 'rgba(255,255,255,.08)'};background:${isActive ? vl.color + '18' : 'transparent'};color:${isActive ? vl.color : '#666'};font-size:.82rem;cursor:pointer;transition:.2s">${t.title}</button>`;
+  }).join('');
+
+  const topic = vl.topics[activeVideoTopic];
+  const videosHtml = topic.videos.map((v, idx) => `
+        <div style="background:rgba(15,15,25,.95);border:1.5px solid ${vl.color}22;border-radius:16px;overflow:hidden;transition:.25s;cursor:pointer" onmouseover="this.style.borderColor='${vl.color}55'" onmouseout="this.style.borderColor='${vl.color}22'">
+          <div class="video-wrap">
+            <iframe src="https://www.youtube.com/embed/${v.id}?rel=0&modestbranding=1" allowfullscreen loading="lazy"></iframe>
+          </div>
+          <div style="padding:14px 16px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span style="background:${vl.color}22;color:${vl.color};font-size:.7rem;font-weight:700;padding:3px 8px;border-radius:20px">${idx + 1}/${topic.videos.length}</span>
+              <span style="color:#555;font-size:.75rem">⏱ ${v.dur}</span>
+            </div>
+            <div style="font-weight:600;font-size:.9rem;color:#e2e8f0;line-height:1.4">${v.title}</div>
+            <div style="color:#555;font-size:.78rem;margin-top:4px">${topic.title}</div>
+          </div>
+        </div>`).join('');
+
+  const totalVideos = vl.topics.reduce((s, t) => s + t.videos.length, 0);
+
+  content.innerHTML = `
+        <div style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+            <span style="color:#888;font-size:.85rem">📚 Kursni tanlang:</span>
+            <span style="color:${vl.color};font-size:.82rem;font-weight:600">Jami: ${totalVideos} ta video</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">${courseTabsHtml}</div>
+        </div>
+
+        <div style="background:rgba(15,15,25,.9);border:1.5px solid ${vl.color}33;border-radius:20px;padding:20px;margin-bottom:24px">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+            <div style="font-size:1.8rem">${vl.name.split(' ')[0]}</div>
+            <div>
+              <div style="font-weight:700;color:${vl.color};font-size:1.1rem">${vl.name.substring(2)}</div>
+              <div style="color:#666;font-size:.8rem">${vl.topics.length} ta mavzu • ${totalVideos} ta video dars</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">${topicTabsHtml}</div>
+        </div>
+
+        <div style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between">
+          <h3 style="color:#e2e8f0;font-size:1rem;font-weight:700">📹 ${topic.title} — ${topic.videos.length} ta video</h3>
+          <span style="color:#555;font-size:.8rem">Mavzu ${activeVideoTopic + 1}/${vl.topics.length}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px">
+          ${videosHtml}
+        </div>`;
+}
+
+function switchVideoCourse(id) {
+  activeVideoCourse = id;
+  activeVideoTopic = 0;
+  loadVideos();
+}
+
+function switchVideoTopic(idx) {
+  activeVideoTopic = idx;
+  loadVideos();
+}
+
+// ===== MENING XATOLARIM =====
+async function loadMistakes() {
+  const el = document.getElementById('mistakes');
+  if (!el) return;
+  let container = document.getElementById('mistakesContent');
+  if (!container) {
+    const pageHeader = el.querySelector('.page-header');
+    const oldStatic = el.querySelector('div:not(.page-header)');
+    if (oldStatic) oldStatic.remove();
+    container = document.createElement('div');
+    container.id = 'mistakesContent';
+    el.appendChild(container);
+  }
+  container.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text3)"><div class="spinner" style="width:40px;height:40px;border-top-color:var(--red);margin:0 auto 20px"></div><div style="font-weight:700;letter-spacing:1px">XATOLAR TAHLIL QILINMOQDA...</div></div>`;
+
+  if (!token) {
+    container.innerHTML = `<div class="glass" style="padding:60px;text-align:center;border:2px dashed var(--border)"><div style="font-size:3rem;margin-bottom:20px">🔐</div><div style="font-weight:800;font-size:1.2rem;margin-bottom:10px">TIZIMGA KIRING</div><p style="color:var(--text3)">Xatolaringizni ko'rish uchun avval profilga kiring.</p></div>`;
+    return;
+  }
+
+  try {
+    const r = await fetch(`${API}/mistakes`, { headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json();
+    const mistakes = d.mistakes || [];
+
+    if (!mistakes.length) {
+      container.innerHTML = `
+        <div class="glass-neon" style="padding:80px;text-align:center;margin-top:40px;border-color:var(--green)">
+          <div style="font-size:5rem;margin-bottom:20px;filter:drop-shadow(0 0 20px var(--green))">🤘</div>
+          <h2 style="color:var(--green);font-size:2.2rem;font-weight:900;margin-bottom:15px;letter-spacing:-1px">HAMMASI TOZA!</h2>
+          <p style="color:var(--text3);font-size:1.1rem;max-width:500px;margin:0 auto;line-height:1.6">Sizda hali bitta ham xato yo'q. Bilimingiz haqiqatdan ham daxshat! O'qishda davom eting.</p>
+          <button class="daxshat-btn" style="margin-top:30px;padding:12px 32px" onclick="showPage('courses', document.querySelectorAll('.nav-item')[2])">YANGI KURS BOSHLASH</button>
+        </div>`;
+      return;
+    }
+
+    const grouped = {};
+    mistakes.forEach(m => {
+      if (!grouped[m.courseName]) grouped[m.courseName] = [];
+      grouped[m.courseName].push(m);
+    });
+
+    const totalCount = mistakes.length;
+    let html = `
+      <!-- PREMIUM SUMMARY -->
+      <div style="display:grid;grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));gap:20px;margin-bottom:40px;animation:fadeUp .6s ease">
+        <div class="glass" style="padding:25px;border-left:4px solid var(--red);background:linear-gradient(135deg, rgba(239,68,68,0.1), transparent)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:.8rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1.5px">Jami Xatolar</div>
+              <div style="font-size:2.8rem;font-weight:950;color:var(--red);margin-top:5px;filter:drop-shadow(0 0 10px rgba(239,68,68,0.3))">${totalCount}</div>
+            </div>
+            <div style="font-size:3rem;opacity:.2">❌</div>
+          </div>
+        </div>
+        <div class="glass" style="padding:25px;border-left:4px solid var(--yellow);background:linear-gradient(135deg, rgba(245,158,11,0.1), transparent)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:.8rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1.5px">Kurslar Soni</div>
+              <div style="font-size:2.8rem;font-weight:950;color:var(--yellow);margin-top:5px;filter:drop-shadow(0 0 10px rgba(245,158,11,0.3))">${Object.keys(grouped).length}</div>
+            </div>
+            <div style="font-size:3rem;opacity:.2">📚</div>
+          </div>
+        </div>
+        <div class="glass" style="padding:20px;display:flex;align-items:center;gap:15px;background:rgba(255,255,255,0.02)">
+          <div style="width:50px;height:50px;border-radius:15px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.5rem">💡</div>
+          <div style="flex:1;font-size:.85rem;color:var(--text2);line-height:1.5;font-weight:500">Har bir xato - bu o'sish imkoniyati. Ularni tushunib oling!</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:25px">
+        <h2 style="font-size:1.4rem;font-weight:900;letter-spacing:-.5px">📑 XATOLAR RO'YXATI</h2>
+        <button onclick="clearAllMistakes()" class="topbar-btn" style="border-color:var(--red);color:var(--red);font-size:.75rem;display:inline-flex;align-items:center;justify-content:center;gap:8px">${getUiIcon('trash', 'var(--red)', 14)}<span>HAMMASINI TOZALASH</span></button>
+      </div>`;
+
+    Object.entries(grouped).forEach(([courseName, ms], groupIdx) => {
+      html += `
+        <div style="margin-bottom:40px;animation:fadeUp .6s ease;animation-delay:${groupIdx * 0.1}s">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+            <div style="height:2px;flex:1;background:linear-gradient(90deg, transparent, var(--border))"></div>
+            <h3 style="color:var(--text2);font-size:1rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;gap:10px">
+              <span style="color:var(--red)">●</span> ${courseName}
+              <span style="background:rgba(239,68,68,0.15);color:var(--red);font-size:.7rem;padding:3px 10px;border-radius:100px">${ms.length} TA</span>
+            </h3>
+            <div style="height:2px;flex:1;background:linear-gradient(90deg, var(--border), transparent)"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr;gap:20px">
+            ${ms.map((m, i) => {
+        const date = new Date(m.createdAt);
+        const dateStr = `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1).toString().padStart(2, '0')} | ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        const mKey = `mistake_${m._id}`;
+        return `
+              <div class="glass-neon" style="padding:28px;border-color:rgba(239,68,68,0.15);position:relative">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+                      <span style="background:rgba(255,255,255,0.05);color:var(--text3);font-size:.7rem;font-weight:800;padding:4px 12px;border-radius:6px;text-transform:uppercase">${m.lessonName}</span>
+                      <span style="color:var(--text3);font-size:.7rem;font-weight:600">🗓 ${dateStr}</span>
+                    </div>
+                    <div style="font-size:1.2rem;font-weight:800;color:var(--text);line-height:1.4">❓ ${m.question}</div>
+                  </div>
+                  <button onclick="deleteMistake('${m._id}', this)" class="topbar-btn" style="width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-color:transparent;color:var(--text3);font-size:1.1rem">${getUiIcon('xmark', 'var(--text3)', 13)}</button>
+                </div>
+
+                <div style="display:grid;grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));gap:12px;margin-bottom:20px">
+                  ${(m.options || []).map((opt, oi) => {
+          const isCorrect = oi === m.correctAns;
+          const isWrong = oi === m.userAns && oi !== m.correctAns;
+          const statusColor = isCorrect ? 'var(--green)' : isWrong ? 'var(--red)' : 'var(--text3)';
+          const statusBg = isCorrect ? 'rgba(16,185,129,0.1)' : isWrong ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.02)';
+          const statusBorder = isCorrect ? 'var(--green)' : isWrong ? 'var(--red)' : 'var(--border)';
+          
+          return `
+                      <div style="background:${statusBg};border:1.5px solid ${statusBorder};border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;transition:.3s">
+                        <div style="width:24px;height:24px;border-radius:50%;background:${statusBg};border:2px solid ${statusBorder};display:flex;align-items:center;justify-content:center;font-size:.8rem;color:${statusColor}">
+                          ${isCorrect ? getUiIcon('checkmark', '#00ff88', 12) : isWrong ? getUiIcon('xmark', '#ff6666', 12) : ''}
+                        </div>
+                        <div style="font-size:.9rem;font-weight:600;color:${isCorrect || isWrong ? '#fff' : 'var(--text3)'}">${opt}</div>
+                      </div>`;
+        }).join('')}
+                </div>
+
+                <div style="display:flex;gap:12px">
+                  <button class="daxshat-btn" style="flex:1;background:rgba(99,102,241,0.1);color:var(--accent);border:1px solid var(--accent);font-size:.85rem;padding:10px" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">💡 Tushuntirib Ber</button>
+                  <div style="display:none;position:absolute;bottom:0;left:0;right:0;background:var(--bg2);padding:20px;border-top:2px solid var(--accent);animation:fadeUp .3s ease;z-index:10;border-radius:0 0 20px 20px" class="explanation-box">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+                       <b style="color:var(--accent)">🤖 AI XULOSASI:</b>
+                       <span style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center" onclick="this.parentElement.parentElement.style.display='none'">${getUiIcon('xmark', '#99a0b8', 12)}</span>
+                    </div>
+                    <div style="color:var(--text2);font-size:.9rem;line-height:1.6">${m.explanation || "Bu mavzu bo'yicha qo'shimcha ma'lumot yuklanmoqda... Xatoingizni tushunish uchun ushbu darsni qayta o'qishni tavsiya qilamiz."}</div>
+                  </div>
+                </div>
+              </div>`;
+      }).join('')}
+          </div>
+        </div>`;
+    });
+
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<div class="glass" style="padding:40px;text-align:center;color:var(--red);border-color:var(--red)">Xatolarni yuklashda muammo: ${err.message}</div>`;
+  }
+}
+async function deleteMistake(id, btn) {
+  if (!token) return;
+  try {
+    await fetch(`${API}/mistakes/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const card = btn.closest('.glass-neon');
+    if (card) card.remove();
+    loadMistakes();
+  } catch (e) { }
+}
+
+async function clearAllMistakes() {
+  if (!token) return;
+  if (!confirm("Barcha xatolarni o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    await fetch(`${API}/mistakes`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    loadMistakes();
+  } catch (e) { }
+}
+
+// ===== ADMIN PANEL (GERMAN 1v1) =====
+function add1v1Question() {
+  const qInput = document.getElementById('g1qInput');
+  const opt0 = document.getElementById('g1o0');
+  const opt1 = document.getElementById('g1o1');
+  const opt2 = document.getElementById('g1o2');
+  const correctIdx = document.getElementById('g1correct').value;
+  const levelVal = document.getElementById('g1level') ? document.getElementById('g1level').value : 'Oddiy';
+
+  if (!qInput.value.trim() || !opt0.value.trim() || !opt1.value.trim() || !opt2.value.trim()) {
+    alert("Barcha maydonlarni to'ldiing!");
+    return;
+  }
+
+  const newQ = {
+    q: qInput.value.trim(),
+    opts: [opt0.value.trim(), opt1.value.trim(), opt2.value.trim()],
+    correct: parseInt(correctIdx, 10),
+    level: levelVal
+  };
+
+  german1v1Questions.push(newQ);
+  localStorage.setItem('german1v1Questions', JSON.stringify(german1v1Questions));
+
+  qInput.value = '';
+  opt0.value = '';
+  opt1.value = '';
+  opt2.value = '';
+
+  showToast('✅ Savol saqlandi');
+
+  renderAdminQuestions();
+}
+
+function renderAdminQuestions() {
+  const qCountEl = document.getElementById('v1TotalBadge');
+  if (qCountEl) qCountEl.innerText = german1v1Questions.length;
+
+  const qListEl = document.getElementById('g1List');
+  if (!qListEl) return;
+
+  qListEl.innerHTML = german1v1Questions.map((q, i) => `
+         <div style="background:rgba(255,255,255,.05);padding:15px;border-radius:12px;border:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center">
+            <div>
+               <div style="color:#00ff88;font-weight:700;margin-bottom:5px">Savol ${i + 1}: ${q.q} <span style="background:#ff00ff22;color:#ff00ff;padding:2px 6px;border-radius:6px;font-size:0.75rem">${q.level || 'Oddiy'}</span></div>
+               <div style="color:#aaa;font-size:.85rem">A/J) ${q.opts[0]} | S/K) ${q.opts[1]} | D/L) ${q.opts[2]}</div>
+               <div style="color:#00ccff;font-size:.8rem;margin-top:5px">To'g'ri javob: ${['1-Variant (A/J)', '2-Variant (S/K)', '3-Variant (D/L)'][q.correct]}</div>
+            </div>
+            <button onclick="adminDeleteQuestion(${i})" style="padding:10px 15px;background:rgba(255,68,68,.2);border:1px solid rgba(255,68,68,.4);border-radius:10px;color:#ff4444;cursor:pointer;font-weight:700">O'chirish</button>
+         </div>
+      `).join('');
+}
+
+function adminDeleteQuestion(index) {
+  if (confirm("Savolni o'chirasizmi?")) {
+    german1v1Questions.splice(index, 1);
+    localStorage.setItem('german1v1Questions', JSON.stringify(german1v1Questions));
+    renderAdminQuestions();
+  }
+}
+
+// ===== 1v1 BATTLE (GERMAN QUIZ) =====
+let german1v1Questions = JSON.parse(localStorage.getItem('german1v1Questions')) || [
+  { q: "Men talabaman", opts: ["Ich bin Student", "Ich bin Lehrer", "Ich lerne"], correct: 0 },
+  { q: "Ismingiz nima?", opts: ["Wie geht es dir?", "Wie heißt du?", "Was machst du?"], correct: 1 },
+  { q: "Rahmat kattakon", opts: ["Danke sehr", "Bitte", "Hallo"], correct: 0 },
+  { q: "Xayr", opts: ["Tschüss", "Auf Wiedersehen", "Ikki javob ham to'g'ri"], correct: 2 },
+  { q: "Men O'zbekistondanman", opts: ["Ich komme aus Usbekistan", "Ich bin in Usbekistan", "Ich wohne Usbekistan"], correct: 0 }
+];
+
+let v1Timer = null;
+let v1TimeLeft = 15;
+let v1CurrentQ = 0;
+let p1Score = 0;
+let p2Score = 0;
+let v1QuestionActive = false;
+let activeP1 = "";
+let activeP2 = "";
+let answeredPlayers = [];
+let current1v1MatchQuestions = [];
+let v1PlayerAnswers = {};
+
+function loadBattlePage() {
+  renderAdminQuestions(); // Load admin questions in background if they visit battle page
+
+  const el = document.getElementById('battle');
+  if (!el) return;
+  let container = document.getElementById('battleContent');
+  if (!container) {
+    const oldDiv = el.querySelector('div:not(.page-header)');
+    if (oldDiv) oldDiv.remove();
+    container = document.createElement('div');
+    container.id = 'battleContent';
+    el.appendChild(container);
+  }
+  renderBattleLobby(container);
+}
+
+function renderBattleLobby(container) {
+  document.removeEventListener('keydown', handle1v1Keys);
+  container.innerHTML = `
+        <div style="max-width:560px;margin:24px auto">
+          <div style="position:relative;background:linear-gradient(135deg,rgba(255,0,255,.08),rgba(0,200,255,.08));border:2px solid transparent;border-radius:28px;padding:36px;text-align:center;overflow:hidden;
+            box-shadow:0 0 60px rgba(0,255,136,.15),0 20px 60px rgba(0,0,0,.5);
+            background-clip:padding-box;">
+            <!-- Animated top glow bar -->
+            <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#ff00ff,#00ff88,#00ccff,#ff00ff);background-size:200% 100%;animation:shimmer 2s linear infinite"></div>
+            
+            <div style="font-size:5rem;margin-bottom:12px;animation:float 3s ease-in-out infinite">⚔️</div>
+            <div style="display:inline-block;background:linear-gradient(135deg,#ff00ff,#00ccff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:2.2rem;font-weight:900;letter-spacing:-1px;margin-bottom:6px">1v1 NEMIS TILI BATTLE</div>
+            <p style="color:#888;font-size:.9rem;margin:0 auto 28px;line-height:1.6">Do'stingiz bilan birga, bitta ekranda bellashing!<br>To'g'ri javob uchun <b style="color:#00ff88">+20 ball</b>. Kim ko'p to'playdi?</p>
+            
+            <!-- Controls Info -->
+            <div style="display:flex;gap:12px;margin-bottom:20px;">
+              <div style="flex:1;background:rgba(255,0,255,.08);border:1px solid rgba(255,0,255,.2);border-radius:14px;padding:12px 10px">
+                <div style="color:#ff00ff;font-weight:900;font-size:.8rem;margin-bottom:6px">⌨️ 1-O'YINCHI</div>
+                <div style="display:flex;gap:5px;justify-content:center">
+                  <span style="background:#ff00ff22;border:1px solid #ff00ff55;color:#ff00ff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">1</span>
+                  <span style="background:#ff00ff22;border:1px solid #ff00ff55;color:#ff00ff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">2</span>
+                  <span style="background:#ff00ff22;border:1px solid #ff00ff55;color:#ff00ff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">3</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;font-size:1.5rem;color:#ffc800;font-weight:900">VS</div>
+              <div style="flex:1;background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.2);border-radius:14px;padding:12px 10px">
+                <div style="color:#00ccff;font-weight:900;font-size:.8rem;margin-bottom:6px">⌨️ 2-O'YINCHI</div>
+                <div style="display:flex;gap:5px;justify-content:center">
+                  <span style="background:#00ccff22;border:1px solid #00ccff55;color:#00ccff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">Q</span>
+                  <span style="background:#00ccff22;border:1px solid #00ccff55;color:#00ccff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">W</span>
+                  <span style="background:#00ccff22;border:1px solid #00ccff55;color:#00ccff;padding:4px 10px;border-radius:7px;font-weight:900;font-size:1rem">E</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Level select -->
+            <div style="margin-bottom:16px">
+              <select id="battleLevel" style="width:100%;background:rgba(0,0,0,.6);border:1.5px solid rgba(255,200,0,.4);color:#ffc800;padding:13px 16px;border-radius:14px;font-size:1rem;font-weight:700;outline:none;cursor:pointer">
+                 <option value="Barchasi">🎯 Barcha darajalar (Aralash)</option>
+                 <option value="Oddiy">🟢 Oddiy testlar</option>
+                 <option value="A1">🔵 A1 Daraja</option>
+                 <option value="A2">🟡 A2 Daraja</option>
+                 <option value="B1">🟠 B1 Daraja</option>
+                 <option value="B2">🔴 B2 Daraja</option>
+              </select>
+            </div>
+            
+            <!-- Player name inputs -->
+            <div style="display:flex;gap:12px;margin-bottom:24px">
+              <input id="p1Name" placeholder="1-O'yinchi ismi" style="flex:1;padding:13px 16px;border-radius:14px;background:rgba(255,0,255,.08);border:1.5px solid rgba(255,0,255,.35);color:#ff00ff;font-weight:700;font-size:.95rem;outline:none" onfocus="this.style.borderColor='#ff00ff'" onblur="this.style.borderColor='rgba(255,0,255,.35)'">
+              <input id="p2Name" placeholder="2-O'yinchi ismi" style="flex:1;padding:13px 16px;border-radius:14px;background:rgba(0,200,255,.08);border:1.5px solid rgba(0,200,255,.35);color:#00ccff;font-weight:700;font-size:.95rem;outline:none" onfocus="this.style.borderColor='#00ccff'" onblur="this.style.borderColor='rgba(0,200,255,.35)'">
+            </div>
+            
+            <button onclick="start1v1Match()" style="width:100%;padding:18px;border-radius:16px;background:linear-gradient(135deg,#00ff88,#00ccff);border:none;color:#000;font-weight:900;font-size:1.15rem;cursor:pointer;letter-spacing:.5px;box-shadow:0 0 30px rgba(0,255,136,.5),0 8px 20px rgba(0,0,0,.3);transition:all .2s" onmouseover="this.style.transform='scale(1.02)';this.style.boxShadow='0 0 50px rgba(0,255,136,.7)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='0 0 30px rgba(0,255,136,.5)'">🚀 JANGNI BOSHLASH!</button>
+          </div>
+        </div>
+      `;
+}
+
+function start1v1Match() {
+  activeP1 = document.getElementById('p1Name').value.trim() || 'O\'yinchi 1';
+  activeP2 = document.getElementById('p2Name').value.trim() || 'O\'yinchi 2';
+  const lvl = document.getElementById('battleLevel').value;
+
+  // Filter & Shuffle logic
+  let filtered = german1v1Questions;
+  if (lvl !== 'Barchasi') {
+    filtered = german1v1Questions.filter(q => (q.level || 'Oddiy') === lvl);
+  }
+  if (filtered.length === 0) {
+    alert("Bu daraja uchun savollar yetarli emas!");
+    return;
+  }
+
+  filtered.sort(() => 0.5 - Math.random());
+  current1v1MatchQuestions = filtered.slice(0, 15);
+
+  p1Score = 0;
+  p2Score = 0;
+  v1CurrentQ = 0;
+
+  document.addEventListener('keydown', handle1v1Keys);
+  render1v1Question();
+}
+
+function render1v1Question() {
+  const container = document.getElementById('battleContent');
+  if (v1CurrentQ >= current1v1MatchQuestions.length) {
+    return render1v1Result(container);
+  }
+
+  const qObj = current1v1MatchQuestions[v1CurrentQ];
+  v1TimeLeft = 15;
+  answeredPlayers = [];
+  v1PlayerAnswers = {};
+  v1QuestionActive = true;
+
+  container.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:stretch;gap:15px;margin-top:20px;max-width:1100px;margin-left:auto;margin-right:auto">
+          <!-- Player 1 Box -->
+          <div id="p1Box" style="flex:1;background:rgba(255,0,255,.07);border:2px solid rgba(255,0,255,.4);border-radius:20px;padding:20px;text-align:center;display:flex;flex-direction:column">
+             <div style="font-size:2rem;margin-bottom:6px">🧑‍💻</div>
+             <h3 style="color:#ff00ff;margin-bottom:4px;font-weight:900">${activeP1}</h3>
+             <h2 style="color:#fff;font-size:2rem;font-weight:900;margin-bottom:12px">${p1Score} <span style="font-size:.9rem;color:#888">pts</span></h2>
+             <div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,0,255,.2);border-radius:12px;padding:10px 12px;margin-bottom:14px;color:#fff;font-size:.9rem;font-weight:600;line-height:1.5;flex:1;display:flex;align-items:center;justify-content:center;text-align:center">${qObj.q}</div>
+             <div style="display:flex;flex-direction:column;gap:8px">
+                <button id="p1Btn0" onclick="process1v1Answer(1,0)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#ff00ff33;color:#ff00ff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">1</span>${qObj.opts[0]}</button>
+                <button id="p1Btn1" onclick="process1v1Answer(1,1)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#ff00ff33;color:#ff00ff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">2</span>${qObj.opts[1]}</button>
+                <button id="p1Btn2" onclick="process1v1Answer(1,2)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#ff00ff33;color:#ff00ff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">3</span>${qObj.opts[2]}</button>
+             </div>
+             <div style="margin-top:10px;color:#ff00ff88;font-size:.75rem">⌨️ 1 · 2 · 3 tugmalarini bos</div>
+          </div>
+          
+          <!-- Center Game Box -->
+          <div style="flex:1.2;background:rgba(20,20,35,.9);border:2px solid rgba(255,200,0,.4);border-radius:20px;padding:25px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center">
+             <div style="margin-bottom:12px">
+               <span style="color:#ffc800;font-weight:700;font-size:1rem">SAVOL ${v1CurrentQ + 1}/${current1v1MatchQuestions.length}</span>
+             </div>
+             <div id="v1TimerDisplay" style="font-size:5rem;font-weight:900;color:#ff00ff;line-height:1;margin-bottom:10px;text-shadow:0 0 30px rgba(255,0,255,.8);">15</div>
+             <div style="font-size:.8rem;color:#555">vaqt (soniya)</div>
+          </div>
+          
+          <!-- Player 2 Box -->
+          <div id="p2Box" style="flex:1;background:rgba(0,200,255,.07);border:2px solid rgba(0,200,255,.4);border-radius:20px;padding:20px;text-align:center;display:flex;flex-direction:column">
+             <div style="font-size:2rem;margin-bottom:6px">👩‍💻</div>
+             <h3 style="color:#00ccff;margin-bottom:4px;font-weight:900">${activeP2}</h3>
+             <h2 style="color:#fff;font-size:2rem;font-weight:900;margin-bottom:12px">${p2Score} <span style="font-size:.9rem;color:#888">pts</span></h2>
+             <div style="background:rgba(255,255,255,.05);border:1px solid rgba(0,200,255,.2);border-radius:12px;padding:10px 12px;margin-bottom:14px;color:#fff;font-size:.9rem;font-weight:600;line-height:1.5;flex:1;display:flex;align-items:center;justify-content:center;text-align:center">${qObj.q}</div>
+             <div style="display:flex;flex-direction:column;gap:8px">
+                <button id="p2Btn0" onclick="process1v1Answer(2,0)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#00ccff33;color:#00ccff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">Q</span>${qObj.opts[0]}</button>
+                <button id="p2Btn1" onclick="process1v1Answer(2,1)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#00ccff33;color:#00ccff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">W</span>${qObj.opts[1]}</button>
+                <button id="p2Btn2" onclick="process1v1Answer(2,2)" style="padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:.9rem;font-weight:700;text-align:left"><span style="background:#00ccff33;color:#00ccff;padding:2px 7px;border-radius:6px;margin-right:8px;font-weight:900">E</span>${qObj.opts[2]}</button>
+             </div>
+             <div style="margin-top:10px;color:#00ccff88;font-size:.75rem">⌨️ Q · W · E tugmalarini bos</div>
+          </div>
+        </div>
+      `;
+
+  clearInterval(v1Timer);
+  v1Timer = setInterval(() => {
+    v1TimeLeft--;
+    const tDisp = document.getElementById('v1TimerDisplay');
+    if (tDisp) tDisp.innerText = v1TimeLeft;
+
+    if (v1TimeLeft <= 0) {
+      clearInterval(v1Timer);
+      endQuestion();
+    }
+  }, 1000);
+}
+
+function handle1v1Keys(e) {
+  if (!v1QuestionActive) return;
+  const key = e.key.toLowerCase();
+
+  if (!answeredPlayers.includes(1)) {
+    if (key === '1') process1v1Answer(1, 0);
+    else if (key === '2') process1v1Answer(1, 1);
+    else if (key === '3') process1v1Answer(1, 2);
+  }
+
+  if (!answeredPlayers.includes(2)) {
+    if (key === 'q') process1v1Answer(2, 0);
+    else if (key === 'w') process1v1Answer(2, 1);
+    else if (key === 'e') process1v1Answer(2, 2);
+  }
+}
+
+function process1v1Answer(player, ansIndex) {
+  if (!v1QuestionActive || answeredPlayers.includes(player)) return;
+  answeredPlayers.push(player);
+  v1PlayerAnswers[player] = { ansIndex, time: v1TimeLeft };
+
+  const btnId = `p${player}Btn${ansIndex}`;
+  const btn = document.getElementById(btnId);
+  if (btn) {
+    btn.style.background = 'rgba(255,200,0,.2)'; // Yellowish to show selected (HIDDEN Correctness)
+    btn.style.borderColor = '#ffc800';
+    btn.style.color = '#ffc800';
+    btn.innerText = "Kutilyapti...";
+  }
+
+  if (answeredPlayers.length === 2) {
+    endQuestion();
+  }
+}
+
+function endQuestion() {
+  v1QuestionActive = false;
+  clearInterval(v1Timer);
+
+  const correctIdx = current1v1MatchQuestions[v1CurrentQ].correct;
+
+  // Calculate times and points
+  let p1Ans = v1PlayerAnswers[1];
+  let p2Ans = v1PlayerAnswers[2];
+
+  // Who was first? (higher time left means faster)
+  let firstPlayerNum = null;
+  if (p1Ans && p2Ans) {
+    if (p1Ans.time >= p2Ans.time) firstPlayerNum = 1;
+    else firstPlayerNum = 2;
+  } else if (p1Ans) {
+    firstPlayerNum = 1;
+  } else if (p2Ans) {
+    firstPlayerNum = 2;
+  }
+
+  // Process Player 1
+  if (p1Ans) {
+    let btn = document.getElementById(`p1Btn${p1Ans.ansIndex}`);
+    if (p1Ans.ansIndex === correctIdx) {
+      let points = 20;
+      p1Score += points;
+      if (btn) { btn.style.background = 'rgba(0,255,136,.3)'; btn.style.borderColor = '#00ff88'; btn.style.color = '#00ff88'; btn.innerText = "✅ To'g'ri! (+20)"; }
+    } else {
+      if (btn) { btn.style.background = 'rgba(255,68,68,.3)'; btn.style.borderColor = '#ff4444'; btn.style.color = '#ff4444'; btn.innerText = "❌ Xato!"; }
+    }
+  }
+
+  // Process Player 2
+  if (p2Ans) {
+    let btn = document.getElementById(`p2Btn${p2Ans.ansIndex}`);
+    if (p2Ans.ansIndex === correctIdx) {
+      let points = 20;
+      p2Score += points;
+      if (btn) { btn.style.background = 'rgba(0,255,136,.3)'; btn.style.borderColor = '#00ff88'; btn.style.color = '#00ff88'; btn.innerText = "✅ To'g'ri! (+20)"; }
+    } else {
+      if (btn) { btn.style.background = 'rgba(255,68,68,.3)'; btn.style.borderColor = '#ff4444'; btn.style.color = '#ff4444'; btn.innerText = "❌ Xato!"; }
+    }
+  }
+
+  // Also specifically highlight the correct button if they didn't choose it
+  ['p1Btn', 'p2Btn'].forEach(p => {
+    const cBtn = document.getElementById(p + correctIdx);
+    if (cBtn && cBtn.style.color !== 'rgb(0, 255, 136)' && cBtn.style.color !== '#00ff88') {
+      cBtn.style.borderColor = '#00ff88';
+      cBtn.style.borderWidth = '2px';
+    }
+  });
+
+  // Update score UI
+  document.getElementById('p1Box').querySelector('h2').innerHTML = `${p1Score} <span style="font-size:1rem;color:#888">pts</span>`;
+  document.getElementById('p2Box').querySelector('h2').innerHTML = `${p2Score} <span style="font-size:1rem;color:#888">pts</span>`;
+
+  setTimeout(() => {
+    v1CurrentQ++;
+    render1v1Question();
+  }, 2800);
+}
+
+function render1v1Result(container) {
+  document.removeEventListener('keydown', handle1v1Keys);
+  let winnerText = "";
+  let battleXP = 0;
+  if (p1Score > p2Score) {
+    winnerText = `🥇 G'OLIB: ${activeP1}`;
+    battleXP = 50;
+  } else if (p2Score > p1Score) {
+    winnerText = `🥇 G'OLIB: ${activeP2}`;
+    battleXP = 20;
+  } else {
+    winnerText = "🤝 DURRANG!";
+    battleXP = 30;
+  }
+  if (battleXP > 0) {
+    recordServerXP(battleXP, 'battle', '1v1 Battle');
+  }
+
+  container.innerHTML = `
+        <div style="max-width:500px;margin:24px auto;text-align:center;background:rgba(20,20,35,.9);border:2px solid rgba(0,255,136,.4);border-radius:24px;padding:40px;box-shadow:0 10px 40px rgba(0,0,0,.6)">
+           <div style="font-size:4.5rem;margin-bottom:15px">🎉</div>
+           <h2 style="color:#00ff88;font-size:2rem;font-weight:900;margin-bottom:12px;text-transform:uppercase">${winnerText}</h2>
+           ${battleXP > 0 ? `<div style="background:rgba(0,255,136,.12);border:1px solid #00ff88;border-radius:12px;padding:8px 18px;display:inline-block;color:#00ff88;font-weight:800;margin-bottom:20px">⚡ +${battleXP} XP hisobingizga qo'shildi!</div>` : ''}
+           
+           <div style="display:flex;justify-content:space-around;margin-bottom:30px">
+              <div style="background:rgba(255,0,255,.1);border:1px solid rgba(255,0,255,.3);padding:20px;border-radius:15px;width:45%;color:#ff00ff">
+                 <h3 style="font-size:1.1rem;margin-bottom:5px">${activeP1}</h3>
+                 <h2 style="font-size:2rem;font-weight:900">${p1Score}</h2>
+              </div>
+              <div style="background:rgba(0,200,255,.1);border:1px solid rgba(0,200,255,.3);padding:20px;border-radius:15px;width:45%;color:#00ccff">
+                 <h3 style="font-size:1.1rem;margin-bottom:5px">${activeP2}</h3>
+                 <h2 style="font-size:2rem;font-weight:900">${p2Score}</h2>
+              </div>
+           </div>
+           
+           <button onclick="renderBattleLobby(document.getElementById('battleContent'))" style="padding:15px 30px;background:linear-gradient(135deg,#00ff88,#00ccff);border:none;border-radius:14px;color:#000;font-size:1.1rem;font-weight:900;cursor:pointer;box-shadow:0 0 20px rgba(0,255,136,.4)">🔄 QAYTADAN O'YNA</button>
+        </div>
+      `;
+}
+
+// ===== BADGES SYSTEM =====
+// Badges and CourseCard moved to top
+
+async function fetchQuests() {
+  const list = document.getElementById('questsList');
+  if (!list) return;
+  list.innerHTML = '<div style="text-align:center;padding:40px;color:#888;font-size:1.1rem">⏳ Missiyalar yuklanmoqda...</div>';
+  try {
+    const r = await fetch(`${API}/quests`, { headers: { Authorization: `Bearer ${token}` } });
+    const quests = await r.json();
+    if (!quests.length) {
+      list.innerHTML = '<div style="text-align:center;padding:40px;color:#555">Bugunlik missiyalar topilmadi.</div>';
+      return;
+    }
+
+    const doneCnt = quests.filter(q => q.isCompleted).length;
+    const totalCnt = quests.length;
+    const overallPct = Math.round((doneCnt / totalCnt) * 100);
+
+    const counterEl = document.getElementById('questStatusCounter');
+    if (counterEl) counterEl.textContent = `${doneCnt} / ${totalCnt} Bajarildi`;
+    const barEl = document.getElementById('questOverallBar');
+    if (barEl) barEl.style.width = overallPct + '%';
+
+    const questStyles = {
+      q1: { icon: '📚', color: '#6366f1', page: 'courses', btnText: "Darsga o'tish" },
+      q2: { icon: '📐', color: '#00ff88', page: 'courses', btnText: "Matematikaga o'tish" },
+      q3: { icon: '🧠', color: '#00ccff', page: 'chat', btnText: "AI ga savol berish" },
+      q4: { icon: '⚔️', color: '#ff00ff', page: 'battle', btnText: "Jangga kirish" }
+    };
+
+    list.innerHTML = quests.map((q, i) => {
+      const qMeta = questStyles[q._id] || { icon: q.icon || '⚡', color: '#00ccff', page: q.actionPage || 'courses', btnText: 'Bajarish' };
+      const isDone = q.isCompleted;
+      const pct = isDone ? 100 : 0;
+
+      return `
+        <div class="quest-card ${isDone ? 'completed' : ''}" style="border-left:5px solid ${isDone ? '#00ff88' : qMeta.color}">
+          <div style="display:flex;align-items:center;gap:20px;flex:1;min-width:0">
+            <div style="width:64px;height:64px;border-radius:20px;background:${isDone ? 'rgba(0,255,136,.15)' : qMeta.color + '20'};border:1.5px solid ${isDone ? '#00ff88' : qMeta.color + '50'};display:flex;align-items:center;justify-content:center;font-size:2rem;flex-shrink:0;box-shadow:0 0 20px ${isDone ? 'rgba(0,255,136,.2)' : qMeta.color + '30'}">
+              ${isDone ? '✅' : qMeta.icon}
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap">
+                <span style="font-size:.75rem;font-weight:900;padding:2px 8px;border-radius:6px;background:${qMeta.color + '20'};color:${qMeta.color};border:1px solid ${qMeta.color + '40'};text-transform:uppercase;letter-spacing:.5px">${q.category || 'Missiya'}</span>
+                <span style="color:#ffc800;font-weight:900;font-size:.85rem;display:inline-flex;align-items:center;gap:3px">🏆 +${q.rewardXP} XP</span>
+              </div>
+              <h3 style="color:${isDone ? '#00ff88' : '#fff'};margin-bottom:5px;font-size:1.15rem;font-weight:900">${q.title}</h3>
+              <p style="color:#94a3b8;font-size:.85rem;line-height:1.4">${q.description}</p>
+              
+              <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+                <div style="flex:1;max-width:240px;height:7px;background:rgba(255,255,255,.08);border-radius:10px;overflow:hidden">
+                  <div style="width:${pct}%;height:100%;background:${isDone ? '#00ff88' : qMeta.color};border-radius:10px;transition:.4s"></div>
+                </div>
+                <span style="font-size:.78rem;font-weight:800;color:${isDone ? '#00ff88' : '#64748b'}">${isDone ? '1/1 (100%)' : '0/1 (0%)'}</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="flex-shrink:0">
+            ${isDone ? `
+              <div style="padding:10px 22px;border-radius:14px;background:rgba(0,255,136,.12);border:1.5px solid rgba(0,255,136,.4);color:#00ff88;font-weight:900;font-size:.85rem;display:inline-flex;align-items:center;gap:6px">
+                ✓ BAJARILDI
+              </div>
+            ` : `
+              <button class="action-btn-glow" style="min-width:140px" onclick="executeQuest('${q._id}', '${qMeta.page}')">
+                <span>${qMeta.btnText}</span>
+                <span>➔</span>
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    list.innerHTML = '<div style="color:#ff4444;text-align:center;padding:20px">⚠️ Missiyalarni yuklab bo\'lmadi. Qaytadan urinib ko\'ring.</div>';
+  }
+}
+
+function executeQuest(id, targetPage) {
+  completeQuest(id);
+  if (targetPage) {
+    setTimeout(() => {
+      showPage(targetPage);
+    }, 400);
+  }
+}
+
+async function completeQuest(id) {
+  try {
+    const r = await fetch(`${API}/quests/complete/${id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json();
+    if (!r.ok) { return; }
+    showSuccess(d.message);
+    fetchQuests();
+    if (d.currentXP !== undefined) {
+      if (currentUser) currentUser.xp = d.currentXP;
+      updateUI();
+    }
+  } catch (e) {}
+}
+
+async function loadBadges() {
+  renderBadges(); // Main page
+  const sidebarContainer = document.getElementById('profBadges');
+  if (sidebarContainer) {
+    const earned = ALL_BADGES.filter(b => b.check());
+    sidebarContainer.innerHTML = earned.map(b => `<div class="badge-mini" title="${b.name}">${b.icon}</div>`).join('');
+  }
+}
+
+function renderBadges() {
+  const c = document.getElementById('badgesContent');
+  if (!c) return;
+  c.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(300px,1fr));gap:20px;margin-top:20px">
+      ${ALL_BADGES.map(b => {
+    const ok = b.check();
+    const rar = b.rarity || 'common';
+    const color = rar === 'legendary' ? '#ff00ff' : rar === 'epic' ? '#00ccff' : rar === 'rare' ? '#ffc800' : '#00ff88';
+    return `
+          <div class="glass" style="padding:24px;opacity:${ok ? 1 : 0.4};filter:${ok ? 'none' : 'grayscale(1)'};border:1.5px solid ${ok ? color : 'rgba(255,255,255,0.05)'};transition:.3s;position:relative;overflow:hidden">
+            ${ok ? `<div style="position:absolute;top:-10px;right:-10px;width:40px;height:40px;background:${color};transform:rotate(45deg);opacity:.2"></div>` : ''}
+            <div style="display:flex;gap:20px;align-items:center">
+              <div style="width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;font-size:2.2rem;box-shadow:${ok ? '0 0 20px ' + color + '44' : 'none'}">${b.icon}</div>
+              <div style="flex:1">
+                <div style="font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:1px;color:${color};margin-bottom:4px">${rar}</div>
+                <div style="font-size:1.15rem;font-weight:900;color:${ok ? '#fff' : '#666'}">${b.name}</div>
+                <div style="font-size:.82rem;color:#888;margin-top:4px">${b.desc}</div>
+              </div>
+            </div>
+            <div style="margin-top:15px;padding:8px;background:${ok ? color + '15' : 'rgba(255,255,255,.03)'};color:${ok ? color : '#444'};border-radius:10px;font-size:.75rem;font-weight:800;text-align:center;border:1px solid ${ok ? color + '33' : 'transparent'}">
+              ${ok ? 'QO\'LGA KIRITILDI ✅' : 'HALI QULFDAGI 🔒'}
+            </div>
+          </div>`;
+  }).join('')}
+    </div>`;
+}
+
+// Check & notify new badges
+function checkNewBadges() {
+  const saved = JSON.parse(localStorage.getItem('edubot_badges_' + (currentUser?.id || '')) || '[]');
+  ALL_BADGES.forEach(b => {
+    if (b.check() && !saved.includes(b.id)) {
+      saved.push(b.id);
+      setTimeout(() => showBadgeToast(b), 500);
+    }
+  });
+  localStorage.setItem('edubot_badges_' + (currentUser?.id || ''), JSON.stringify(saved));
+}
+
+function showBadgeToast(badge) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:30px;right:30px;background:rgba(15,15,25,.98);border:2px solid #ffc800;border-radius:20px;padding:18px 24px;display:flex;align-items:center;gap:15px;z-index:999;animation:fadeIn .4s ease;box-shadow:0 10px 40px rgba(255,200,0,.3)';
+  t.innerHTML = `<span style="font-size:2.5rem">${badge.icon}</span><div><div style="color:#ffc800;font-weight:900;font-size:1rem">🏅 Yangi medal!</div><div style="color:#fff;font-size:.9rem">${badge.name}</div><div style="color:#888;font-size:.78rem">${badge.desc}</div></div>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+// ===== PAYMENT SYSTEM =====
+let selectedPayMethod = null;
+
+function openPayment(plan, amount) {
+  const activePlan = currentUser?.subscription?.expiresAt && new Date(currentUser.subscription.expiresAt) > new Date() ? currentUser.subscription.plan : 'FREE';
+  if (activePlan === plan) { alert(`${plan} rejasi allaqachon faol.`); return; }
+  document.getElementById('payPlan').textContent = plan;
+  document.getElementById('payAmount').textContent = amount + " so'm / oy";
+  document.getElementById('payCardFields').style.display = 'none';
+  document.getElementById('payConfirmBtn').disabled = true;
+  document.getElementById('payConfirmBtn').style.opacity = '.5';
+  document.getElementById('payConfirmBtn').textContent = "To'lov usulini tanlang";
+  document.querySelectorAll('.pay-method').forEach(m => m.style.background = 'transparent');
+  selectedPayMethod = null;
+  document.getElementById('paymentModal').classList.add('open');
+}
+
+function closePayment() {
+  document.getElementById('paymentModal').classList.remove('open');
+}
+
+function selectPayMethod(el, method) {
+  selectedPayMethod = method;
+  document.querySelectorAll('.pay-method').forEach(m => m.style.background = 'transparent');
+  const colors = { payme: 'rgba(0,150,255,.25)', click: 'rgba(255,150,0,.25)', uzum: 'rgba(0,200,100,.25)' };
+  el.style.background = colors[method];
+  document.getElementById('payCardFields').style.display = 'block';
+  document.getElementById('payConfirmBtn').disabled = false;
+  document.getElementById('payConfirmBtn').style.opacity = '1';
+  document.getElementById('payConfirmBtn').style.cursor = 'pointer';
+  document.getElementById('payConfirmBtn').textContent = `💳 ${method.toUpperCase()} orqali to'lash`;
+}
+
+function formatCard(inp) {
+  let v = inp.value.replace(/\D/g, '').slice(0, 16);
+  inp.value = v.replace(/(.{4})/g, '$1 ').trim();
+}
+
+function formatExpiry(inp) {
+  let v = inp.value.replace(/\D/g, '').slice(0, 4);
+  if (v.length >= 2) v = v.slice(0, 2) + '/' + v.slice(2);
+  inp.value = v;
+}
+
+async function confirmPayment() {
+  const card = document.getElementById('cardNumber').value.replace(/\s/g, '');
+  const expiry = document.getElementById('cardExpiry').value;
+  if (card.length < 16) { alert("To'liq karta raqamini kiriting!"); return; }
+  if (expiry.length < 5) { alert("Karta muddatini kiriting!"); return; }
+
+  const btn = document.getElementById('payConfirmBtn');
+  btn.disabled = true; btn.textContent = '⏳ To\'lov amalga oshirilmoqda...';
+  await new Promise(r => setTimeout(r, 2000));
+
+  const plan = document.getElementById('payPlan').textContent;
+  try {
+    const response = await fetch(`${API}/users/subscription`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ plan }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Reja faollashmadi');
+    currentUser = { ...currentUser, ...data.user };
+    updateSubscriptionUI();
+    updateUI();
+  } catch (error) {
+    btn.disabled = false;
+    btn.textContent = `💳 ${selectedPayMethod?.toUpperCase() || ''} orqali to'lash`;
+    alert(error.message);
+    return;
+  }
+
+  closePayment();
+  // Show success
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:flex;align-items:center;justify-content:center';
+  t.innerHTML = `<div style="background:rgba(10,10,20,.99);border:2px solid #00ff88;border-radius:30px;padding:50px;text-align:center;animation:fadeIn .4s ease;max-width:400px">
+    <div style="font-size:4rem;margin-bottom:15px">🎉</div>
+    <h2 class="neon-text" style="font-size:2rem;margin-bottom:10px">TO'LOV MUVAFFAQIYATLI!</h2>
+    <p style="color:#888;margin-bottom:5px">${plan} rejasi faollashtirildi</p>
+    <p style="color:#00ff88;font-weight:700;margin-bottom:25px">Tabriklaymiz! 🚀</p>
+    <button class="daxshat-btn" onclick="this.parentElement.parentElement.remove()">✅ Davom etish</button>
+  </div>`;
+  document.body.appendChild(t);
+}
+
+function updateSubscriptionUI() {
+  const active = currentUser?.subscription?.expiresAt && new Date(currentUser.subscription.expiresAt) > new Date() ? currentUser.subscription.plan : 'FREE';
+  document.querySelectorAll('.plan-card').forEach(card => {
+    const title = card.querySelector('h2')?.textContent?.trim().toUpperCase();
+    const button = card.querySelector('.pay-btn');
+    if (!button || !title) return;
+    if (title === active) {
+      button.textContent = '✅ Faol reja';
+      button.disabled = true;
+      button.style.cursor = 'default';
+      button.style.opacity = '.75';
+    }
+  });
+}
+
+// Check badges after login
+// loginSuccess already patched above
+
+// ===== TIL TANLASH — TO'LIQ TARJIMA =====
+const TRANSLATIONS = {
+  uz: {
+    // Auth
+    welcome: "Xush kelibsiz! 👋", welcomeSub: "Hisobingizga kiring yoki ro'yxatdan o'ting",
+    login: "KIRISH", register: "RO'YXAT", loginBtn: "🚀 KIRISH", registerBtn: "✨ RO'YXATDAN O'TISH",
+    email: "EMAIL", password: "PAROL", name: "ISM",
+    feat1: "Bepul boshlash imkoniyati", feat2: "AI bilan 24/7 o'qish", feat3: "Sertifikat va medallar",
+    // Nav
+    dashboard: "Bosh sahifa", courses: "Kurslar", chat: "AI Chat", quiz: "AI Quiz",
+    videos: "Video Darslar", badges: "Medallar", goals: "Maqsadlar", notes: "Eslatmalar",
+    analytics: "Tahlil", premium: "Premium", leaderboard: "Reyting", profile: "Profil",
+    server: "Server", logout: "Chiqish",
+    // Dashboard
+    myCourses: "🔥 KURSLARIM", allCourses: "BARCHA KURSLAR",
+    statXPLabel: "Umumiy ball", statLevelLabel: "Hozirgi daraja",
+    statCoursesLabel: "Tugatilgan", statTestsLabel: "O'tilgan testlar",
+    // Chat
+    chatTitle: "🤖 DAXSHAT AI O'QITUVCHI", chatOnline: "24/7 online | Groq AI",
+    chatPlaceholder: "Savolingizni yozing yoki 🎤 bosing...",
+    chatWelcome: "Assalomu alaykum! Men sizning shaxsiy AI o'qituvchingizman 🎓 Matematika, fizika, ingliz tili yoki boshqa fanlardan savol bering!",
+    // Pages
+    aiquizTitle: "✨ AI QUIZ GENERATOR",
+    aiquizSub: "🤖 Istalgan mavzuda AI test yaratinglar",
+    topicLabel: "MAVZU", diffLabel: "QIYINLIK", countLabel: "SONI",
+    genBtn: "🚀 Quiz Yaratish", explainBtn: "💡 Mavzuni Tushuntir",
+    easy: "😊 Oson", medium: "😐 O'rtacha", hard: "🔥 Qiyin",
+    videosTitle: "🎬 VIDEO DARSLAR",
+    badgesTitle: "🏅 MEDALLAR & YUTUQLAR",
+    badgesProgress: "to'plangan",
+    goalsTitle: "🎯 MAQSADLARIM",
+    addGoalTitle: "➕ Yangi maqsad qo'shish",
+    goalName: "MAQSAD NOMI", goalSubject: "FAN", goalDeadline: "MUDDAT",
+    goalEmoji: "EMOJI",
+    addGoalBtn: "🎯 Maqsad qo'shish",
+    activeGoals: "⚡ Faol maqsadlar", doneGoals: "✅ Bajarilgan",
+    noGoals: "Hali maqsad yo'q. Birinchi maqsadingizni qo'shing!",
+    doneBtn: "✓ Bajardim",
+    notesTitle: "📓 ESLATMALARIM",
+    addNoteTitle: "➕ Yangi eslatma",
+    noteTitlePh: "Sarlavha...", noteContentPh: "Eslatma matnini yozing...",
+    saveBtn: "💾 Saqlash", enhanceBtn: "✨ AI bilan yaxshilash",
+    noNotes: "Hali eslatma yo'q!",
+    analyticsTitle: "📊 O'QUVIN TAHLIL",
+    xpChart: "📈 XP Rivojlanish", subjectChart: "📚 Fanlar bo'yicha progress",
+    resultsChart: "🏆 Natijalar taqsimoti", aiFeedbackTitle: "🤖 AI Shaxsiy Maslahat",
+    refreshBtn: "🔄 Yangilash",
+    paymentTitle: "💳 PREMIUM REJALAR",
+    paymentSafe: "🔒 Xavfsiz to'lov tizimlari",
+    freePlan: "BEPUL", monthly: "/ oyiga", buyBtn: "💳 Sotib olish", currentPlan: "Hozirgi reja",
+    leaderboardTitle: "🏆 REYTING",
+    profileTitle: "PROFIL",
+    serverTitle: "🖥️ ADMIN PANEL",
+    // Search
+    searchPh: "Kurs, mavzu qidiring...", searchResults: "Qidiruv natijalari", noResults: "Hech narsa topilmadi",
+    // Buttons/common
+    back: "← Orqaga", completed: "✅ TUGATILDI", locked: "🔒 Qulflangan",
+    loading: "Yuklanmoqda...", error: "Xato", send: "➤",
+    // Profile
+    profProgress: "PROGRESS", profActivity: "FAOLIYAT", profBadges: "YUTUQLAR",
+    profDevice: "QURILMA", profAccount: "HISOB",
+    // Admin
+    admStats: "📊 Statistika", admUsers: "👥 Foydalanuvchilar", admServer: "🖥️ Server",
+    admTotalUsers: "Jami foydalanuvchi", admTotalXP: "Umumiy XP",
+    admActiveToday: "Bugun faol", admNewWeek: "Bu hafta yangi",
+    admRoleChart: "👤 Role taqsimoti", admTop5: "🏆 Top 5 o'quvchi",
+    admSearchPh: "🔍 Ism yoki email...", admAllRoles: "Barcha rollar",
+    admUpdate: "🔄 Yangilash", admDelete: "🗑 O'chirish",
+    admServerStatus: "⚙️ Server holati", admMemory: "💾 Xotira",
+    admCheckBtn: "💓 Server tekshirish",
+    // Payment
+    payMethod: "TO'LOV USULI", cardNum: "KARTA RAQAMI",
+    expiry: "MUDDATI", smsCode: "SMS KOD",
+    payConfirm: "💳 To'lash", paySuccess: "TO'LOV MUVAFFAQIYATLI!",
+  },
+  ru: {
+    welcome: "Добро пожаловать! 👋", welcomeSub: "Войдите или зарегистрируйтесь",
+    login: "ВОЙТИ", register: "РЕГИСТРАЦИЯ", loginBtn: "🚀 ВОЙТИ", registerBtn: "✨ ЗАРЕГИСТРИРОВАТЬСЯ",
+    email: "EMAIL", password: "ПАРОЛЬ", name: "ИМЯ",
+    feat1: "Начать бесплатно", feat2: "Учиться с AI 24/7", feat3: "Сертификаты и медали",
+    dashboard: "Главная", courses: "Курсы", chat: "AI Чат", quiz: "AI Тест",
+    videos: "Видео Уроки", badges: "Медали", goals: "Цели", notes: "Заметки",
+    analytics: "Аналитика", premium: "Премиум", leaderboard: "Рейтинг", profile: "Профиль",
+    server: "Сервер", logout: "Выйти",
+    myCourses: "🔥 МОИ КУРСЫ", allCourses: "ВСЕ КУРСЫ",
+    statXPLabel: "Всего очков", statLevelLabel: "Текущий уровень",
+    statCoursesLabel: "Завершено", statTestsLabel: "Пройдено тестов",
+    chatTitle: "🤖 AI УЧИТЕЛЬ", chatOnline: "24/7 онлайн | Groq AI",
+    chatPlaceholder: "Напишите вопрос или нажмите 🎤...",
+    chatWelcome: "Привет! Я ваш личный AI учитель 🎓 Задавайте вопросы по математике, физике, английскому и другим предметам!",
+    aiquizTitle: "✨ AI ГЕНЕРАТОР ТЕСТОВ",
+    aiquizSub: "🤖 Создайте тест на любую тему с AI",
+    topicLabel: "ТЕМА", diffLabel: "СЛОЖНОСТЬ", countLabel: "КОЛ-ВО",
+    genBtn: "🚀 Создать тест", explainBtn: "💡 Объяснить тему",
+    easy: "😊 Лёгкий", medium: "😐 Средний", hard: "🔥 Сложный",
+    videosTitle: "🎬 ВИДЕО УРОКИ",
+    badgesTitle: "🏅 МЕДАЛИ & ДОСТИЖЕНИЯ",
+    badgesProgress: "получено",
+    goalsTitle: "🎯 МОИ ЦЕЛИ",
+    addGoalTitle: "➕ Добавить новую цель",
+    goalName: "НАЗВАНИЕ ЦЕЛИ", goalSubject: "ПРЕДМЕТ", goalDeadline: "СРОК",
+    goalEmoji: "ЭМОДЖИ",
+    addGoalBtn: "🎯 Добавить цель",
+    activeGoals: "⚡ Активные цели", doneGoals: "✅ Выполненные",
+    noGoals: "Целей ещё нет. Добавьте первую цель!",
+    doneBtn: "✓ Выполнено",
+    notesTitle: "📓 МОИ ЗАМЕТКИ",
+    addNoteTitle: "➕ Новая заметка",
+    noteTitlePh: "Заголовок...", noteContentPh: "Напишите заметку...",
+    saveBtn: "💾 Сохранить", enhanceBtn: "✨ Улучшить AI",
+    noNotes: "Заметок ещё нет!",
+    analyticsTitle: "📊 АНАЛИТИКА",
+    xpChart: "📈 Прогресс XP", subjectChart: "📚 По предметам",
+    resultsChart: "🏆 Результаты", aiFeedbackTitle: "🤖 AI Совет",
+    refreshBtn: "🔄 Обновить",
+    paymentTitle: "💳 ПРЕМИУМ ПЛАНЫ",
+    paymentSafe: "🔒 Безопасная оплата",
+    freePlan: "БЕСПЛАТНО", monthly: "/ в месяц", buyBtn: "💳 Купить", currentPlan: "Текущий план",
+    leaderboardTitle: "🏆 РЕЙТИНГ",
+    profileTitle: "ПРОФИЛЬ",
+    serverTitle: "🖥️ ПАНЕЛЬ АДМИНИСТРАТОРА",
+    searchPh: "Поиск курсов, тем...", searchResults: "Результаты", noResults: "Ничего не найдено",
+    back: "← Назад", completed: "✅ ЗАВЕРШЕНО", locked: "🔒 Заблокировано",
+    loading: "Загрузка...", error: "Ошибка", send: "➤",
+    profProgress: "ПРОГРЕСС", profActivity: "АКТИВНОСТЬ", profBadges: "ДОСТИЖЕНИЯ",
+    profDevice: "УСТРОЙСТВО", profAccount: "АККАУНТ",
+    admStats: "📊 Статистика", admUsers: "👥 Пользователи", admServer: "🖥️ Сервер",
+    admTotalUsers: "Всего пользователей", admTotalXP: "Общий XP",
+    admActiveToday: "Активны сегодня", admNewWeek: "Новых за неделю",
+    admRoleChart: "👤 Распределение ролей", admTop5: "🏆 Топ 5 учеников",
+    admSearchPh: "🔍 Имя или email...", admAllRoles: "Все роли",
+    admUpdate: "🔄 Обновить", admDelete: "🗑 Удалить",
+    admServerStatus: "⚙️ Состояние сервера", admMemory: "💾 Память",
+    admCheckBtn: "💓 Проверить сервер",
+    payMethod: "СПОСОБ ОПЛАТЫ", cardNum: "НОМЕР КАРТЫ",
+    expiry: "СРОК", smsCode: "SMS КОД",
+    payConfirm: "💳 Оплатить", paySuccess: "ОПЛАТА УСПЕШНА!",
+  },
+  en: {
+    welcome: "Welcome! 👋", welcomeSub: "Sign in or create an account",
+    login: "LOGIN", register: "REGISTER", loginBtn: "🚀 LOGIN", registerBtn: "✨ REGISTER",
+    email: "EMAIL", password: "PASSWORD", name: "NAME",
+    feat1: "Start for free", feat2: "Learn with AI 24/7", feat3: "Certificates & badges",
+    dashboard: "Dashboard", courses: "Courses", chat: "AI Chat", quiz: "AI Quiz",
+    videos: "Video Lessons", badges: "Badges", goals: "Goals", notes: "Notes",
+    analytics: "Analytics", premium: "Premium", leaderboard: "Leaderboard", profile: "Profile",
+    server: "Server", logout: "Logout",
+    myCourses: "🔥 MY COURSES", allCourses: "ALL COURSES",
+    statXPLabel: "Total points", statLevelLabel: "Current level",
+    statCoursesLabel: "Completed", statTestsLabel: "Tests passed",
+    chatTitle: "🤖 AI TEACHER", chatOnline: "24/7 online | Groq AI",
+    chatPlaceholder: "Type your question or press 🎤...",
+    chatWelcome: "Hello! I'm your personal AI teacher 🎓 Ask me anything about math, physics, English or other subjects!",
+    aiquizTitle: "✨ AI QUIZ GENERATOR",
+    aiquizSub: "🤖 Generate a test on any topic with AI",
+    topicLabel: "TOPIC", diffLabel: "DIFFICULTY", countLabel: "COUNT",
+    genBtn: "🚀 Generate Quiz", explainBtn: "💡 Explain Topic",
+    easy: "😊 Easy", medium: "😐 Medium", hard: "🔥 Hard",
+    videosTitle: "🎬 VIDEO LESSONS",
+    badgesTitle: "🏅 BADGES & ACHIEVEMENTS",
+    badgesProgress: "collected",
+    goalsTitle: "🎯 MY GOALS",
+    addGoalTitle: "➕ Add new goal",
+    goalName: "GOAL NAME", goalSubject: "SUBJECT", goalDeadline: "DEADLINE",
+    goalEmoji: "EMOJI",
+    addGoalBtn: "🎯 Add goal",
+    activeGoals: "⚡ Active goals", doneGoals: "✅ Completed",
+    noGoals: "No goals yet. Add your first goal!",
+    doneBtn: "✓ Done",
+    notesTitle: "📓 MY NOTES",
+    addNoteTitle: "➕ New note",
+    noteTitlePh: "Title...", noteContentPh: "Write your note here...",
+    saveBtn: "💾 Save", enhanceBtn: "✨ Enhance with AI",
+    noNotes: "No notes yet!",
+    analyticsTitle: "📊 LEARNING ANALYTICS",
+    xpChart: "📈 XP Progress", subjectChart: "📚 By subjects",
+    resultsChart: "🏆 Results distribution", aiFeedbackTitle: "🤖 AI Personal Advice",
+    refreshBtn: "🔄 Refresh",
+    paymentTitle: "💳 PREMIUM PLANS",
+    paymentSafe: "🔒 Secure payment",
+    freePlan: "FREE", monthly: "/ month", buyBtn: "💳 Buy now", currentPlan: "Current plan",
+    leaderboardTitle: "🏆 LEADERBOARD",
+    profileTitle: "PROFILE",
+    serverTitle: "🖥️ ADMIN PANEL",
+    searchPh: "Search courses, topics...", searchResults: "Search results", noResults: "Nothing found",
+    back: "← Back", completed: "✅ COMPLETED", locked: "🔒 Locked",
+    loading: "Loading...", error: "Error", send: "➤",
+    profProgress: "PROGRESS", profActivity: "ACTIVITY", profBadges: "ACHIEVEMENTS",
+    profDevice: "DEVICE", profAccount: "ACCOUNT",
+    admStats: "📊 Statistics", admUsers: "👥 Users", admServer: "🖥️ Server",
+    admTotalUsers: "Total users", admTotalXP: "Total XP",
+    admActiveToday: "Active today", admNewWeek: "New this week",
+    admRoleChart: "👤 Role distribution", admTop5: "🏆 Top 5 students",
+    admSearchPh: "🔍 Name or email...", admAllRoles: "All roles",
+    admUpdate: "🔄 Refresh", admDelete: "🗑 Delete",
+    admServerStatus: "⚙️ Server status", admMemory: "💾 Memory",
+    admCheckBtn: "💓 Check server",
+    payMethod: "PAYMENT METHOD", cardNum: "CARD NUMBER",
+    expiry: "EXPIRY", smsCode: "SMS CODE",
+    payConfirm: "💳 Pay now", paySuccess: "PAYMENT SUCCESSFUL!",
+  }
+};
+
+let currentLang = localStorage.getItem('edubot_lang') || 'uz';
+
+function t(key) { return (TRANSLATIONS[currentLang] || TRANSLATIONS.uz)[key] || key; }
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('edubot_lang', lang);
+  applyLang();
+  // Re-render dynamic content in current active page
+  const activePage = document.querySelector('.page.active');
+  if (activePage) {
+    const id = activePage.id;
+    if (id === 'goals') loadGoals();
+    if (id === 'notes') loadNotes();
+    if (id === 'analytics') loadAnalytics();
+    if (id === 'leaderboard') loadLB();
+    if (id === 'admin') loadAdmin();
+    if (id === 'badges') loadBadges();
+  }
+}
+
+function applyLang() {
+  const tr = TRANSLATIONS[currentLang] || TRANSLATIONS.uz;
+
+  // 1. data-i18n
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (tr[k] !== undefined) el.textContent = tr[k];
+  });
+
+  // 2. Placeholders
+  function ph(id, key) { const e = document.getElementById(id); if (e) e.placeholder = tr[key] || ''; }
+  ph('globalSearch', 'searchPh'); ph('chatInput', 'chatPlaceholder');
+  ph('admSearch', 'admSearchPh'); ph('noteTitle', 'noteTitlePh'); ph('noteContent', 'noteContentPh');
+  ph('aiqTopic', 'topicLabel');
+
+  // 3. Lang button highlight
+  ['uz', 'ru', 'en'].forEach(l => {
+    ['ll' + l, 'tl' + l].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) { b.classList.toggle('active-lang', l === currentLang); b.classList.toggle('active', l === currentLang); }
+    });
+  });
+
+  // 4. All page titles (h1, h2, h3) — map by current content
+  const h1map = new Map([
+    ['BOSH SAHIFA', tr.dashboard], ['Главная', tr.dashboard], ['Dashboard', tr.dashboard],
+    ['BARCHA KURSLAR', tr.allCourses], ['ВСЕ КУРСЫ', tr.allCourses], ['ALL COURSES', tr.allCourses],
+    ['🖥️ ADMIN PANEL', tr.serverTitle], ['🖥️ ПАНЕЛЬ АДМИНИСТРАТОРА', tr.serverTitle],
+    ['SERVER PANEL', tr.serverTitle],
+    ['🏆 REYTING', tr.leaderboardTitle], ['🏆 РЕЙТИНГ', tr.leaderboardTitle], ['🏆 LEADERBOARD', tr.leaderboardTitle],
+    ['🤖 DAXSHAT AI O\'QITUVCHI', tr.chatTitle], ['🤖 AI УЧИТЕЛЬ', tr.chatTitle], ['🤖 AI TEACHER', tr.chatTitle],
+    ['✨ AI QUIZ GENERATOR', tr.aiquizTitle], ['✨ AI ГЕНЕРАТОР ТЕСТОВ', tr.aiquizTitle],
+    ['🎬 VIDEO DARSLAR', tr.videosTitle], ['🎬 ВИДЕО УРОКИ', tr.videosTitle], ['🎬 VIDEO LESSONS', tr.videosTitle],
+    ['🏅 MEDALLAR & YUTUQLAR', tr.badgesTitle], ['🏅 МЕДАЛИ & ДОСТИЖЕНИЯ', tr.badgesTitle], ['🏅 BADGES & ACHIEVEMENTS', tr.badgesTitle],
+    ['🎯 MAQSADLARIM', tr.goalsTitle], ['🎯 МОИ ЦЕЛИ', tr.goalsTitle], ['🎯 MY GOALS', tr.goalsTitle],
+    ['📓 ESLATMALARIM', tr.notesTitle], ['📓 МОИ ЗАМЕТКИ', tr.notesTitle], ['📓 MY NOTES', tr.notesTitle],
+    ['📊 O\'QUVIN TAHLIL', tr.analyticsTitle], ['📊 АНАЛИТИКА', tr.analyticsTitle], ['📊 LEARNING ANALYTICS', tr.analyticsTitle],
+    ['💳 PREMIUM REJALAR', tr.paymentTitle], ['💳 ПРЕМИУМ ПЛАНЫ', tr.paymentTitle], ['💳 PREMIUM PLANS', tr.paymentTitle],
+  ]);
+  document.querySelectorAll('h1,h2,h3').forEach(el => {
+    const txt = el.textContent.trim();
+    if (h1map.has(txt)) el.textContent = h1map.get(txt);
+  });
+
+  // 5. Chat header
+  const chp = document.querySelector('.chat-header-info p');
+  if (chp) chp.textContent = tr.chatOnline;
+
+  // 6. Buttons by onclick
+  function setBtn(sel, key) { const e = document.querySelector(sel); if (e && tr[key]) e.textContent = tr[key]; }
+  setBtn('[onclick="addGoal()"]', 'addGoalBtn');
+  setBtn('[onclick="addNote()"]', 'saveBtn');
+  setBtn('[onclick="enhanceCurrentNote()"]', 'enhanceBtn');
+  setBtn('[onclick="loadAIFeedback()"]', 'refreshBtn');
+  setBtn('[onclick="admCheckHealth()"]', 'admCheckBtn');
+  setBtn('[onclick="loadAdmin()"]', 'admUpdate');
+  setBtn('[onclick="loadAdminUsers()"]', 'admUpdate');
+  const gBtn = document.getElementById('aiqGenBtn');
+  if (gBtn && !gBtn.disabled) gBtn.textContent = tr.genBtn;
+  const exBtn = document.querySelector('[onclick="explainTopic()"]');
+  if (exBtn) exBtn.textContent = tr.explainBtn;
+
+  // 7. Topbar buttons
+  document.querySelectorAll('.topbar-btn').forEach(btn => {
+    const txt = btn.textContent.trim();
+    if (txt.includes('Videolar') || txt.includes('Видео') || txt.includes('Video')) btn.textContent = '🎬 ' + tr.videos;
+    if (txt.includes('Medallar') || txt.includes('Медали') || txt.includes('Badges')) btn.textContent = '🏅 ' + tr.badges;
+    if (txt.includes('Premium') || txt.includes('Премиум')) btn.textContent = '💎 ' + tr.premium;
+  });
+
+
+  // 9. Difficulty options
+  const diff = document.getElementById('aiqDiff');
+  if (diff && diff.options.length >= 3) {
+    diff.options[0].text = tr.easy; diff.options[1].text = tr.medium; diff.options[2].text = tr.hard;
+  }
+
+  // 10. Form labels
+  document.querySelectorAll('label').forEach(el => {
+    const txt = el.textContent.trim();
+    const labelMap = {
+      'MAVZU': tr.topicLabel, 'ТЕМА': tr.topicLabel, 'TOPIC': tr.topicLabel,
+      'QIYINLIK': tr.diffLabel, 'СЛОЖНОСТЬ': tr.diffLabel, 'DIFFICULTY': tr.diffLabel,
+      'SONI': tr.countLabel, 'КОЛ-ВО': tr.countLabel, 'COUNT': tr.countLabel,
+      'MAQSAD NOMI': tr.goalName, 'НАЗВАНИЕ ЦЕЛИ': tr.goalName, 'GOAL NAME': tr.goalName,
+      'FAN': tr.goalSubject, 'ПРЕДМЕТ': tr.goalSubject, 'SUBJECT': tr.goalSubject,
+      'MUDDAT': tr.goalDeadline, 'СРОК': tr.goalDeadline, 'DEADLINE': tr.goalDeadline,
+      'EMOJI': tr.goalEmoji,
+    };
+    if (labelMap[txt]) el.textContent = labelMap[txt];
+  });
+
+  // 11. Back buttons
+  document.querySelectorAll('.back-btn').forEach(el => {
+    if (el.textContent.includes('Orqaga') || el.textContent.includes('Назад') || el.textContent.includes('Back'))
+      el.textContent = tr.back;
+  });
+
+  // 12. Stat sub-labels
+  [
+    { id: 'statXPLabel', key: 'statXPLabel' }, { id: 'statLevelLabel', key: 'statLevelLabel' },
+    { id: 'statCoursesLabel', key: 'statCoursesLabel' }, { id: 'statTestsLabel', key: 'statTestsLabel' }
+  ].forEach(item => {
+    const e = document.getElementById(item.id); if (e && tr[item.key]) e.textContent = tr[item.key];
+  });
+
+  // 13. Goals section titles
+  document.querySelectorAll('#goalsList h3').forEach(el => {
+    const txt = el.textContent.trim();
+    if (txt.includes('Faol') || txt.includes('Активн') || txt.includes('Active')) el.textContent = tr.activeGoals;
+    if (txt.includes('Bajarilgan') || txt.includes('Выполнен') || txt.includes('Completed')) el.textContent = tr.doneGoals;
+  });
+
+  // 14. Admin tabs
+  const tabStatBtn = document.getElementById('tabStats');
+  const tabUserBtn = document.getElementById('tabUsers');
+  const tabSrvBtn = document.getElementById('tabServer');
+  if (tabStatBtn) tabStatBtn.textContent = tr.admStats;
+  if (tabUserBtn) tabUserBtn.textContent = tr.admUsers;
+  if (tabSrvBtn) tabSrvBtn.textContent = tr.admServer;
+
+  // 15. Admin stat titles
+  [
+    { id: 'stTotalUsers', label: '.adm-stat-label-users', key: 'admTotalUsers' },
+  ].forEach(item => {
+    const e = document.querySelector('[data-adm-label="' + item.key + '"]');
+    if (e) e.textContent = tr[item.key];
+  });
+
+  // 16. noGoals / noNotes dynamic messages
+  const noGoalEl = document.querySelector('#goalsList [data-empty]');
+  if (noGoalEl) noGoalEl.textContent = tr.noGoals;
+  const noNoteEl = document.querySelector('#notesList [data-empty]');
+  if (noNoteEl) noNoteEl.textContent = tr.noNotes;
+
+  // 17. Chat welcome message
+  const chatWelcome = document.querySelector('#chatMessages .msg-bubble');
+  if (chatWelcome && (chatWelcome.textContent.includes('Assalomu') || chatWelcome.textContent.includes('Привет') || chatWelcome.textContent.includes('Hello'))) {
+    const greetingHeader = '<strong>' + (currentLang === 'en' ? 'Hello!' : currentLang === 'ru' ? 'Привет!' : 'Assalomu alaykum!') + '</strong> ' + tr.chatWelcome;
+    const heroBanner = `
+      <div class="featured-board-hero" style="margin-top:14px;padding:14px 16px;background:rgba(15,23,42,0.6);border:1px solid rgba(0,255,136,0.3);border-radius:16px;">
+        <div class="fb-title" style="color:#00ff88;font-weight:800;font-size:0.95rem;margin-bottom:4px;">✨ Yangi: Interaktiv Doska & Ovozli AI Ustoz (DAXSHAT)</div>
+        <div class="fb-desc" style="color:#94a3b8;font-size:0.85rem;margin-bottom:10px;">Ixtiyoriy tenglama, masala yoki mavzuni doskada qadamma-qadam yechib tushuntiraman:</div>
+        <div class="fb-chips" style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button class="fb-chip" onclick="openWhiteboardWithTopic('x^2 - 5x + 6 = 0')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📐 x² - 5x + 6 = 0</button>
+          <button class="fb-chip" onclick="openWhiteboardWithTopic('y = x^2 grafigi')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📈 y = x² grafigi</button>
+          <button class="fb-chip" onclick="openWhiteboardWithTopic('Pifagor teoremasi')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📐 Pifagor teoremasi</button>
+          <button class="fb-chip" onclick="openWhiteboardWithTopic('Poezd 60 km/soat tezlik bilan 3 soat yursa')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Poezd masofasi (s=vt)</button>
+        </div>
+      </div>`;
+    chatWelcome.innerHTML = greetingHeader + heroBanner;
+  }
+}
+
+function updateDynamicText() { applyLang(); }
+
+// Apply on load
+document.addEventListener('DOMContentLoaded', () => { applyLang(); });
+
+setTimeout(applyLang, 200);
+
+// ===== GLOBAL SEARCH =====
+let searchOverlay = null;
+
+function globalSearchFn(val) {
+  val = val.trim().toLowerCase();
+  if (!val) { removeSearchOverlay(); return; }
+
+  const results = [];
+  // Search in courses
+  COURSES.forEach(c => {
+    if (c.title.toLowerCase().includes(val) || c.cat.toLowerCase().includes(val) ||
+      c.teacher.toLowerCase().includes(val)) {
+      results.push({ type: 'course', icon: '📚', title: c.title, sub: c.cat + ' • ' + c.teacher, action: () => { removeSearchOverlay(); openCourse(c.id); } });
+    }
+    // Search in lessons
+    c.lessons.forEach(l => {
+      if (l.title.toLowerCase().includes(val) || l.desc.toLowerCase().includes(val)) {
+        results.push({ type: 'lesson', icon: '📖', title: l.title, sub: c.title + ' — ' + l.desc, action: () => { removeSearchOverlay(); openCourse(c.id); } });
+      }
+    });
+    // Search in quiz questions
+    c.quiz.forEach(q => {
+      if (q.q && q.q.toLowerCase().includes(val)) {
+        results.push({ type: 'quiz', icon: '❓', title: q.q.slice(0, 60) + '...', sub: 'Quiz — ' + c.title, action: () => { removeSearchOverlay(); openCourse(c.id); } });
+      }
+    });
+  });
+
+  // Search pages
+  const pages = [
+    { name: 'AI Chat', page: 'chat', icon: '🤖', nav: 4 },
+    { name: 'AI Quiz Generator', page: 'aiquiz', icon: '✨', nav: 5 },
+    { name: 'Medallar', page: 'badges', icon: '🏅', nav: 6 },
+    { name: '1v1 Battle', page: 'battle', icon: '⚔️', nav: 4 },
+    { name: 'Mening Xatolarim Mistakes', page: 'mistakes', icon: '❌', nav: 3 },
+    { name: 'Tahlil Analytics', page: 'analytics', icon: '📊', nav: 9 },
+    { name: 'Premium Payment', page: 'payment', icon: '💳', nav: 99 },
+    { name: 'Reyting Leaderboard', page: 'leaderboard', icon: '🏆', nav: 99 },
+  ];
+  pages.forEach(p => {
+    if (p.name.toLowerCase().includes(val)) {
+      results.push({ type: 'page', icon: p.icon, title: p.name.split(' ')[0], sub: 'Sahifaga o\'tish', action: () => { removeSearchOverlay(); showPage(p.page, document.querySelectorAll('.nav-item')[p.nav]); } });
+    }
+  });
+
+  showSearchOverlay(results, val);
+}
+
+function showSearchOverlay(results, val) {
+  removeSearchOverlay();
+  const tr = TRANSLATIONS[currentLang] || TRANSLATIONS.uz;
+  const box = document.createElement('div');
+  box.id = 'searchOverlay';
+  box.style.cssText = 'position:fixed;top:65px;left:280px;right:20px;background:rgba(8,8,20,.98);border:2px solid rgba(0,255,136,.25);border-radius:20px;z-index:500;max-height:400px;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:fadeIn .2s ease';
+
+  if (!results.length) {
+    box.innerHTML = `<div style="padding:25px;text-align:center;color:#555"><div style="font-size:2rem;margin-bottom:8px">🔍</div>${tr.noResults}: "<b style="color:#888">${val}</b>"</div>`;
+  } else {
+    const typeColors = { course: '#00ff88', lesson: '#00ccff', quiz: '#ffc800', page: '#ff00ff' };
+    box.innerHTML = `
+      <div style="padding:14px 20px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center">
+        <span style="color:#888;font-size:.82rem">${tr.searchResults}: <b style="color:#00ff88">${results.length}</b> ta</span>
+        <button onclick="removeSearchOverlay()" style="background:none;border:none;color:#555;cursor:pointer;font-size:1.1rem;display:inline-flex;align-items:center;justify-content:center">${getUiIcon('xmark', '#555', 14)}</button>
+      </div>
+      ${results.slice(0, 12).map(r => `
+        <div onclick="r_action_${Math.random()}" style="display:flex;align-items:center;gap:14px;padding:13px 20px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;transition:.2s" 
+          onmouseover="this.style.background='rgba(0,255,136,.06)'" onmouseout="this.style.background='transparent'"
+          onclick="(${r.action.toString()})()">
+          <div style="width:38px;height:38px;border-radius:10px;background:rgba(0,255,136,.08);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0">${r.icon}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.title}</div>
+            <div style="font-size:.76rem;color:#555;margin-top:2px">${r.sub}</div>
+          </div>
+          <div style="font-size:.72rem;font-weight:700;color:${typeColors[r.type] || '#888'};background:rgba(0,255,136,.08);padding:3px 8px;border-radius:6px;flex-shrink:0">${r.type.toUpperCase()}</div>
+        </div>`).join('')}`;
+  }
+  document.body.appendChild(box);
+  searchOverlay = box;
+  // Close on outside click
+  setTimeout(() => { document.addEventListener('click', outsideSearchClose); }, 100);
+}
+
+function outsideSearchClose(e) {
+  if (searchOverlay && !searchOverlay.contains(e.target) && e.target.id !== 'globalSearch') {
+    removeSearchOverlay();
+  }
+}
+
+function removeSearchOverlay() {
+  if (searchOverlay) { searchOverlay.remove(); searchOverlay = null; }
+  document.removeEventListener('click', outsideSearchClose);
+}
+
+
+// ===== FIXED DARK/LIGHT TOGGLE =====
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light-mode');
+  localStorage.setItem('edubot_theme', isLight ? 'light' : 'dark');
+  localStorage.setItem('edubot_theme_version', '2');
+  const btn = document.getElementById('themeTopBtn');
+  if (btn) btn.textContent = isLight ? '☀️' : '🌙';
+  // sidebar toggle switch
+  const sw = document.getElementById('themeSwitch');
+  if (sw) sw.classList.toggle('on', isLight);
+}
+
+// Apply saved theme immediately
+(function () {
+  const themeVersion = localStorage.getItem('edubot_theme_version');
+  if (themeVersion !== '2') {
+    localStorage.setItem('edubot_theme', 'light');
+    localStorage.setItem('edubot_theme_version', '2');
+  }
+  const savedTheme = localStorage.getItem('edubot_theme');
+  if (savedTheme !== 'dark') {
+    document.body.classList.add('light-mode');
+    const btn = document.getElementById('themeTopBtn');
+    if (btn) btn.textContent = '☀️';
+    // themeSwitch removed from sidebar
+  }
+})();
+
+// ===== COURSE SOUND + NOTIFICATION =====
+function playCourseSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [523, 659, 784, 1047]; // C, E, G, C
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.12);
+      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + i * 0.12 + 0.05);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + i * 0.12 + 0.2);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.25);
+    });
+  } catch (e) { }
+}
+
+function showCourseNotif(cid) {
+  const c = COURSES.find(x => x.id === cid);
+  if (!c) return;
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;top:75px;right:20px;background:rgba(10,10,25,.98);border:2px solid rgba(0,255,136,.4);border-radius:18px;padding:14px 20px;display:flex;align-items:center;gap:12px;z-index:999;animation:fadeIn .3s ease;box-shadow:0 8px 30px rgba(0,255,136,.25);max-width:320px';
+  t.innerHTML = `<img src="${c.img}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0">
+    <div>
+      <div style="color:#00ff88;font-weight:700;font-size:.88rem">📖 Kurs ochildi</div>
+      <div style="color:#fff;font-size:.82rem;margin-top:2px">${c.title}</div>
+    </div>`;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .5s'; setTimeout(() => t.remove(), 500); }, 3000);
+}
+
+// Level up sound
+function playLevelUpSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const melody = [523, 659, 784, 880, 1047, 1318];
+    melody.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      osc.type = i < 4 ? 'sine' : 'triangle';
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.1);
+      gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + i * 0.1 + 0.06);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + i * 0.1 + 0.22);
+      osc.start(ctx.currentTime + i * 0.1);
+      osc.stop(ctx.currentTime + i * 0.1 + 0.3);
+    });
+  } catch (e) { }
+}
+
+// Patch showLvlUp to play sound
+// showLvlUp already patched
+
+// ===== MATEMATIKA SINF VA MAVZU TIZIMI =====
+
+// Math progress helper
+function getMathProgress() {
+  try { return JSON.parse(localStorage.getItem('math_progress_' + (currentUser?._id || currentUser?.id || '')) || '{}'); } catch(e) { return {}; }
+}
+function saveMathProgress(p) {
+  localStorage.setItem('math_progress_' + (currentUser?._id || currentUser?.id || ''), JSON.stringify(p));
+}
+function getMathTopicProgress(grade, topicId) {
+  const p = getMathProgress();
+  return p[grade + '_' + topicId] || { passed: false, score: 0, xpEarned: false };
+}
+function setMathTopicProgress(grade, topicId, data) {
+  const p = getMathProgress();
+  p[grade + '_' + topicId] = data;
+  saveMathProgress(p);
+}
+
+// ===== SINF TANLASH SAHIFASI =====
+function renderMathGrades(container) {
+  const grades = [5, 6, 7, 8, 9, 10, 11];
+  const gradeColors = ['#00ff88', '#ff00ff', '#00ccff', '#ffc800', '#ff6688', '#a855f7', '#6366f1'];
+  const gradeEmojis = ['📐', '📏', '📊', '🔢', '📐', '🧮', '🏆'];
+
+  // Count completed topics per grade
+  const mp = getMathProgress();
+  const gradeCounts = {};
+  grades.forEach(g => {
+    const gData = MATH_GRADES[g];
+    if (!gData || !gData.topics.length) { gradeCounts[g] = { done: 0, total: 0 }; return; }
+    let done = 0;
+    gData.topics.forEach(t => {
+      const tp = mp[g + '_' + t.id];
+      if (tp && tp.passed) done++;
+    });
+    gradeCounts[g] = { done, total: gData.topics.length };
+  });
+
+  container.innerHTML = `
+    <button class="back-btn" onclick="backToCourses()">← Orqaga</button>
+    <div style="text-align:center;margin-bottom:35px">
+      <div style="font-size:3.5rem;margin-bottom:10px">📐</div>
+      <h1 class="neon-text" style="font-size:2.6rem;font-weight:900;margin-bottom:8px">MATEMATIKA</h1>
+      <p style="color:#888;font-size:1rem">Sinfingizni tanlang va testlarni yechishni boshlang</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;max-width:900px;margin:0 auto">
+      ${grades.map((g, i) => {
+        const gData = MATH_GRADES[g];
+        const hasTopics = gData && gData.topics && gData.topics.length > 0;
+        const gc = gradeCounts[g];
+        const pct = gc.total > 0 ? Math.round(gc.done / gc.total * 100) : 0;
+        return `
+        <div onclick="${hasTopics ? `renderMathTopics(${g})` : ''}" 
+             style="background:rgba(15,15,28,.95);border:1.5px solid ${hasTopics ? gradeColors[i] + '40' : 'rgba(255,255,255,.06)'};
+             border-radius:20px;padding:28px;cursor:${hasTopics ? 'pointer' : 'default'};
+             transition:all .3s;position:relative;overflow:hidden;
+             ${!hasTopics ? 'opacity:.4;' : ''}"
+             ${hasTopics ? `onmouseenter="this.style.borderColor='${gradeColors[i]}';this.style.boxShadow='0 0 30px ${gradeColors[i]}25'"
+             onmouseleave="this.style.borderColor='${gradeColors[i]}40';this.style.boxShadow='none'"` : ''}>
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px">
+            <div style="width:56px;height:56px;border-radius:16px;background:${gradeColors[i]}15;
+                 display:flex;align-items:center;justify-content:center;font-size:1.8rem;
+                 border:2px solid ${gradeColors[i]}30">${gradeEmojis[i]}</div>
+            <div>
+              <div style="font-size:1.5rem;font-weight:900;color:${gradeColors[i]}">${g}-SINF</div>
+              <div style="color:#666;font-size:.8rem">${hasTopics ? gc.total + ' ta mavzu' : 'Tez kunda...'}</div>
+            </div>
+          </div>
+          ${hasTopics ? `
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+              <div style="flex:1;height:6px;background:rgba(255,255,255,.06);border-radius:10px;overflow:hidden">
+                <div style="width:${pct}%;height:100%;background:${gradeColors[i]};border-radius:10px;transition:.6s"></div>
+              </div>
+              <span style="color:${gradeColors[i]};font-weight:800;font-size:.8rem">${pct}%</span>
+            </div>
+            <div style="color:#555;font-size:.75rem;margin-top:6px">${gc.done}/${gc.total} mavzu yakunlangan</div>
+          ` : `
+            <div style="color:#333;font-size:.8rem;margin-top:8px">🔒 Mavzular tayyorlanmoqda</div>
+          `}
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+// ===== MAVZULAR RO'YXATI =====
+function renderMathTopics(grade) {
+  const gData = MATH_GRADES[grade];
+  if (!gData) return;
+
+  const det = document.getElementById('courseDetail');
+  det.style.display = 'block';
+  const mp = getMathProgress();
+
+  const topicsHTML = gData.topics.map((t, i) => {
+    const tp = mp[grade + '_' + t.id] || { passed: false, score: 0, xpEarned: false };
+    const hasQuestions = t.questions && t.questions.length >= 25;
+
+    // Barcha mavzular ochiq - foydalanuvchi xohlagan mavzuni tanlashi mumkin
+    const isLocked = false;
+
+    const icon = tp.passed ? '✅' : !hasQuestions ? '🔒' : '▶️';
+    const statusText = tp.passed ? `${tp.score}/25 ball` : !hasQuestions ? 'Tez kunda' : '25 ta savol (5 raund)';
+    const borderCol = tp.passed ? '#00ff8840' : !hasQuestions ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)';
+    const canClick = hasQuestions;
+    const click = canClick ? `onclick="startMathTopicQuiz(${grade},${t.id})"` : '';
+
+    return `
+    <div ${click} style="display:flex;align-items:center;gap:16px;padding:18px 20px;
+         background:rgba(15,15,28,.9);border:1px solid ${borderCol};border-radius:16px;
+         cursor:${canClick ? 'pointer' : 'default'};transition:all .25s;
+         ${(isLocked || !hasQuestions) ? 'opacity:.4;' : ''}
+         ${tp.passed ? 'border-left:4px solid #00ff88;' : ''}"
+         ${canClick ? `onmouseenter="this.style.background='rgba(25,25,45,.95)';this.style.borderColor='${gData.color}60'"
+         onmouseleave="this.style.background='rgba(15,15,28,.9)';this.style.borderColor='${borderCol}'"` : ''}>
+      <div style="width:42px;height:42px;border-radius:12px;
+           background:${tp.passed ? 'rgba(0,255,136,.12)' : isLocked ? 'rgba(255,255,255,.02)' : 'rgba(255,255,255,.04)'};
+           display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0">
+        ${t.icon}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.95rem;margin-bottom:3px;
+             color:${tp.passed ? '#00ff88' : (isLocked || !hasQuestions) ? '#444' : '#e2e8f0'}">
+          ${(t.title.includes('§') || t.title.includes('bob') || t.title.startsWith('7-sinf') || t.title.startsWith('8-sinf') || t.title.startsWith('9-sinf') || t.title.startsWith('5-sinf') || t.title.startsWith('6-sinf') || t.title.startsWith('IX') || t.title.match(/^\d+[–-]/) || t.title.match(/^\d+\./)) ? t.title : `${i + 1}. ${t.title}`}
+        </div>
+        <div style="color:#555;font-size:.78rem">${t.desc} • +${t.xp} XP</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
+        <span style="font-size:1.2rem">${icon}</span>
+        <span style="font-size:.7rem;color:${tp.passed ? '#00ff88' : isLocked ? '#ff4444' : '#555'};font-weight:600">${statusText}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Count progress
+  const doneCnt = gData.topics.filter(t => {
+    const tp = mp[grade + '_' + t.id];
+    return tp && tp.passed;
+  }).length;
+  const totalCnt = gData.topics.length;
+  const pct = totalCnt > 0 ? Math.round(doneCnt / totalCnt * 100) : 0;
+
+  det.innerHTML = `
+    <button class="back-btn" onclick="renderMathGrades(document.getElementById('courseDetail'))">← Sinflar</button>
+    <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:30px">
+      <div style="width:80px;height:80px;border-radius:20px;background:${gData.color}15;
+           display:flex;align-items:center;justify-content:center;font-size:2.8rem;
+           border:2px solid ${gData.color}30">${gData.icon}</div>
+      <div style="flex:1;min-width:200px">
+        <h1 style="font-size:2.2rem;font-weight:900;margin-bottom:6px;color:${gData.color}">${gData.title}</h1>
+        <p style="color:#888;font-size:.9rem">${totalCnt} ta mavzu • ${doneCnt} ta yakunlangan</p>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+          <div style="flex:1;max-width:300px;height:8px;background:rgba(255,255,255,.06);border-radius:10px;overflow:hidden">
+            <div style="width:${pct}%;height:100%;background:${gData.color};border-radius:10px;transition:.6s;
+                 box-shadow:0 0 10px ${gData.color}50"></div>
+          </div>
+          <span style="color:${gData.color};font-weight:900;font-size:.9rem">${pct}%</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">${topicsHTML}</div>
+  `;
+}
+
+// ===== MATH TOPIC QUIZ RUNNER =====
+let MQ = { grade: null, topicId: null, topic: null, allQs: [], round: 0, roundQs: [], cur: 0, roundScore: 0, totalScore: 0 };
+
+// Fisher-Yates algoritmi (matematika savollarini tasodifiy va takrorlanmas aralashtirish)
+function shuffleMathArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = a[i];
+    a[i] = a[j];
+    a[j] = temp;
+  }
+  return a;
+}
+
+function startMathTopicQuiz(grade, topicId) {
+  const gData = MATH_GRADES[grade];
+  const topic = gData.topics.find(t => t.id === topicId);
+  if (!topic || !topic.questions || topic.questions.length < 25) return;
+
+  // 1. To'liq takrorlanmas 25 ta savolni kafolatlash
+  const uniqueQuestions = [];
+  const seenQ = new Set();
+  for (const q of topic.questions) {
+    const norm = (q.q || '').trim().toLowerCase();
+    if (!seenQ.has(norm)) {
+      seenQ.add(norm);
+      uniqueQuestions.push(q);
+    }
+  }
+
+  // 2. Fisher-Yates orqali aralashtirish (25 ta savol)
+  const shuffled = shuffleMathArray(uniqueQuestions).slice(0, 25);
+
+  // 3. 5 ta alohida bosqich (raund) — har birida mutlaqo takrorlanmas 5 tadan savol
+  // 1-bosqich: 0..4, 2-bosqich: 5..9, 3-bosqich: 10..14, 4-bosqich: 15..19, 5-bosqich: 20..24
+  MQ = { grade, topicId, topic, allQs: shuffled, round: 0, roundQs: [], cur: 0, roundScore: 0, totalScore: 0 };
+
+  document.getElementById('courseDetail').style.display = 'none';
+  document.getElementById('quizWrap').style.display = 'block';
+  showMathRoundIntro();
+}
+
+function showMathRoundIntro() {
+  const r = MQ.round;
+  const cols = ['#00ff88', '#00ccff', '#ff00ff', '#ffc800', '#7c6aff'];
+  const emojis = ['🚀', '⚡', '🔥', '💎', '👑'];
+  const col = cols[r]; const emo = emojis[r];
+  // Shu raund uchun ajratilgan 5 ta mutlaqo takrorlanmas savol:
+  MQ.roundQs = MQ.allQs.slice(r * 5, r * 5 + 5);
+  MQ.cur = 0; MQ.roundScore = 0;
+
+  const dots = Array.from({ length: 5 }, (_, i) => `
+    <div style="width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:.95rem;margin:4px;
+    background:${i < r ? '#00ff88' : i === r ? col : 'rgba(255,255,255,.08)'};
+    color:${i <= r ? '#000' : '#555'};
+    border:2px solid ${i === r ? col : 'transparent'};
+    box-shadow:${i === r ? '0 0 15px ' + col : 'none'}">${i < r ? '✓' : i + 1}</div>`).join('');
+
+  document.getElementById('quizWrap').innerHTML = `
+    <button class="back-btn" onclick="backFromMathQuiz()">← Bekor qilish</button>
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3.5rem;margin-bottom:12px">${emo}</div>
+      <div style="color:${col};font-size:.8rem;font-weight:700;margin-bottom:6px;letter-spacing:2px">
+        📐 ${MQ.topic.title}
+      </div>
+      <h2 style="color:${col};font-size:2.2rem;margin-bottom:6px;font-weight:900">${r + 1}-RAUND</h2>
+      <div style="color:#777;font-size:.85rem;margin-bottom:20px">5 ta savoldan kamida 3 tasini to'g'ri javoblang</div>
+      <div style="margin-bottom:25px">${dots}</div>
+      <div style="background:rgba(255,255,255,.04);border-radius:12px;padding:12px;margin-bottom:25px;color:#888;font-size:.85rem">
+        Jami progress: <span style="color:${col};font-weight:700">${MQ.totalScore}/${r * 5} ball</span>
+      </div>
+      <button class="daxshat-btn" style="max-width:200px" onclick="renderMathRoundQ()">▶ BOSHLASH</button>
+    </div></div>`;
+}
+
+function renderMathRoundQ() {
+  const q = MQ.roundQs[MQ.cur];
+  const pct = (MQ.cur / 5) * 100;
+  const cols = ['#00ff88', '#00ccff', '#ff00ff', '#ffc800', '#7c6aff'];
+  const col = cols[MQ.round];
+  const labels = ['A', 'B', 'C', 'D'];
+
+  document.getElementById('quizWrap').innerHTML = `
+    <button class="back-btn" onclick="backFromMathQuiz()">← Bekor qilish</button>
+    <div class="quiz-wrap"><div class="quiz-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="color:${col};font-size:.8rem;font-weight:700">${MQ.round + 1}-raund • ${MQ.topic.title}</span>
+        <span style="color:#888;font-size:.8rem">⭐ ${MQ.roundScore}/5</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;color:#666;font-size:.8rem">
+        <span>Savol ${MQ.cur + 1}/5</span>
+        <span>Jami: ${MQ.totalScore} ball</span>
+      </div>
+      <div class="quiz-prog-bar"><div class="quiz-prog-fill" style="width:${pct}%;background:${col}"></div></div>
+      <div class="quiz-q" style="margin:20px 0">${q.q}</div>
+      <div class="quiz-opts">
+        ${q.opts.map((o, i) => `
+          <button class="quiz-opt" onclick="checkMathRoundMCQ(${i})" style="text-align:left;display:flex;align-items:center;gap:10px">
+            <span style="min-width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.1);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem">${labels[i]}</span>
+            <span>${o}</span>
+          </button>`).join('')}
+      </div>
+    </div></div>`;
+}
+
+function checkMathRoundMCQ(sel) {
+  const q = MQ.roundQs[MQ.cur];
+  document.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+  document.querySelectorAll('.quiz-opt')[q.ans].classList.add('correct');
+  if (sel !== q.ans) {
+    document.querySelectorAll('.quiz-opt')[sel].classList.add('wrong');
+    // Xatoni backendga saqlash
+    if (token && MQ.topic) {
+      fetch(`${API}/mistakes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+          courseId: 1, courseName: 'Matematika ' + MQ.grade + '-sinf',
+          lessonId: MQ.topicId, lessonName: MQ.topic.title,
+          question: q.q, options: q.opts,
+          correctAns: q.ans, userAns: sel
+        })
+      }).catch(() => {});
+    }
+  } else { MQ.roundScore++; MQ.totalScore++; }
+  setTimeout(() => { MQ.cur++; if (MQ.cur < 5) renderMathRoundQ(); else showMathRoundResult(); }, 900);
+}
+
+function showMathRoundResult() {
+  const sc = MQ.roundScore, pass = sc >= 3;
+  const isLast = (MQ.round >= 4); // 5 raund (0-4)
+  const cols = ['#00ff88', '#00ccff', '#ff00ff', '#ffc800', '#7c6aff'];
+  const col = cols[MQ.round];
+
+  if (!pass) {
+    document.getElementById('quizWrap').innerHTML = `
+      <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+        <div style="font-size:3rem">😔</div>
+        <h2 style="color:#ff4444;font-size:1.8rem;margin:15px 0">${MQ.round + 1}-RAUND O'TMADI</h2>
+        <div class="score-num" style="color:#ff4444">${sc}/5</div>
+        <div class="xp-box" style="margin:15px 0">Kamida 3 ta to'g'ri javob kerak edi!<br>Qaytadan urining 💪</div>
+        <button class="daxshat-btn" style="max-width:200px" onclick="retryMathRound()">🔄 Qaytadan</button>
+      </div></div>`;
+    return;
+  }
+
+  if (isLast) { showMathFinalResult(); return; }
+
+  document.getElementById('quizWrap').innerHTML = `
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3rem">🎉</div>
+      <h2 style="color:${col};font-size:1.8rem;margin:15px 0">${MQ.round + 1}-RAUND O'TDI!</h2>
+      <div class="score-num" style="color:${col}">${sc}/5</div>
+      <div class="xp-box" style="margin:15px 0">Jami: <strong>${MQ.totalScore}/${(MQ.round + 1) * 5}</strong> ball ✅</div>
+      <div style="margin:15px 0">
+        ${Array.from({ length: 5 }, (_, i) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;margin:3px;font-weight:700;font-size:.85rem;background:${i <= MQ.round ? '#00ff88' : 'rgba(255,255,255,.08)'};color:${i <= MQ.round ? '#000' : '#555'}">${i <= MQ.round ? '✓' : i + 1}</span>`).join('')}
+      </div>
+      <button class="daxshat-btn" style="max-width:220px" onclick="nextMathRound()">${MQ.round + 2}-RAUND ▶</button>
+    </div></div>`;
+}
+
+function retryMathRound() {
+  // Qaytadan urinishda faqat shu raundga tegishli 5 ta savol qaytadan beriladi,
+  // boshqa raundlar savollari bilan umuman aralashmaydi va takrorlanmaydi!
+  MQ.totalScore -= MQ.roundScore;
+  MQ.roundScore = 0;
+  MQ.cur = 0;
+  const startIdx = MQ.round * 5;
+  MQ.roundQs = shuffleMathArray(MQ.allQs.slice(startIdx, startIdx + 5));
+  renderMathRoundQ();
+}
+
+function nextMathRound() { MQ.round++; showMathRoundIntro(); }
+
+function showMathFinalResult() {
+  const topic = MQ.topic;
+  const tp = getMathTopicProgress(MQ.grade, MQ.topicId);
+  let xpGained = 0;
+
+  if (!tp.xpEarned) {
+    xpGained = topic.xp;
+    recordServerXP(xpGained, 'math', `Matematika: ${topic.title}`);
+  }
+
+  // Save math topic progress
+  setMathTopicProgress(MQ.grade, MQ.topicId, {
+    passed: true,
+    score: MQ.totalScore,
+    xpEarned: true
+  });
+
+  updateUI();
+
+  document.getElementById('quizWrap').innerHTML = `
+    <div class="quiz-wrap"><div class="quiz-box" style="text-align:center;padding:40px 30px">
+      <div style="font-size:3.5rem">🏆</div>
+      <h2 class="neon-text" style="font-size:2rem;margin:15px 0">MAVZU YAKUNLANDI!</h2>
+      <div style="color:#888;font-size:.9rem;margin-bottom:8px">${topic.title}</div>
+      <div class="score-num" style="color:#00ff88">${MQ.totalScore}/25</div>
+      <div class="xp-box" style="margin:15px 0">
+        🏆 <strong>+${xpGained > 0 ? xpGained : '(oldindan olindi)'} XP</strong> qo'shildi!
+      </div>
+      <div style="margin:15px 0">
+        ${Array.from({ length: 5 }, () => `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;margin:3px;font-weight:700;font-size:.85rem;background:#00ff88;color:#000">✓</span>`).join('')}
+        <div style="color:#00ff88;font-size:.85rem;margin-top:8px">Barcha 5 raund muvaffaqiyatli! 🎊</div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px">
+        <button class="daxshat-btn" style="max-width:220px" onclick="backToMathTopics()">📚 Mavzularga qaytish</button>
+      </div>
+    </div></div>`;
+}
+
+function backFromMathQuiz() {
+  document.getElementById('quizWrap').style.display = 'none';
+  document.getElementById('courseDetail').style.display = 'block';
+  renderMathTopics(MQ.grade);
+}
+
+function backToMathTopics() {
+  document.getElementById('quizWrap').style.display = 'none';
+  document.getElementById('courseDetail').style.display = 'block';
+  renderMathTopics(MQ.grade);
+}
