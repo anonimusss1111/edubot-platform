@@ -73,9 +73,7 @@ const AnalyticsApp = () => {
 };
 
 window.renderReactAnalyticsRoot = function() {
-    const rootEl = document.getElementById('react-analytics-root');
-    if (rootEl) {
-        if (!window._analyticsRoot) window._analyticsRoot = ReactDOM.createRoot(rootEl);
-        window._analyticsRoot.render(<AnalyticsApp />);
+    if (typeof renderAnalyticsPage === 'function') {
+        renderAnalyticsPage();
     }
 };

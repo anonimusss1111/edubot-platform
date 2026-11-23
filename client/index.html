@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261123_pro_icons">
+  <link rel="stylesheet" href="css/style.css?v=20261123_clean_slate_pro">
 </head>
 
 <body>
@@ -332,14 +332,6 @@
 
       <div class="page" id="courses">
         <div id="coursesList">
-          <div style="position:relative;border-radius:25px;overflow:hidden;margin-bottom:30px;height:120px">
-            <img src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1200&q=80"
-              style="width:100%;height:100%;object-fit:cover;opacity:0.5">
-            <div
-              style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.8),transparent);display:flex;align-items:center;padding:30px">
-              <h1 class="neon-text" style="font-size:2.5rem;font-weight:900">BARCHA KURSLAR</h1>
-            </div>
-          </div>
           <div class="courses-grid" id="allCourses"></div>
         </div>
         <div id="courseDetail" style="display:none" class="course-detail"></div>
@@ -1473,11 +1465,6 @@
                 <span class="hot-badge">DAXSHAT</span>
               </button>
             </div>
-            <div class="chat-quick-launcher">
-              <button class="quick-pill-btn" onclick="openWhiteboardWithTopic('y = x^2 grafigi')">
-                <span>📈 Parabola (y = x²) doskada ko'rish</span>
-              </button>
-            </div>
           </div>
 
           <!-- 1. Normal Chat View -->
@@ -1581,12 +1568,6 @@
 
       <!-- ===== AI QUIZ GENERATOR PAGE ===== -->
       <div class="page" id="aiquiz">
-        <div class="page-header">
-          <img src="https://images.unsplash.com/photo-1606326608606-aa0b62935f2b?w=1200&q=80">
-          <div class="page-header-inner">
-            <h1 class="neon-text" style="font-size:2.2rem;font-weight:900">✨ AI QUIZ GENERATOR</h1>
-          </div>
-        </div>
         <div class="aiq-form">
           <h3 style="color:#00ff88;margin-bottom:20px;font-size:1.1rem">🤖 Istalgan mavzuda AI test yaratinglar</h3>
           <div style="display:grid;grid-template-columns:1fr auto auto;gap:12px;margin-bottom:15px;align-items:end">
@@ -1636,12 +1617,6 @@
 
       <!-- ===== BATTLE PAGE ===== -->
       <div class="page" id="battle">
-        <div class="page-header">
-          <img src="https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=1200&q=80">
-          <div class="page-header-inner">
-            <h1 class="neon-text" style="font-size:2.2rem;font-weight:900">⚔️ 1V1 JANG (BILIMLAR JANGI)</h1>
-          </div>
-        </div>
         <div id="battlePageContent"></div>
       </div>
 
@@ -1652,12 +1627,6 @@
 
       <!-- ===== BADGES PAGE ===== -->
       <div class="page" id="badges">
-        <div class="page-header">
-          <img src="https://images.unsplash.com/photo-1567427017947-545c5f8d16ad?w=1200&q=80">
-          <div class="page-header-inner">
-            <h1 class="neon-text" style="font-size:2.2rem;font-weight:900">🏅 MEDALLAR & YUTUQLAR</h1>
-          </div>
-        </div>
         <div id="badgesContent"></div>
       </div>
 
@@ -1912,15 +1881,9 @@
               </button>
             </div>
 
-            <!-- Two Column Pro Grid -->
-            <div class="pro-form-columns">
-              <!-- Left Column: Asosiy Ma'lumotlar -->
+            <!-- Streamlined Pro Grid (Clean, Essential Fields Only) -->
+            <div class="pro-form-columns" style="grid-template-columns:1fr;max-width:680px;margin:0 auto">
               <div class="pro-col">
-                <h4 class="pro-col-title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6366f1" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  Asosiy Ma'lumotlar
-                </h4>
-
                 <label class="account-field">
                   <span class="pro-field-label">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00ff88" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1939,77 +1902,19 @@
 
                 <label class="account-field">
                   <span class="pro-field-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#a855f7" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-                    Ta'lim muassasasi
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#a855f7" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    Email manzil
                   </span>
-                  <input id="profileEducation" name="educationInstitution" type="text" maxlength="140" placeholder="Maktab, litsey, kollej yoki universitet">
+                  <input id="profileEmailInput" type="email" readonly style="opacity:0.75;cursor:not-allowed;background:rgba(255,255,255,0.02)">
                 </label>
 
-                <label class="account-field">
-                  <span class="pro-field-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    Tug'ilgan sana
-                  </span>
-                  <div class="pro-date-input-wrap">
-                    <input id="profileDateOfBirth" name="dateOfBirth" type="date" autocomplete="bday" onchange="updateProfileAge()">
-                    <span id="profileAgeValue" class="pro-age-chip">Yosh ko'rsatilmagan</span>
-                  </div>
-                </label>
-              </div>
-
-              <!-- Right Column: Bio va Qiziqishlar (Custom Tag Creator) -->
-              <div class="pro-col">
-                <h4 class="pro-col-title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00ccff" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                  Bio & Shaxsiy Qiziqishlar
-                </h4>
-
-                <label class="account-field">
-                  <span class="pro-field-label">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00ccff" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    Bio (O'zim haqimda)
-                  </span>
-                  <textarea id="profileBio" name="bio" maxlength="280" rows="3" placeholder="O'zingiz, kelajakdagi orzu va o'rganish maqsadlaringiz haqida yozing..."></textarea>
-                </label>
-
-                <!-- Hidden URL input for backend compatibility -->
+                <!-- Hidden inputs for backend compatibility -->
+                <input id="profileEducation" name="educationInstitution" type="hidden">
+                <input id="profileDateOfBirth" name="dateOfBirth" type="hidden">
+                <input id="profileBio" name="bio" type="hidden">
                 <input id="profileAvatarUrl" name="avatar" type="hidden">
-
-                <!-- Interactive Custom Interests Tag Creator -->
-                <div class="pro-tag-creator">
-                  <div class="pro-tag-creator-head">
-                    <span class="pro-field-label">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00ff88" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                      Qiziqishlar va Yo'nalishlar
-                    </span>
-                    <span class="pro-tag-hint">O'zingiz yozib qo'shing</span>
-                  </div>
-
-                  <!-- Input Row to type own interests -->
-                  <div class="pro-tag-input-row">
-                    <input type="text" id="newInterestInput" class="pro-tag-input" placeholder="Masalan: AI, Kriptografiya, Python, Fizika..." maxlength="35" onkeydown="handleInterestKeyDown(event)">
-                    <button type="button" class="pro-add-tag-btn" onclick="addCustomInterest()">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                      Qo'shish
-                    </button>
-                  </div>
-
-                  <!-- Dynamic Tags List Container -->
-                  <div class="pro-tags-display" id="profileInterests" aria-label="Qiziqishlar ro'yxati">
-                    <!-- Populated dynamically via renderInterests() -->
-                  </div>
-
-                  <!-- Quick Recommendation Chips -->
-                  <div class="pro-tag-sug-row">
-                    <span class="pro-sug-lbl">Tezkor tavsiyalar:</span>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Dasturlash')">+ Dasturlash</button>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Sun\'iy intellekt')">+ AI</button>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Matematika')">+ Matematika</button>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Ingliz tili')">+ Ingliz tili</button>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Fizika')">+ Fizika</button>
-                    <button type="button" class="pro-sug-chip" onclick="quickAddInterest('Grafik dizayn')">+ Dizayn</button>
-                  </div>
-                </div>
+                <div id="profileInterests" style="display:none"></div>
+                <div id="profileAgeValue" style="display:none"></div>
               </div>
             </div>
 
@@ -2045,7 +1950,7 @@
 <script src="js/gamification_data.js?v=20261121_v3"></script>
 <script src="js/math_data.js?v=20261121_v3"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261123_pro_icons"></script>
+<script src="js/app.js?v=20261123_clean_slate_pro"></script>
 <script src="js/whiteboard_tutor.js?v=20261123_responsive_pro"></script>
 
 
