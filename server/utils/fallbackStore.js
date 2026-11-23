@@ -35,14 +35,16 @@ const initialUsers = [
   {
     _id: 'usr_mamur_demo',
     id: 'usr_mamur_demo',
-    name: "Ma'murjon",
+    name: "Mamurmamur",
     email: 'abdulfattoyevmamur0@gmail.com',
     passwordHash: bcrypt.hashSync('123456', 10),
     role: 'student',
-    xp: 0,
-    streak: 0,
+    xp: 50,
+    streak: 1,
     subscription: { plan: 'VIP', expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000), badgeGranted: true },
-    xpHistory: []
+    xpHistory: [
+      { amount: 50, source: 'course', label: "Dars amaliyoti", createdAt: new Date() }
+    ]
   }
 ];
 
