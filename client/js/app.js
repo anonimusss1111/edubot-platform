@@ -1546,30 +1546,42 @@ function renderDash() {
   }
 
   document.getElementById('dashboard').innerHTML = `
-    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - ULTRA DAXSHAT PRO DESIGN -->
+    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - 3D REALISTIC & ANIMATED -->
     <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;margin-bottom:26px">
       <div class="pro-stat-card stat-emerald">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-bolt">
               <defs>
-                <linearGradient id="xpGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#34d399"/>
-                  <stop offset="100%" stop-color="#059669"/>
+                <linearGradient id="xp3dFront" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#a7f3d0"/>
+                  <stop offset="35%" stop-color="#34d399"/>
+                  <stop offset="85%" stop-color="#059669"/>
+                  <stop offset="100%" stop-color="#047857"/>
                 </linearGradient>
-                <linearGradient id="xpCore1" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#a7f3d0"/>
+                <linearGradient id="xp3dBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#047857"/>
+                  <stop offset="100%" stop-color="#022c22"/>
                 </linearGradient>
-                <filter id="xpGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#10b981" flood-opacity="0.6"/>
+                <linearGradient id="xp3dGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+                  <stop offset="60%" stop-color="#6ee7b7" stop-opacity="0.4"/>
+                  <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+                </linearGradient>
+                <filter id="xp3dGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#10b981" flood-opacity="0.65"/>
+                </filter>
+                <filter id="xp3dShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3"/>
                 </filter>
               </defs>
-              <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="#10b981" opacity="0.2" filter="url(#xpGlowFilter)"/>
-              <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="url(#xpGrad1)"/>
-              <path d="M18 3.5L9 15.5h6.5l-2.5 9.5 9.5-10.5h-6.5L18.8 3.5z" fill="url(#xpCore1)" opacity="0.85"/>
-              <circle cx="26" cy="6" r="1.5" fill="#6ee7b7"/>
-              <circle cx="5" cy="24" r="1.2" fill="#34d399"/>
+              <ellipse cx="24" cy="43" rx="14" ry="3.5" fill="#000000" opacity="0.6" filter="url(#xp3dShadow)"/>
+              <path d="M27 3L11 24h12l-5 20 20-23h-12L31 3z" fill="url(#xp3dBevel)" transform="translate(1.5, 2)"/>
+              <path d="M26 3L10 24h12l-5 20 20-23h-12L30 3z" fill="url(#xp3dFront)" filter="url(#xp3dGlow)"/>
+              <path d="M26 3L10 24h12l-5 20 20-23h-12L30 3z" stroke="url(#xp3dGloss)" stroke-width="1.2"/>
+              <polygon points="26 4 12 23 21 23 18 36 29 23 20 23 28.5 4" fill="url(#xp3dGloss)" opacity="0.75"/>
+              <circle cx="39" cy="9" r="2.2" fill="#ffffff" class="anim-sparkle"/>
+              <circle cx="7" cy="35" r="1.8" fill="#6ee7b7" class="anim-sparkle"/>
             </svg>
           </div>
           <span class="pro-stat-badge">Umumiy XP</span>
@@ -1583,32 +1595,48 @@ function renderDash() {
       <div class="pro-stat-card stat-violet">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-crown">
               <defs>
-                <linearGradient id="lvlCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient id="crn3dGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fffbeb"/>
+                  <stop offset="30%" stop-color="#fde047"/>
+                  <stop offset="70%" stop-color="#d97706"/>
+                  <stop offset="100%" stop-color="#78350f"/>
+                </linearGradient>
+                <linearGradient id="crn3dVelvet" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#f5d0fe"/>
-                  <stop offset="50%" stop-color="#c084fc"/>
-                  <stop offset="100%" stop-color="#7c3aed"/>
+                  <stop offset="40%" stop-color="#c084fc"/>
+                  <stop offset="85%" stop-color="#7c3aed"/>
+                  <stop offset="100%" stop-color="#4c1d95"/>
                 </linearGradient>
-                <linearGradient id="lvlJewelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#e879f9"/>
+                <linearGradient id="crn3dGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#c084fc" stop-opacity="0.1"/>
                 </linearGradient>
-                <filter id="lvlGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#a855f7" flood-opacity="0.6"/>
+                <filter id="crn3dGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#a855f7" flood-opacity="0.6"/>
+                </filter>
+                <filter id="crn3dShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3"/>
                 </filter>
               </defs>
-              <path d="M4 22L6 8l6 6L16 4l4 10 6-6 2 14H4z" fill="url(#lvlCrownGrad)" filter="url(#lvlGlowFilter)"/>
-              <polygon points="16 4 12 14 16 22 20 14" fill="#ffffff" opacity="0.35"/>
-              <polygon points="16 22 12 14 6 8 8 22" fill="#7c3aed" opacity="0.25"/>
-              <rect x="4" y="22" width="24" height="4.5" rx="2" fill="#6b21a8"/>
-              <rect x="5" y="23" width="22" height="2.5" rx="1" fill="#c084fc" opacity="0.6"/>
-              <circle cx="6" cy="8" r="2" fill="url(#lvlJewelGrad)"/>
-              <circle cx="16" cy="4" r="2.5" fill="#ffffff"/>
-              <circle cx="26" cy="8" r="2" fill="url(#lvlJewelGrad)"/>
-              <circle cx="9" cy="24.2" r="1.2" fill="#ffffff"/>
-              <circle cx="16" cy="24.2" r="1.4" fill="#fdf4ff"/>
-              <circle cx="23" cy="24.2" r="1.2" fill="#ffffff"/>
+              <ellipse cx="24" cy="42" rx="16" ry="3.5" fill="#000000" opacity="0.65" filter="url(#crn3dShadow)"/>
+              <path d="M10 32C10 20 38 20 38 32z" fill="#4c1d95" opacity="0.6"/>
+              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" fill="#3b0764" transform="translate(1, 2)"/>
+              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" fill="url(#crn3dVelvet)" filter="url(#crn3dGlow)"/>
+              <polygon points="24 7 17 23 24 34 31 23" fill="#ffffff" opacity="0.32"/>
+              <polygon points="24 34 17 23 8 14 11 34" fill="#3b0764" opacity="0.35"/>
+              <polygon points="24 34 31 23 40 14 37 34" fill="#581c87" opacity="0.25"/>
+              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" stroke="url(#crn3dGloss)" stroke-width="1.2"/>
+              <rect x="5" y="33" width="38" height="7" rx="3.5" fill="url(#crn3dGold)"/>
+              <rect x="6.5" y="34" width="35" height="2.5" rx="1.2" fill="#ffffff" opacity="0.5"/>
+              <circle cx="12" cy="36.5" r="1.8" fill="#ffffff"/>
+              <circle cx="24" cy="36.5" r="2.2" fill="#ec4899" stroke="#ffffff" stroke-width="0.8"/>
+              <circle cx="36" cy="36.5" r="1.8" fill="#ffffff"/>
+              <circle cx="8" cy="14" r="3" fill="url(#crn3dGold)"/>
+              <circle cx="24" cy="7" r="3.8" fill="url(#crn3dGold)"/>
+              <circle cx="40" cy="14" r="3" fill="url(#crn3dGold)"/>
+              <circle cx="24" cy="6" r="1.2" fill="#ffffff" class="anim-sparkle"/>
             </svg>
           </div>
           <span class="pro-stat-badge">Daraja</span>
@@ -1622,33 +1650,48 @@ function renderDash() {
       <div class="pro-stat-card stat-cyan">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-book">
               <defs>
-                <linearGradient id="crsBookGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient id="bk3dCover" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#38bdf8"/>
-                  <stop offset="100%" stop-color="#0284c7"/>
+                  <stop offset="50%" stop-color="#0284c7"/>
+                  <stop offset="100%" stop-color="#0c4a6e"/>
                 </linearGradient>
-                <linearGradient id="crsPageGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient id="bk3dPageL" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#bae6fd"/>
+                  <stop offset="40%" stop-color="#e0f2fe"/>
+                  <stop offset="100%" stop-color="#7dd3fc"/>
+                </linearGradient>
+                <linearGradient id="bk3dPageR" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#e0f2fe"/>
+                  <stop offset="60%" stop-color="#bae6fd"/>
                   <stop offset="100%" stop-color="#38bdf8"/>
                 </linearGradient>
-                <filter id="crsGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0284c7" flood-opacity="0.5"/>
+                <linearGradient id="bk3dRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fde047"/>
+                  <stop offset="100%" stop-color="#f59e0b"/>
+                </linearGradient>
+                <filter id="bk3dGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0284c7" flood-opacity="0.6"/>
+                </filter>
+                <filter id="bk3dShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3"/>
                 </filter>
               </defs>
-              <path d="M16 25c-4.5-2.2-8.5-2.2-12.5 0V7.5c4-2.2 8-2.2 12.5 0v17.5z" fill="url(#crsBookGrad)" opacity="0.35"/>
-              <path d="M16 23.5c-4.2-2-8-2-11.8 0V7.2c3.8-2 7.6-2 11.8 0v16.3z" fill="#0369a1" opacity="0.25" stroke="url(#crsBookGrad)" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M16 25c4.5-2.2 8.5-2.2 12.5 0V7.5c-4-2.2-8-2.2-12.5 0v17.5z" fill="url(#crsBookGrad)" opacity="0.5"/>
-              <path d="M16 23.5c4.2-2 8-2 11.8 0V7.2c-3.8-2-7.6-2-11.8 0v16.3z" fill="#0284c7" opacity="0.35" stroke="url(#crsPageGrad)" stroke-width="1.8" stroke-linejoin="round"/>
-              <line x1="16" y1="5.5" x2="16" y2="25" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
-              <line x1="7.5" y1="11.5" x2="12.5" y2="11.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/>
-              <line x1="7.5" y1="15" x2="12" y2="15" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-              <line x1="7.5" y1="18.5" x2="10.5" y2="18.5" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
-              <line x1="19.5" y1="11.5" x2="24.5" y2="11.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
-              <line x1="19.5" y1="15" x2="24.5" y2="15" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-              <line x1="19.5" y1="18.5" x2="22.5" y2="18.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
-              <path d="M14 4.5h4v7l-2-1.5-2 1.5v-7z" fill="#38bdf8" filter="url(#crsGlowFilter)"/>
-              <circle cx="16" cy="4" r="1.5" fill="#ffffff"/>
+              <ellipse cx="24" cy="42" rx="17" ry="3.5" fill="#000000" opacity="0.65" filter="url(#bk3dShadow)"/>
+              <path d="M24 38c-8-4-15-4-19 0V11c4-4 11-4 19 0 8-4 15-4 19 0v27c-4-4-11-4-19 0z" fill="#082f49" transform="translate(0, 3)"/>
+              <path d="M24 38c-8-4-15-4-19 0V11c4-4 11-4 19 0 8-4 15-4 19 0v27c-4-4-11-4-19 0z" fill="url(#bk3dCover)" filter="url(#bk3dGlow)"/>
+              <path d="M24 36c-7.5-3.5-13.5-3.5-17.5 0V12c4-3.5 10-3.5 17.5 0v24z" fill="url(#bk3dPageL)"/>
+              <path d="M24 36c7.5-3.5 13.5-3.5 17.5 0V12c-4-3.5-10-3.5-17.5 0v24z" fill="url(#bk3dPageR)"/>
+              <line x1="24" y1="10" x2="24" y2="38" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="10" y1="18" x2="19" y2="18" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="10" y1="23" x2="17" y2="23" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+              <line x1="10" y1="28" x2="14" y2="28" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+              <line x1="29" y1="18" x2="38" y2="18" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="29" y1="23" x2="36" y2="23" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+              <line x1="29" y1="28" x2="33" y2="28" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+              <path d="M21 8h6v12l-3-2.5-3 2.5V8z" fill="url(#bk3dRibbon)"/>
+              <circle cx="24" cy="7" r="1.8" fill="#ffffff" class="anim-sparkle"/>
             </svg>
           </div>
           <span class="pro-stat-badge">Kurslar</span>
@@ -1662,32 +1705,43 @@ function renderDash() {
       <div class="pro-stat-card stat-amber">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-target">
               <defs>
-                <linearGradient id="tstAmberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fef08a"/>
-                  <stop offset="40%" stop-color="#f59e0b"/>
+                <linearGradient id="tgt3dGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fffbeb"/>
+                  <stop offset="25%" stop-color="#fde047"/>
+                  <stop offset="65%" stop-color="#f59e0b"/>
                   <stop offset="100%" stop-color="#b45309"/>
                 </linearGradient>
-                <linearGradient id="tstCheckGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#fde047"/>
+                <linearGradient id="tgt3dDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#78350f"/>
+                  <stop offset="100%" stop-color="#451a03"/>
                 </linearGradient>
-                <filter id="tstGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#f59e0b" flood-opacity="0.6"/>
+                <linearGradient id="tgt3dCheck" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#fef08a"/>
+                </linearGradient>
+                <filter id="tgt3dGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#f59e0b" flood-opacity="0.65"/>
+                </filter>
+                <filter id="tgt3dShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3"/>
                 </filter>
               </defs>
-              <circle cx="16" cy="16" r="12.5" stroke="url(#tstAmberGrad)" stroke-width="1.8" stroke-dasharray="4 2.5" filter="url(#tstGlowFilter)"/>
-              <line x1="16" y1="1.5" x2="16" y2="5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
-              <line x1="16" y1="27" x2="16" y2="30.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
-              <line x1="1.5" y1="16" x2="5" y2="16" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
-              <line x1="27" y1="16" x2="30.5" y2="16" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
-              <circle cx="16" cy="16" r="8.5" fill="rgba(245, 158, 11, 0.22)" stroke="#f59e0b" stroke-width="1.6"/>
-              <circle cx="7.5" cy="7.5" r="1" fill="#fde047" opacity="0.7"/>
-              <circle cx="24.5" cy="7.5" r="1" fill="#fde047" opacity="0.7"/>
-              <circle cx="7.5" cy="24.5" r="1" fill="#fde047" opacity="0.7"/>
-              <circle cx="24.5" cy="24.5" r="1" fill="#fde047" opacity="0.7"/>
-              <path d="M12 16.5l3 3 5.5-6" stroke="url(#tstCheckGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="24" cy="42" rx="16" ry="3.5" fill="#000000" opacity="0.65" filter="url(#tgt3dShadow)"/>
+              <circle cx="24" cy="24" r="19" stroke="url(#tgt3dGold)" stroke-width="2.2" stroke-dasharray="5 3" class="anim-3d-radar" filter="url(#tgt3dGlow)"/>
+              <line x1="24" y1="2" x2="24" y2="7" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              <line x1="24" y1="41" x2="24" y2="46" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              <line x1="2" y1="24" x2="7" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              <line x1="41" y1="24" x2="46" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="24" cy="26" r="13" fill="url(#tgt3dDark)"/>
+              <circle cx="24" cy="24" r="13" fill="url(#tgt3dGold)"/>
+              <circle cx="24" cy="24" r="10.5" fill="#78350f" opacity="0.45"/>
+              <circle cx="24" cy="24" r="12" stroke="#ffffff" stroke-width="1.2" opacity="0.65"/>
+              <path d="M17 24.5l5 5 9-10" stroke="#78350f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0, 1.5)"/>
+              <path d="M17 24.5l5 5 9-10" stroke="url(#tgt3dCheck)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="11" cy="11" r="1.5" fill="#fef08a" class="anim-sparkle"/>
+              <circle cx="37" cy="11" r="1.5" fill="#fef08a" class="anim-sparkle"/>
             </svg>
           </div>
           <span class="pro-stat-badge">Testlar</span>
@@ -3474,58 +3528,7 @@ function cleanAIText(text) {
   return esc(cleaned);
 }
 
-// ===== CANVAS PARTICLES =====
-(function () {
-  const canvas = document.getElementById('particleCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  let W, H, stars = [];
-  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; initStars(); }
-  function initStars() {
-    stars = [];
-    const count = Math.floor((W * H) / 12000);
-    for (let i = 0; i < count; i++) stars.push({
-      x: Math.random() * W, y: Math.random() * H,
-      r: Math.random() * 1.2 + .2,
-      a: Math.random() * .4 + .05,
-      vx: (Math.random() - .5) * .15, vy: (Math.random() - .5) * .15,
-      pulse: Math.random() * Math.PI * 2,
-      pulseSpeed: Math.random() * .02 + .005,
-      color: Math.random() < .6 ? '99,102,241' : Math.random() < .5 ? '139,92,246' : '6,182,212'
-    });
-  }
-  resize();
-  window.addEventListener('resize', resize);
-  function animate() {
-    ctx.clearRect(0, 0, W, H);
-    stars.forEach(s => {
-      s.pulse += s.pulseSpeed;
-      s.x += s.vx; s.y += s.vy;
-      if (s.x < -2) s.x = W + 2; if (s.x > W + 2) s.x = -2;
-      if (s.y < -2) s.y = H + 2; if (s.y > H + 2) s.y = -2;
-      const alpha = s.a * (0.6 + 0.4 * Math.sin(s.pulse));
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${s.color},${alpha})`;
-      ctx.fill();
-    });
-    // subtle connections
-    for (let i = 0; i < stars.length; i += 2) for (let j = i + 2; j < stars.length; j += 2) {
-      const dx = stars[i].x - stars[j].x, dy = stars[i].y - stars[j].y;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < 130) {
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(99,102,241,${.05 * (1 - d / 130)})`;
-        ctx.lineWidth = .4;
-        ctx.moveTo(stars[i].x, stars[i].y);
-        ctx.lineTo(stars[j].x, stars[j].y);
-        ctx.stroke();
-      }
-    }
-    requestAnimationFrame(animate);
-  }
-  animate();
-})();
+// ===== CANVAS PARTICLES (Managed by js/particles.js) =====
 
 // ===== MOBILE SIDEBAR =====
 function toggleSidebar() {

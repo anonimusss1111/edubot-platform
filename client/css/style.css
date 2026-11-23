@@ -254,9 +254,6 @@
       pointer-events: none
     }
 
-    #particleCanvas {
-      display: none
-    }
 
     /* ===== ANIMATIONS ===== */
     @keyframes fadeUp {
@@ -3220,16 +3217,17 @@
   box-shadow: 0 12px 30px rgba(6, 182, 212, 0.45);
 }
 
-/* Enable particles for awesome background */
+/* Celestial Cosmos Starfield Background */
 #particleCanvas {
-  display: block;
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  opacity: 0.2;
+  display: block !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
 }
 
 /* Refined cards - stable, no floating jitter */
@@ -3726,22 +3724,61 @@ body::before {
 }
 
 .pro-stat-icon-wrapper {
-  width: 52px !important;
-  height: 52px !important;
-  border-radius: 16px !important;
+  width: 58px !important;
+  height: 58px !important;
+  border-radius: 18px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
   position: relative !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.5), inset 0 -3px 6px rgba(0, 0, 0, 0.45) !important;
 }
 
 .pro-stat-card:hover .pro-stat-icon-wrapper {
-  transform: scale(1.12) translateY(-2px) !important;
+  transform: scale(1.15) translateY(-3px) rotate(2deg) !important;
 }
+
+/* 3D ICON KEYFRAME ANIMATIONS (ULTRA REALISTIC PRO) */
+@keyframes pro3dFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+
+@keyframes pro3dPulseGlow {
+  0%, 100% { filter: drop-shadow(0 6px 12px rgba(16, 185, 129, 0.4)); }
+  50% { filter: drop-shadow(0 12px 24px rgba(52, 211, 153, 0.75)); }
+}
+
+@keyframes proCrownGlow {
+  0%, 100% { filter: drop-shadow(0 6px 12px rgba(168, 85, 247, 0.45)); }
+  50% { filter: drop-shadow(0 12px 24px rgba(192, 132, 252, 0.8)); }
+}
+
+@keyframes proBookFloat {
+  0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 6px 12px rgba(6, 182, 212, 0.45)); }
+  50% { transform: translateY(-3px) scale(1.03); filter: drop-shadow(0 12px 24px rgba(56, 189, 248, 0.8)); }
+}
+
+@keyframes proRadarRadarPing {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 40; }
+}
+
+@keyframes proSparkleTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.75); }
+  50% { opacity: 1; transform: scale(1.3); }
+}
+
+.anim-3d-bolt { animation: pro3dFloat 3.5s ease-in-out infinite, pro3dPulseGlow 3.5s ease-in-out infinite !important; }
+.anim-3d-crown { animation: pro3dFloat 4s ease-in-out infinite 0.5s, proCrownGlow 4s ease-in-out infinite 0.5s !important; }
+.anim-3d-book { animation: proBookFloat 3.8s ease-in-out infinite 1s !important; }
+.anim-3d-target { animation: pro3dFloat 4.2s ease-in-out infinite 1.5s !important; }
+.anim-3d-radar { animation: proRadarRadarPing 12s linear infinite !important; }
+.anim-sparkle { animation: proSparkleTwinkle 2.2s ease-in-out infinite !important; }
 
 .pro-stat-badge {
   font-size: 0.72rem !important;
@@ -3793,14 +3830,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(16, 185, 129, 0.2) !important;
 }
 .stat-emerald .pro-stat-icon-wrapper {
-  background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
-  border: 1px solid rgba(16, 185, 129, 0.45) !important;
-  color: #10b981 !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(16, 185, 129, 0.4) !important;
+  background: radial-gradient(circle at 35% 25%, rgba(52, 211, 153, 0.35) 0%, rgba(16, 185, 129, 0.15) 50%, rgba(13, 19, 35, 0.9) 100%) !important;
+  border: 1px solid rgba(52, 211, 153, 0.5) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 12px 28px -4px rgba(16, 185, 129, 0.45) !important;
 }
 .stat-emerald:hover .pro-stat-icon-wrapper {
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(16, 185, 129, 0.55) !important;
-  border-color: rgba(52, 211, 153, 0.9) !important;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 16px 36px rgba(16, 185, 129, 0.7) !important;
+  border-color: rgba(52, 211, 153, 0.95) !important;
 }
 .stat-emerald .pro-stat-badge {
   background: rgba(16, 185, 129, 0.12) !important;
@@ -3823,14 +3860,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(168, 85, 247, 0.2) !important;
 }
 .stat-violet .pro-stat-icon-wrapper {
-  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
-  border: 1px solid rgba(168, 85, 247, 0.45) !important;
-  color: #a855f7 !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(168, 85, 247, 0.4) !important;
+  background: radial-gradient(circle at 35% 25%, rgba(192, 132, 252, 0.35) 0%, rgba(168, 85, 247, 0.15) 50%, rgba(13, 19, 35, 0.9) 100%) !important;
+  border: 1px solid rgba(192, 132, 252, 0.5) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 12px 28px -4px rgba(168, 85, 247, 0.45) !important;
 }
 .stat-violet:hover .pro-stat-icon-wrapper {
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(168, 85, 247, 0.55) !important;
-  border-color: rgba(192, 132, 252, 0.9) !important;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 16px 36px rgba(168, 85, 247, 0.7) !important;
+  border-color: rgba(192, 132, 252, 0.95) !important;
 }
 .stat-violet .pro-stat-badge {
   background: rgba(168, 85, 247, 0.12) !important;
@@ -3853,14 +3890,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(6, 182, 212, 0.2) !important;
 }
 .stat-cyan .pro-stat-icon-wrapper {
-  background: radial-gradient(circle at 30% 30%, rgba(6, 182, 212, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
-  border: 1px solid rgba(6, 182, 212, 0.45) !important;
-  color: #06b6d4 !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(6, 182, 212, 0.4) !important;
+  background: radial-gradient(circle at 35% 25%, rgba(56, 189, 248, 0.35) 0%, rgba(6, 182, 212, 0.15) 50%, rgba(13, 19, 35, 0.9) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.5) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 12px 28px -4px rgba(6, 182, 212, 0.45) !important;
 }
 .stat-cyan:hover .pro-stat-icon-wrapper {
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(6, 182, 212, 0.55) !important;
-  border-color: rgba(56, 189, 248, 0.9) !important;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 16px 36px rgba(6, 182, 212, 0.7) !important;
+  border-color: rgba(56, 189, 248, 0.95) !important;
 }
 .stat-cyan .pro-stat-badge {
   background: rgba(6, 182, 212, 0.12) !important;
@@ -3883,14 +3920,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(245, 158, 11, 0.2) !important;
 }
 .stat-amber .pro-stat-icon-wrapper {
-  background: radial-gradient(circle at 30% 30%, rgba(245, 158, 11, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
-  border: 1px solid rgba(245, 158, 11, 0.45) !important;
-  color: #f59e0b !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(245, 158, 11, 0.4) !important;
+  background: radial-gradient(circle at 35% 25%, rgba(251, 191, 36, 0.35) 0%, rgba(245, 158, 11, 0.15) 50%, rgba(13, 19, 35, 0.9) 100%) !important;
+  border: 1px solid rgba(251, 191, 36, 0.5) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 12px 28px -4px rgba(245, 158, 11, 0.45) !important;
 }
 .stat-amber:hover .pro-stat-icon-wrapper {
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(245, 158, 11, 0.55) !important;
-  border-color: rgba(251, 191, 36, 0.9) !important;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 16px 36px rgba(245, 158, 11, 0.7) !important;
+  border-color: rgba(251, 191, 36, 0.95) !important;
 }
 .stat-amber .pro-stat-badge {
   background: rgba(245, 158, 11, 0.12) !important;
