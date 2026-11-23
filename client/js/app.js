@@ -1603,84 +1603,87 @@ function renderDash() {
 
     <!-- COMMAND CENTER: XP ANALYTICS & STATS (PRO FULL WIDTH) -->
     <div style="margin-bottom:32px">
-      <div class="pro-hero-card" style="padding:28px 30px !important">
+      <div class="pro-analytics-card">
         
         <!-- TOP LEVEL & MONITORING ROW -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.06)">
           <div style="display:flex;align-items:center;gap:16px">
-            <div style="width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,rgba(0,255,136,0.2),rgba(6,182,212,0.15));border:1px solid rgba(0,255,136,0.35);display:flex;align-items:center;justify-content:center;box-shadow:0 0 25px rgba(0,255,136,0.2)">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10"/>
-                <line x1="12" y1="20" x2="12" y2="4"/>
-                <line x1="6" y1="20" x2="6" y2="14"/>
-                <path d="M3 20h18"/>
+            <div style="width:50px;height:50px;border-radius:16px;background:linear-gradient(135deg,rgba(0,245,155,0.18),rgba(0,210,255,0.12));border:1px solid rgba(0,245,155,0.35);display:flex;align-items:center;justify-content:center;box-shadow:0 0 25px rgba(0,245,155,0.2);flex-shrink:0">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00f59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
               </svg>
             </div>
             <div>
               <div style="display:flex;align-items:center;gap:10px">
-                <h2 id="chartTitleText" style="margin:0;font-size:1.3rem;font-weight:950;letter-spacing:-0.4px;color:#f8fafc">
-                  Haftalik Natijalar & Faollik Tahlili
+                <h2 id="chartTitleText" style="margin:0;font-size:1.35rem;font-weight:950;letter-spacing:-0.4px;color:#f8fafc">
+                  Kunlik XP Ustunlari (Taqqoslash)
                 </h2>
-                <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);border-radius:12px;font-size:0.72rem;font-weight:800;color:#00ff88">
-                  <span style="width:6px;height:6px;border-radius:50%;background:#00ff88;box-shadow:0 0 8px #00ff88"></span> Real-vaqt
+                <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 11px;background:rgba(0,245,155,0.1);border:1px solid rgba(0,245,155,0.3);border-radius:14px;font-size:0.72rem;font-weight:800;color:#00f59b">
+                  <span style="width:6px;height:6px;border-radius:50%;background:#00f59b;box-shadow:0 0 8px #00f59b"></span> Jonli Tahlil
                 </span>
               </div>
-              <div style="display:flex;align-items:center;gap:12px;margin-top:4px">
-                <span style="font-size:0.82rem;color:#94a3b8;font-weight:500">
-                  Kunlik darslar, mashqlar va testlardan to'plangan XP dinamikasi
+              <div style="display:flex;align-items:center;gap:14px;margin-top:5px;flex-wrap:wrap">
+                <span style="font-size:0.83rem;color:#94a3b8;font-weight:500">
+                  Haftalik darslar, mashqlar va testlardan to'plangan XP dinamikasi
                 </span>
-                <span style="font-size:0.75rem;color:#38bdf8;font-weight:700;display:inline-flex;align-items:center;gap:4px">
-                  🔥 1 kunlik ketma-ketlik faol
+                <span style="font-size:0.78rem;color:#00d2ff;font-weight:700;display:inline-flex;align-items:center;gap:5px">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                  1 kunlik ketma-ketlik faol
                 </span>
               </div>
             </div>
           </div>
 
           <!-- Level Status Pod -->
-          <div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.22);border-radius:16px;padding:10px 18px;min-width:210px;display:flex;flex-direction:column;gap:6px">
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:12px 20px;min-width:260px;display:flex;flex-direction:column;gap:6px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-              <span id="dashLvl" style="font-size:0.92rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
-                <span>🏆</span> LEVEL ${lv}
+              <span id="dashLvl" style="font-size:0.95rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
+                🏆 LEVEL ${lv}
               </span>
-              <span id="dashXPInfo" style="font-size:0.82rem;color:#34d399;font-weight:800">
-                ${xp.toLocaleString()} XP (${xp - prevLvXP} / 500 XP)
+              <span id="dashXPInfo" style="font-size:0.88rem;color:#f8fafc;font-weight:900;font-family:monospace">
+                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.75rem">XP</span>
               </span>
             </div>
-            <div style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
-              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #06b6d4, #00ff88);box-shadow:0 0 10px rgba(0,255,136,.5);transition:width .4s ease"></div>
+            <div style="width:100%;height:6px;background:rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #00d2ff, #00f59b);box-shadow:0 0 12px rgba(0,245,155,.6);transition:width .5s ease"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:#94a3b8;font-weight:600">
-              <span>Progress: ${progress}%</span>
-              <span>Keyingisiga: ${Math.max(0, nextLvXP - xp)} XP qoldi</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:0.73rem;color:#94a3b8;font-weight:600;white-space:nowrap">
+              <span>Progress: <strong style="color:#00f59b">${progress}%</strong></span>
+              <span>Keyingisiga: <strong style="color:#f8fafc">${Math.max(0, nextLvXP - xp)} XP</strong></span>
             </div>
           </div>
         </div>
 
         <!-- TOOLBAR: CHART VIEWS & HIGHLIGHT BADGES -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px">
           <!-- 3 Mode Segmented Control -->
-          <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.45);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 6px rgba(0,0,0,0.3)">
-            <button id="chartTabDaily" onclick="switchChartMode('daily')" style="padding:7px 16px;border-radius:10px;border:none;background:linear-gradient(135deg,rgba(0,255,136,0.22),rgba(6,182,212,0.16));color:#00ff88;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,255,136,0.2)">
-              ⚡ Chiziqli
+          <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.5);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08)">
+            <button id="chartTabBars" class="dash-mode-pill active" onclick="switchChartMode('bar')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><path d="M3 20h18"/></svg>
+              Ustunli (Bar)
             </button>
-            <button id="chartTabBars" onclick="switchChartMode('bar')" style="padding:7px 16px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px">
-              📊 Ustunli (Bar)
+            <button id="chartTabDaily" class="dash-mode-pill" onclick="switchChartMode('daily')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Chiziqli
             </button>
-            <button id="chartTabTotal" onclick="switchChartMode('total')" style="padding:7px 16px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px">
-              📈 Jami O'sish
+            <button id="chartTabTotal" class="dash-mode-pill" onclick="switchChartMode('total')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              Jami O'sish
             </button>
           </div>
 
           <!-- Quick badges on the right -->
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span id="dashChartSubBadge" style="font-size:0.78rem;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.05);padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.08);display:inline-flex;align-items:center;gap:6px">
-              <span style="width:6px;height:6px;border-radius:50%;background:#38bdf8"></span> Bugun: +0 XP
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span id="dashChartSubBadge" class="dash-chip chip-cyan">
+              <span style="width:6px;height:6px;border-radius:50%;background:#00d2ff;box-shadow:0 0 6px #00d2ff"></span> Bugun: +0 XP
             </span>
-            <span id="dashWeekXPBadge" style="font-size:0.82rem;font-weight:900;color:#00ff88;background:rgba(0,255,136,.12);padding:6px 16px;border-radius:20px;border:1px solid rgba(0,255,136,.35);display:inline-flex;align-items:center;gap:6px">
-              ⚡ Bu hafta: +0 XP
+            <span id="dashWeekXPBadge" class="dash-chip chip-emerald">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Bu hafta: +0 XP
             </span>
-            <span id="dashGoalBadge" style="font-size:0.78rem;font-weight:800;color:#fbbf24;background:rgba(251,191,36,.1);padding:6px 14px;border-radius:20px;border:1px solid rgba(251,191,36,.25);display:inline-flex;align-items:center;gap:6px">
-              🎯 Marra: 20%
+            <span id="dashGoalBadge" class="dash-chip" style="color:#fbbf24;border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.08)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+              Marra: 20%
             </span>
           </div>
         </div>
@@ -1691,61 +1694,61 @@ function renderDash() {
         </div>
 
         <!-- BOTTOM PRO INSIGHT METRICS -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;margin-top:18px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;margin-top:20px">
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);color:#00ff88;box-shadow:0 0 15px rgba(0,255,136,0.15)">
-              ⚡
+            <div class="dash-insight-icon-box" style="background:rgba(0,245,155,0.12);border:1px solid rgba(0,245,155,0.3);box-shadow:0 0 20px rgba(0,245,155,0.15)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00f59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Eng yuqori natija</span>
-                <span style="font-size:0.68rem;color:#00ff88;font-weight:700">▲ Rekord</span>
+                <span style="font-size:0.68rem;color:#00f59b;font-weight:800">▲ Rekord</span>
               </div>
-              <div id="dashMaxDailyXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP</div>
+              <div id="dashMaxDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP</div>
               <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Dushanba kuni erishildi</div>
             </div>
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;box-shadow:0 0 15px rgba(56,189,248,0.15)">
-              🎯
+            <div class="dash-insight-icon-box" style="background:rgba(0,210,255,0.12);border:1px solid rgba(0,210,255,0.3);box-shadow:0 0 20px rgba(0,210,255,0.15)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">O'rtacha faollik</span>
-                <span style="font-size:0.68rem;color:#38bdf8;font-weight:700">Barqaror</span>
+                <span style="font-size:0.68rem;color:#00d2ff;font-weight:800">Barqaror</span>
               </div>
-              <div id="dashAvgDailyXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP / kun</div>
+              <div id="dashAvgDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP / kun</div>
               <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Faol kunlar o'rtachasi</div>
             </div>
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);color:#c084fc;box-shadow:0 0 15px rgba(168,85,247,0.15)">
-              🔥
+            <div class="dash-insight-icon-box" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);box-shadow:0 0 20px rgba(245,158,11,0.15)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Faol kunlar</span>
-                <span style="font-size:0.68rem;color:#c084fc;font-weight:700">1 / 7 kun</span>
+                <span style="font-size:0.68rem;color:#f59e0b;font-weight:800">1 / 7 kun</span>
               </div>
-              <div id="dashActiveDaysXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">1 kun faol</div>
+              <div id="dashActiveDaysXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">1 kun faol</div>
               <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Ketma-ket darslar faol</div>
             </div>
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);color:#fbbf24;box-shadow:0 0 15px rgba(251,191,36,0.15)">
-              🏆
+            <div class="dash-insight-icon-box" style="background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.3);box-shadow:0 0 20px rgba(234,179,8,0.15)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Haftalik maqsad</span>
-                <span id="dashGoalPct" style="font-size:0.68rem;color:#fbbf24;font-weight:700">20%</span>
+                <span id="dashGoalPct" style="font-size:0.68rem;color:#eab308;font-weight:800">20%</span>
               </div>
-              <div id="dashGoalXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 / 250 XP</div>
-              <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:4px;overflow:hidden">
-                <div id="dashGoalBar" style="width:20%;height:100%;background:linear-gradient(90deg, #fbbf24, #00ff88);box-shadow:0 0 8px rgba(0,255,136,.4);transition:width .4s ease"></div>
+              <div id="dashGoalXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 / 250 XP</div>
+              <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:6px;overflow:hidden">
+                <div id="dashGoalBar" style="width:20%;height:100%;background:linear-gradient(90deg, #eab308, #00f59b);box-shadow:0 0 10px rgba(0,245,155,.5);transition:width .4s ease"></div>
               </div>
             </div>
           </div>
@@ -1758,7 +1761,7 @@ function renderDash() {
   loadDashboardQuests();
 }
 
-let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'daily';
+let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'bar';
 
 function switchChartMode(mode) {
   currentChartMode = mode;
@@ -1768,31 +1771,17 @@ function switchChartMode(mode) {
   const btnT = document.getElementById('chartTabTotal');
   
   [btnD, btnB, btnT].forEach(b => {
-    if (b) {
-      b.style.background = 'transparent';
-      b.style.color = '#94a3b8';
-      b.style.boxShadow = 'none';
-    }
+    if (b) b.classList.remove('active');
   });
 
-  if (mode === 'daily' && btnD) {
-    btnD.style.background = 'linear-gradient(135deg, rgba(0, 255, 136, 0.22), rgba(6, 182, 212, 0.16))';
-    btnD.style.color = '#00ff88';
-    btnD.style.boxShadow = '0 2px 10px rgba(0, 255, 136, 0.25)';
-  } else if (mode === 'bar' && btnB) {
-    btnB.style.background = 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(99, 102, 241, 0.2))';
-    btnB.style.color = '#c084fc';
-    btnB.style.boxShadow = '0 2px 10px rgba(168, 85, 247, 0.25)';
-  } else if (mode === 'total' && btnT) {
-    btnT.style.background = 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.22))';
-    btnT.style.color = '#38bdf8';
-    btnT.style.boxShadow = '0 2px 10px rgba(56, 189, 248, 0.25)';
-  }
+  if (mode === 'bar' && btnB) btnB.classList.add('active');
+  else if (mode === 'daily' && btnD) btnD.classList.add('active');
+  else if (mode === 'total' && btnT) btnT.classList.add('active');
 
   const title = document.getElementById('chartTitleText');
   if (title) {
-    if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
-    else if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    else if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
     else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
   }
   initDashboardCharts();
@@ -1839,11 +1828,17 @@ let xpChartInstance = null;
 async function initDashboardCharts() {
   const canvas = document.getElementById('xpChart');
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  if (typeof Chart !== 'undefined' && Chart.getChart) {
+    const existing = Chart.getChart(canvas);
+    if (existing) {
+      try { existing.destroy(); } catch (e) {}
+    }
+  }
   if (xpChartInstance) {
     try { xpChartInstance.destroy(); } catch (e) {}
     xpChartInstance = null;
   }
+  const ctx = canvas.getContext('2d');
 
   // 1. Foydalanuvchining real to'plangan XP si
   let history = currentUser?.xpHistory || [];
@@ -1927,7 +1922,7 @@ async function initDashboardCharts() {
     }
   });
 
-  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'daily';
+  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'bar';
   let chartData = [];
 
   if (mode === 'daily' || mode === 'bar') {
@@ -1944,17 +1939,17 @@ async function initDashboardCharts() {
   // Badge va statistika yozuvini yangilash
   const badgeEl = document.getElementById('dashWeekXPBadge');
   if (badgeEl) {
-    badgeEl.textContent = `⚡ Bu hafta: +${thisWeekTotal.toLocaleString()} XP`;
+    badgeEl.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Bu hafta: +${thisWeekTotal.toLocaleString()} XP`;
   }
   const subBadgeEl = document.getElementById('dashChartSubBadge');
   if (subBadgeEl) {
     const todayXP = dailyEarned[todayIdx] || 0;
-    subBadgeEl.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:#38bdf8;display:inline-block"></span> Bugun: +${todayXP} XP`;
+    subBadgeEl.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:#00d2ff;box-shadow:0 0 6px #00d2ff;display:inline-block"></span> Bugun: +${todayXP} XP`;
   }
   const title = document.getElementById('chartTitleText');
   if (title) {
-    if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
-    else if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    else if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
     else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
   }
 
@@ -1978,84 +1973,83 @@ async function initDashboardCharts() {
   const goalPctEl = document.getElementById('dashGoalPct');
   if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
   const goalBadge = document.getElementById('dashGoalBadge');
-  if (goalBadge) goalBadge.innerHTML = `🎯 Marra: ${goalPct}%`;
+  if (goalBadge) goalBadge.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> Marra: ${goalPct}%`;
 
   // Dynamic canvas vertical gradients & datasets
   const chartHeight = canvas.clientHeight || 300;
-  let chartType = 'line';
+  let chartType = 'bar';
   let datasetConfig = {};
 
-  if (mode === 'bar') {
-    chartType = 'bar';
-    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    barGrad.addColorStop(0, '#00ff88');
-    barGrad.addColorStop(0.4, '#06b6d4');
-    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.45)');
+  if (mode === 'daily') {
+    chartType = 'line';
+    const dailyGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    dailyGrad.addColorStop(0, 'rgba(0, 245, 155, 0.45)');
+    dailyGrad.addColorStop(0.5, 'rgba(0, 210, 255, 0.14)');
+    dailyGrad.addColorStop(1, 'rgba(0, 245, 155, 0.00)');
+
+    // Prevent awkward zero cliff on upcoming days!
+    const lineData = chartData.map((val, idx) => {
+      if (idx > todayIdx && val === 0) return null;
+      return val;
+    });
 
     datasetConfig = {
       label: 'Kunlik ball',
-      data: chartData,
-      backgroundColor: chartData.map((val) => val > 0 ? barGrad : 'rgba(255, 255, 255, 0.04)'),
-      borderColor: chartData.map((val) => val > 0 ? '#00ff88' : 'rgba(255, 255, 255, 0.08)'),
-      borderWidth: 1.5,
-      borderRadius: 12,
-      borderSkipped: false,
-      maxBarThickness: 44
+      data: lineData,
+      borderColor: '#00f59b',
+      backgroundColor: dailyGrad,
+      borderWidth: 3.5,
+      tension: 0.4,
+      fill: true,
+      spanGaps: false,
+      pointRadius: chartData.map((val, idx) => (idx <= todayIdx ? (val > 0 ? 7 : 4) : 0)),
+      pointBackgroundColor: chartData.map((val, idx) => (val > 0 ? '#00f59b' : '#1e293b')),
+      pointBorderColor: chartData.map((val, idx) => (val > 0 ? '#ffffff' : 'rgba(255, 255, 255, 0.25)')),
+      pointBorderWidth: chartData.map((val) => (val > 0 ? 2.5 : 1.5)),
+      pointHoverRadius: 9,
+      pointHoverBackgroundColor: '#ffffff',
+      pointHoverBorderColor: '#00f59b'
     };
   } else if (mode === 'total') {
     chartType = 'line';
     const totalGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    totalGrad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+    totalGrad.addColorStop(0, 'rgba(0, 210, 255, 0.45)');
     totalGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.16)');
     totalGrad.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
 
     datasetConfig = {
       label: 'Jami ball',
       data: chartData,
-      borderColor: '#38bdf8',
+      borderColor: '#00d2ff',
       backgroundColor: totalGrad,
       borderWidth: 3.5,
       tension: 0.38,
       fill: true,
       pointRadius: chartData.map((val, idx) => (idx === todayIdx ? 7 : 4)),
       pointBackgroundColor: chartData.map((val, idx) => (idx === todayIdx ? '#ffffff' : '#1e293b')),
-      pointBorderColor: '#38bdf8',
+      pointBorderColor: '#00d2ff',
       pointBorderWidth: 2.5,
       pointHoverRadius: 9,
       pointHoverBackgroundColor: '#ffffff',
-      pointHoverBorderColor: '#38bdf8'
+      pointHoverBorderColor: '#00d2ff'
     };
   } else {
-    // daily line
-    chartType = 'line';
-    const dailyGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    dailyGrad.addColorStop(0, 'rgba(0, 255, 136, 0.45)');
-    dailyGrad.addColorStop(0.5, 'rgba(6, 182, 212, 0.14)');
-    dailyGrad.addColorStop(1, 'rgba(0, 255, 136, 0.00)');
+    // Default: 'bar' mode
+    chartType = 'bar';
+    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    barGrad.addColorStop(0, '#00f59b');
+    barGrad.addColorStop(0.4, '#00d2ff');
+    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.45)');
 
     datasetConfig = {
       label: 'Kunlik ball',
       data: chartData,
-      borderColor: '#00ff88',
-      backgroundColor: dailyGrad,
-      borderWidth: 3.5,
-      tension: 0.4,
-      fill: true,
-      pointRadius: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 7 : 4)),
-      pointBackgroundColor: chartData.map((val, idx) => {
-        if (val > 0) return '#00ff88';
-        if (idx === todayIdx) return '#ffffff';
-        return '#1e293b';
-      }),
-      pointBorderColor: chartData.map((val, idx) => {
-        if (val > 0) return '#ffffff';
-        if (idx === todayIdx) return '#00ff88';
-        return 'rgba(255, 255, 255, 0.25)';
-      }),
-      pointBorderWidth: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 2.5 : 1.5)),
-      pointHoverRadius: 9,
-      pointHoverBackgroundColor: '#ffffff',
-      pointHoverBorderColor: '#00ff88'
+      backgroundColor: chartData.map((val) => val > 0 ? barGrad : 'rgba(255, 255, 255, 0.035)'),
+      borderColor: chartData.map((val) => val > 0 ? '#00f59b' : 'rgba(255, 255, 255, 0.08)'),
+      borderWidth: 1.5,
+      borderRadius: 14,
+      borderSkipped: false,
+      maxBarThickness: 46
     };
   }
 
@@ -2073,25 +2067,25 @@ async function initDashboardCharts() {
           const pos = element.tooltipPosition();
           pctx.save();
 
-          const badgeText = `+${val} XP 🚀`;
-          pctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+          const badgeText = `+${val} XP • Rekord ⚡`;
+          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
           const textWidth = pctx.measureText(badgeText).width;
-          const bWidth = textWidth + 18;
-          const bHeight = 22;
+          const bWidth = textWidth + 20;
+          const bHeight = 24;
           const bX = Math.round(pos.x - bWidth / 2);
-          const bY = Math.round(pos.y - 32);
+          const bY = Math.round(pos.y - 36);
 
           // Neon Glow Shadow
-          pctx.shadowColor = mode === 'bar' ? 'rgba(168, 85, 247, 0.8)' : (mode === 'total' ? 'rgba(56, 189, 248, 0.8)' : 'rgba(0, 255, 136, 0.8)');
-          pctx.shadowBlur = 12;
+          pctx.shadowColor = 'rgba(0, 245, 155, 0.8)';
+          pctx.shadowBlur = 15;
 
           // Pill box
-          pctx.fillStyle = 'rgba(8, 14, 28, 0.95)';
-          pctx.strokeStyle = mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88');
+          pctx.fillStyle = 'rgba(11, 17, 34, 0.96)';
+          pctx.strokeStyle = '#00f59b';
           pctx.lineWidth = 1.5;
           pctx.beginPath();
           if (typeof pctx.roundRect === 'function') {
-            pctx.roundRect(bX, bY, bWidth, bHeight, 11);
+            pctx.roundRect(bX, bY, bWidth, bHeight, 12);
           } else {
             pctx.rect(bX, bY, bWidth, bHeight);
           }
@@ -2100,10 +2094,10 @@ async function initDashboardCharts() {
 
           // Pointer triangle
           pctx.beginPath();
-          pctx.moveTo(pos.x - 4, bY + bHeight);
-          pctx.lineTo(pos.x, bY + bHeight + 4);
-          pctx.lineTo(pos.x + 4, bY + bHeight);
-          pctx.fillStyle = mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88');
+          pctx.moveTo(pos.x - 5, bY + bHeight);
+          pctx.lineTo(pos.x, bY + bHeight + 5);
+          pctx.lineTo(pos.x + 5, bY + bHeight);
+          pctx.fillStyle = '#00f59b';
           pctx.fill();
 
           // Pill text
@@ -2137,9 +2131,9 @@ async function initDashboardCharts() {
             backgroundColor: 'rgba(10, 16, 32, 0.95)',
             titleColor: '#ffffff',
             titleFont: { size: 13, weight: 'bold' },
-            bodyColor: mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88'),
+            bodyColor: '#00f59b',
             bodyFont: { size: 13, weight: 'bold' },
-            borderColor: mode === 'bar' ? 'rgba(168, 85, 247, 0.4)' : (mode === 'total' ? 'rgba(56, 189, 248, 0.4)' : 'rgba(0, 255, 136, 0.4)'),
+            borderColor: 'rgba(0, 245, 155, 0.4)',
             borderWidth: 1.5,
             padding: 12,
             boxPadding: 6,
@@ -2154,7 +2148,7 @@ async function initDashboardCharts() {
                 return `${d.full} (${date})${isToday ? ' • BUGUN' : ''}`;
               },
               label: (item) => {
-                const val = item.raw;
+                const val = item.raw || 0;
                 return mode === 'total'
                   ? ` 📈 Jami o'sish: ${val.toLocaleString()} XP`
                   : ` ⚡ Kunlik natija: +${val} XP`;
@@ -2168,7 +2162,7 @@ async function initDashboardCharts() {
             suggestedMin: 0,
             suggestedMax: Math.max(50, Math.ceil((Math.max(...chartData, 0) * 1.3) / 10) * 10),
             grid: {
-              color: 'rgba(255, 255, 255, 0.05)',
+              color: 'rgba(255, 255, 255, 0.04)',
               borderDash: [5, 5],
               drawBorder: false
             },
@@ -2181,7 +2175,7 @@ async function initDashboardCharts() {
           x: {
             grid: { display: false },
             ticks: {
-              color: (context) => (context.index === todayIdx ? '#00ff88' : '#94a3b8'),
+              color: (context) => (context.index === todayIdx ? '#00f59b' : '#94a3b8'),
               font: (context) => ({
                 size: 11,
                 weight: context.index === todayIdx ? '800' : '600'
