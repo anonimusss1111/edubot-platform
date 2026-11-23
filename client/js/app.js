@@ -5278,19 +5278,8 @@ function applyLang() {
   // 17. Chat welcome message
   const chatWelcome = document.querySelector('#chatMessages .msg-bubble');
   if (chatWelcome && (chatWelcome.textContent.includes('Assalomu') || chatWelcome.textContent.includes('Привет') || chatWelcome.textContent.includes('Hello'))) {
-    const greetingHeader = '<strong>' + (currentLang === 'en' ? 'Hello!' : currentLang === 'ru' ? 'Привет!' : 'Assalomu alaykum!') + '</strong> ' + tr.chatWelcome;
-    const heroBanner = `
-      <div class="featured-board-hero" style="margin-top:14px;padding:14px 16px;background:rgba(15,23,42,0.6);border:1px solid rgba(0,255,136,0.3);border-radius:16px;">
-        <div class="fb-title" style="color:#00ff88;font-weight:800;font-size:0.95rem;margin-bottom:4px;">✨ Yangi: Interaktiv Doska & Ovozli AI Ustoz (DAXSHAT)</div>
-        <div class="fb-desc" style="color:#94a3b8;font-size:0.85rem;margin-bottom:10px;">Ixtiyoriy tenglama, masala yoki mavzuni doskada qadamma-qadam yechib tushuntiraman:</div>
-        <div class="fb-chips" style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button class="fb-chip" onclick="openWhiteboardWithTopic('x^2 - 5x + 6 = 0')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📐 x² - 5x + 6 = 0</button>
-          <button class="fb-chip" onclick="openWhiteboardWithTopic('y = x^2 grafigi')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📈 y = x² grafigi</button>
-          <button class="fb-chip" onclick="openWhiteboardWithTopic('Pifagor teoremasi')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">📐 Pifagor teoremasi</button>
-          <button class="fb-chip" onclick="openWhiteboardWithTopic('Poezd 60 km/soat tezlik bilan 3 soat yursa')" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;padding:6px 12px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;">⚡ Poezd masofasi (s=vt)</button>
-        </div>
-      </div>`;
-    chatWelcome.innerHTML = greetingHeader + heroBanner;
+    const greetingHeader = '<strong>' + (currentLang === 'en' ? 'Hello!' : currentLang === 'ru' ? 'Привет!' : 'Assalomu alaykum!') + '</strong> ' + tr.chatWelcome.replace(/^(Assalomu alaykum!|Привет!|Hello!)\s*/i, '');
+    chatWelcome.innerHTML = greetingHeader;
   }
 }
 
