@@ -4104,23 +4104,251 @@ function switchVideoTopic(idx) {
   loadVideos();
 }
 
-// ===== MENING XATOLARIM =====
+// ===== MENING XATOLARIM: DYNAMIC AI WHITEBOARD & OBSIDIAN STUDIO =====
+
+function generateMistakeLesson(m) {
+  if (!m) return null;
+  const q = (m.question || '').trim();
+  const options = m.options || [];
+  const correctOpt = options[m.correctAns] !== undefined ? String(options[m.correctAns]).trim() : '';
+  const userOpt = options[m.userAns] !== undefined ? String(options[m.userAns]).trim() : '';
+  const explanation = (m.explanation || '').trim();
+  const lesson = (m.lessonName || 'Mavzu tahlili').trim();
+  const course = (m.courseName || 'Bilimlar tahlili').trim();
+
+  // Pattern A: Scale / Unit / Division problems (e.g. 25 kg bo'lsa, 4 ta bo'linma necha kg)
+  const scaleMatch = q.match(/(?:bo['`’]linma\s*qiymati|1\s*ta\s*bo['`’]linma|har\s*bir\s*bo['`’]linma)\s*(?:bo['`’]lsa,?\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zа-яА-Я%ўқғҳЎҚҒҲ']+)?/i);
+  const countMatch = q.match(/(\d+)\s*ta\s*bo['`’]linma/i);
+
+  if (scaleMatch && countMatch) {
+    const unitVal = parseFloat(scaleMatch[1].replace(',', '.'));
+    const unitMeasure = (scaleMatch[2] || 'birlik').trim();
+    const countVal = parseInt(countMatch[1], 10);
+    const totalCalc = unitVal * countVal;
+    const userValMatch = userOpt.match(/(\d+(?:[.,]\d+)?)/);
+    const userVal = userValMatch ? parseFloat(userValMatch[1].replace(',', '.')) : 0;
+    const impliedUserCount = unitVal > 0 ? Math.round(userVal / unitVal) : 0;
+
+    return {
+      topic: q,
+      title: `${lesson}: Shkala va o'lchov tahlili`,
+      subject: course,
+      boardType: 'equation',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Masala sharti va modellashtirish",
+          speech: `Diqqat bilan tahlil qilamiz. Masala shartiga ko'ra, shkalaning bitta bo'linma qiymati ${unitVal} ${unitMeasure} ga teng. Bizdan ${countVal} ta bo'linmaning umumiy kattaligini topish talab qilinmoqda.`,
+          subtitle: `Shart: 1 bo'linma = ${unitVal} ${unitMeasure}. Topish kerak: ${countVal} ta bo'linma umumiy qiymati.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Masala sharti:', text: q, highlight: true },
+            { label: 'Berilgan parametr:', text: `1 ta bo'linma = ${unitVal} ${unitMeasure}` },
+            { label: 'Talab etiladi:', text: `${countVal} ta bo'linmaning umumiy qiymati = ?` },
+            { label: 'Asosiy qoida:', text: "Umumiy qiymat = Bo'linma qiymati × Bo'linmalar soni", highlight: true }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Matematik yechim va hisoblash",
+          speech: `Umumiy qiymatni hisoblash uchun bitta bo'linma o'lchovini bo'linmalar soniga ko'paytiramiz: ${unitVal} ko'paytirilgan ${countVal} barobar ${totalCalc} ${unitMeasure}. Demak, to'g'ri natija ${totalCalc} ${unitMeasure}.`,
+          subtitle: `Hisoblash: ${unitVal} × ${countVal} = ${totalCalc} ${unitMeasure}.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Formula:', text: `M = q × n  (bu yerda q = ${unitVal}, n = ${countVal})`, highlight: true },
+            { label: 'Hisoblash:', text: `${unitVal} ${unitMeasure} × ${countVal} = ${totalCalc} ${unitMeasure}` },
+            { label: "To'g'ri natija:", text: `${correctOpt || `${totalCalc} ${unitMeasure}`}`, type: 'result' }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Xato tahlili va to'g'ri xulosa",
+          speech: `Endi yo'l qo'yilgan xatoga e'tibor qarating. Siz ${userOpt} variantini belgilagansiz. ${userVal ? `${userVal} ${unitMeasure} bu faqat ${impliedUserCount} ta bo'linma hisobi, ya'ni ${unitVal} ko'paytirilgan ${impliedUserCount}. Masalada esa aynan ${countVal} ta bo'linma so'ralgan edi!` : 'Bu noto\'g\'ri hisob.'} Shuning uchun to'g'ri javob aynan ${correctOpt || `${totalCalc} ${unitMeasure}`}.`,
+          subtitle: `Xato tahlili: Siz ${userOpt} tanladingiz. To'g'ri javob: ${correctOpt || `${totalCalc} ${unitMeasure}`}.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Sizning tanlovingiz:', text: `❌ ${userOpt} (Noto'g'ri hisoblangan)`, type: 'wrong' },
+            { label: 'Xato sababi:', text: impliedUserCount ? `${userVal} ${unitMeasure} bu ${impliedUserCount} ta bo'linma qiymati (masalada ${countVal} ta so'ralgan)` : "Hisoblashda yoki shartni o'qishda adashilgan" },
+            { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt || `${totalCalc} ${unitMeasure}`}`, type: 'result' }
+          ],
+          resultBox: `To'g'ri yechim: ${correctOpt || `${totalCalc} ${unitMeasure}`} ✅`
+        }
+      ]
+    };
+  }
+
+  // Pattern B: Mathematical equation or direct arithmetic (e.g. 2x+5=15, 12 * 8 = ?, sqrt, etc.)
+  const hasFormulaLook = /[=+\-*/^√]/.test(q) && (/\d/.test(q) || /[xyz]/i.test(q));
+  if (hasFormulaLook) {
+    const cleanExp = (explanation || '').replace(/[*#_]/g, ' ').replace(/\s+/g, ' ').trim();
+    return {
+      topic: q,
+      title: `${lesson}: Aniq matematik tahlil`,
+      subject: course,
+      boardType: 'equation',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Masala sharti va tahlil",
+          speech: `Ushbu matematik ifodani diqqat bilan tahlil qilamiz. Masala shartiga ko'ra berilgan qiymatlar va undagi asosiy qonuniyatni belgilab olamiz.`,
+          subtitle: `Shart: ${q}`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Masala:', text: q, highlight: true },
+            { label: 'Mavzu:', text: `${course} • ${lesson}` },
+            { label: 'Asosiy maqsad:', text: "Noma'lum qiymat yoki to'g'ri amallar ketma-ketligini aniqlash" }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Bosqichma-bosqich yechish",
+          speech: `Qoidaga muvofiq amallarni bajaramiz. ${cleanExp ? cleanExp.slice(0, 160) : `Hisoblash natijasida to'g'ri natija ${correctOpt} ekani aniqlanadi.`}`,
+          subtitle: `Yechim: ${cleanExp ? cleanExp.slice(0, 100) : `To'g'ri natija: ${correctOpt}`}`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Yechish qoidasi:', text: cleanExp ? (cleanExp.length > 70 ? cleanExp.slice(0, 68) + '...' : cleanExp) : "Matematik qoidaga muvofiq amallar tartibi", highlight: true },
+            { label: "To'g'ri natija:", text: `${correctOpt}`, type: 'result' }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Xato tahlili va yakuniy xulosa",
+          speech: `Xatolik tahlili: Siz ${userOpt} variantini tanlagansiz. Bu hisoblash yoki amallar tartibida noaniqlik tufayli yuzaga kelgan. To'g'ri javob esa aynan ${correctOpt} hisoblanadi.`,
+          subtitle: `Xulosa: Noto'g'ri javob ${userOpt} ➜ To'g'ri javob: ${correctOpt} ✅`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Noto'g'ri tanlov)`, type: 'wrong' },
+            { label: 'Xato sababi:', text: "Amallarni bajarish tartibi yoki hisoblashda noaniqlik" },
+            { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt}`, type: 'result' }
+          ],
+          resultBox: `To'g'ri javob: ${correctOpt} ✅`
+        }
+      ]
+    };
+  }
+
+  // Pattern C: Universal / Conceptual / Any other question
+  const cleanExp = (explanation || '').replace(/[*#_]/g, ' ').replace(/\s+/g, ' ').trim();
+  return {
+    topic: q,
+    title: `${lesson}: Tushuncha va xato tahlili`,
+    subject: course,
+    boardType: 'equation',
+    steps: [
+      {
+        step: 1,
+        totalSteps: 3,
+        stepTitle: "1-qadam: Savol mantiqiy tahlili",
+        speech: `Diqqat bilan e'tibor bering. Ushbu savolda quyidagi holat so'ralmoqda: ${q.slice(0, 130)}. Mavzu doirasidagi asosiy tushuncha va qoidani ko'rib chiqamiz.`,
+        subtitle: `Savol: ${q.length > 80 ? q.slice(0, 78) + '...' : q}`,
+        boardType: 'equation',
+        lines: [
+          { label: 'Savol matni:', text: q.length > 70 ? q.slice(0, 68) + '...' : q, highlight: true },
+          { label: "Yo'nalish:", text: `${course} • ${lesson}` },
+          { label: 'Asosiy tushuncha:', text: "Qoida va mantiqiy qonuniyatni qo'llash" }
+        ]
+      },
+      {
+        step: 2,
+        totalSteps: 3,
+        stepTitle: "2-qadam: Ilmiy asos va to'g'ri javob",
+        speech: `Mavzuning ilmiy qoidasiga binoan: ${cleanExp ? cleanExp.slice(0, 160) : `Aynan ${correctOpt} varianti to'liq va to'g'ri hisoblanadi.`}`,
+        subtitle: `Ilmiy asos: ${cleanExp ? cleanExp.slice(0, 100) : `To'g'ri javob: ${correctOpt}`}`,
+        boardType: 'equation',
+        lines: [
+          { label: 'Ilmiy asos:', text: cleanExp ? (cleanExp.length > 70 ? cleanExp.slice(0, 68) + '...' : cleanExp) : "Mavzu bo'yicha belgilangan aniq qoida", highlight: true },
+          { label: "To'g'ri tanlov:", text: `${correctOpt}`, type: 'result' }
+        ]
+      },
+      {
+        step: 3,
+        totalSteps: 3,
+        stepTitle: "3-qadam: Xato taqqoslashi va xulosa",
+        speech: `Natijani taqqoslaymiz. Siz ${userOpt} variantini tanlagansiz. Bu mavzudagi qoidalarni to'liq inobatga olmaslikdan kelib chiqqan. To'g'ri javob esa ${correctOpt} hisoblanadi.`,
+        subtitle: `Taqqoslash: ❌ ${userOpt}  vs  ✅ ${correctOpt}`,
+        boardType: 'equation',
+        lines: [
+          { label: 'Sizning variantingiz:', text: `❌ ${userOpt} (Noto'g'ri)`, type: 'wrong' },
+          { label: 'Tahlil:', text: cleanExp ? (cleanExp.length > 70 ? cleanExp.slice(0, 68) + '...' : cleanExp) : "Tushunchaning mohiyatiga e'tibor qarating" },
+          { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt}`, type: 'result' }
+        ],
+        resultBox: `To'g'ri javob: ${correctOpt} ✅`
+      }
+    ]
+  };
+}
+
+window.explainMistakeOnWhiteboard = function(mistakeId) {
+  const mistakes = window.currentLoadedMistakes || [];
+  const m = mistakes.find(x => String(x._id) === String(mistakeId));
+  if (!m) {
+    alert("Xato ma'lumotlari topilmadi!");
+    return;
+  }
+
+  const lesson = generateMistakeLesson(m);
+  if (!lesson) return;
+
+  // Set navigation origin
+  window.whiteboardOriginPage = 'mistakes';
+
+  // Navigate to AI Chat & switch into Whiteboard mode
+  if (typeof showPage === 'function') {
+    showPage('chat');
+  }
+  if (typeof window.setChatMode === 'function') {
+    window.setChatMode('whiteboard', true);
+  }
+
+  // Update back button text
+  const backBtnText = document.getElementById('whiteboardBackBtnText');
+  if (backBtnText) {
+    backBtnText.innerText = "← Xatolarga Qaytish";
+  }
+
+  // Load lesson immediately
+  if (typeof window.loadWhiteboardLessonDirectly === 'function') {
+    window.loadWhiteboardLessonDirectly(lesson);
+  }
+};
+
+window.toggleQuickExplanation = function(mistakeId) {
+  const el = document.getElementById(`quickExp_${mistakeId}`);
+  if (el) {
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+};
+
 async function loadMistakes() {
   const el = document.getElementById('mistakes');
   if (!el) return;
   let container = document.getElementById('mistakesContent');
   if (!container) {
-    const pageHeader = el.querySelector('.page-header');
     const oldStatic = el.querySelector('div:not(.page-header)');
     if (oldStatic) oldStatic.remove();
     container = document.createElement('div');
     container.id = 'mistakesContent';
     el.appendChild(container);
   }
-  container.innerHTML = `<div style="text-align:center;padding:60px;color:var(--text3)"><div class="spinner" style="width:40px;height:40px;border-top-color:var(--red);margin:0 auto 20px"></div><div style="font-weight:700;letter-spacing:1px">XATOLAR TAHLIL QILINMOQDA...</div></div>`;
+  container.innerHTML = `
+    <div style="text-align:center;padding:80px 20px;color:var(--text3)">
+      <div class="spinner" style="width:48px;height:48px;border-top-color:#f43f5e;margin:0 auto 20px"></div>
+      <div style="font-weight:800;letter-spacing:1.5px;color:#cbd5e1">XATOLAR TAHLIL QILINMOQDA...</div>
+    </div>`;
 
   if (!token) {
-    container.innerHTML = `<div class="glass" style="padding:60px;text-align:center;border:2px dashed var(--border)"><div style="font-size:3rem;margin-bottom:20px">🔐</div><div style="font-weight:800;font-size:1.2rem;margin-bottom:10px">TIZIMGA KIRING</div><p style="color:var(--text3)">Xatolaringizni ko'rish uchun avval profilga kiring.</p></div>`;
+    container.innerHTML = `
+      <div class="glass" style="padding:60px 20px;text-align:center;border:2px dashed rgba(244,63,94,0.3);max-width:600px;margin:40px auto;border-radius:24px">
+        <div style="font-size:3.5rem;margin-bottom:20px">🔐</div>
+        <div style="font-weight:900;font-size:1.4rem;margin-bottom:10px;color:#fff">TIZIMGA KIRISH TALAB ETILADI</div>
+        <p style="color:var(--text3);line-height:1.6">Xatolaringiz ustida ishlash va AI doskadan foydalanish uchun tizimga kiring.</p>
+      </div>`;
     return;
   }
 
@@ -4128,14 +4356,27 @@ async function loadMistakes() {
     const r = await fetch(`${API}/mistakes`, { headers: { Authorization: `Bearer ${token}` } });
     const d = await r.json();
     const mistakes = d.mistakes || [];
+    window.currentLoadedMistakes = mistakes;
 
     if (!mistakes.length) {
       container.innerHTML = `
-        <div class="glass-neon" style="padding:80px;text-align:center;margin-top:40px;border-color:var(--green)">
-          <div style="font-size:5rem;margin-bottom:20px;filter:drop-shadow(0 0 20px var(--green))">🤘</div>
-          <h2 style="color:var(--green);font-size:2.2rem;font-weight:900;margin-bottom:15px;letter-spacing:-1px">HAMMASI TOZA!</h2>
-          <p style="color:var(--text3);font-size:1.1rem;max-width:500px;margin:0 auto;line-height:1.6">Sizda hali bitta ham xato yo'q. Bilimingiz haqiqatdan ham daxshat! O'qishda davom eting.</p>
-          <button class="daxshat-btn" style="margin-top:30px;padding:12px 32px" onclick="showPage('courses', document.querySelectorAll('.nav-item')[2])">YANGI KURS BOSHLASH</button>
+        <div class="mistakes-container">
+          <div class="mistakes-pro-hero">
+            <div class="mistakes-hero-content">
+              <div class="mistakes-badge">
+                <span class="pulse-dot-red" style="background:#10b981;box-shadow:0 0 10px #10b981"></span>
+                <span style="color:#6ee7b7">BILIMLAR 100% TOZA</span>
+              </div>
+              <h1 class="mistakes-title">A'lo Natija! Barcha Xatolar Yechilgan</h1>
+              <p class="mistakes-desc">Sizda hozircha tahlil qilinmagan xatolar mavjud emas. Yangi darslarni o'zlashtirishda davom eting!</p>
+            </div>
+            <div class="mistakes-hero-action">
+              <button class="wb-explain-hero-btn" style="min-width:auto;padding:12px 28px" onclick="showPage('courses')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                <span>Kurslarni Davom Ettirish</span>
+              </button>
+            </div>
+          </div>
         </div>`;
       return;
     }
@@ -4147,112 +4388,164 @@ async function loadMistakes() {
     });
 
     const totalCount = mistakes.length;
+    const courseCount = Object.keys(grouped).length;
+
     let html = `
-      <!-- PREMIUM SUMMARY -->
-      <div style="display:grid;grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));gap:20px;margin-bottom:40px;animation:fadeUp .6s ease">
-        <div class="glass" style="padding:25px;border-left:4px solid var(--red);background:linear-gradient(135deg, rgba(239,68,68,0.1), transparent)">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div>
-              <div style="font-size:.8rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1.5px">Jami Xatolar</div>
-              <div style="font-size:2.8rem;font-weight:950;color:var(--red);margin-top:5px;filter:drop-shadow(0 0 10px rgba(239,68,68,0.3))">${totalCount}</div>
+      <div class="mistakes-container">
+        <!-- ULTRA-PRO OBSIDIAN HERO -->
+        <div class="mistakes-pro-hero">
+          <div class="mistakes-hero-content">
+            <div class="mistakes-badge">
+              <span class="pulse-dot-red"></span>
+              <span>AI ANALITIKA & XATOLAR AUDITI</span>
             </div>
-            <div style="font-size:3rem;opacity:.2">❌</div>
+            <h1 class="mistakes-title">Mening Xatolarim & AI Tahlil Markazi</h1>
+            <p class="mistakes-desc">O'quv testlarida yuzaga kelgan noaniqliklarni Sun'iy Intellekt doskasida bosqichma-bosqich, professional darajada tahlil qiling va bilimlaringizdagi bo'shliqlarni 100% yoping.</p>
+          </div>
+          <div class="mistakes-hero-action">
+            <button onclick="clearAllMistakes()" class="mistakes-clear-all-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              <span>Hammasini Tozalash</span>
+            </button>
           </div>
         </div>
-        <div class="glass" style="padding:25px;border-left:4px solid var(--yellow);background:linear-gradient(135deg, rgba(245,158,11,0.1), transparent)">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div>
-              <div style="font-size:.8rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1.5px">Kurslar Soni</div>
-              <div style="font-size:2.8rem;font-weight:950;color:var(--yellow);margin-top:5px;filter:drop-shadow(0 0 10px rgba(245,158,11,0.3))">${Object.keys(grouped).length}</div>
+
+        <!-- 3 LUXURY OBSIDIAN METRIC CARDS -->
+        <div class="mistakes-metric-grid">
+          <div class="mistakes-metric-card">
+            <div class="mistakes-metric-icon" style="background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.3);color:#fb7185">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
             </div>
-            <div style="font-size:3rem;opacity:.2">📚</div>
+            <div>
+              <div class="mistakes-metric-lbl">Tahlilga Tayyor Xatolar</div>
+              <div class="mistakes-metric-val" style="color:#fb7185">${totalCount} ta</div>
+              <div class="mistakes-metric-sub">Doskada chuqur o'rganish tavsiya etiladi</div>
+            </div>
           </div>
-        </div>
-        <div class="glass" style="padding:20px;display:flex;align-items:center;gap:15px;background:rgba(255,255,255,0.02)">
-          <div style="width:50px;height:50px;border-radius:15px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.5rem">💡</div>
-          <div style="flex:1;font-size:.85rem;color:var(--text2);line-height:1.5;font-weight:500">Har bir xato - bu o'sish imkoniyati. Ularni tushunib oling!</div>
-        </div>
-      </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:25px">
-        <h2 style="font-size:1.4rem;font-weight:900;letter-spacing:-.5px">📑 XATOLAR RO'YXATI</h2>
-        <button onclick="clearAllMistakes()" class="topbar-btn" style="border-color:var(--red);color:var(--red);font-size:.75rem;display:inline-flex;align-items:center;justify-content:center;gap:8px">${getUiIcon('trash', 'var(--red)', 14)}<span>HAMMASINI TOZALASH</span></button>
-      </div>`;
+          <div class="mistakes-metric-card">
+            <div class="mistakes-metric-icon" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:#fbbf24">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            </div>
+            <div>
+              <div class="mistakes-metric-lbl">Qamrab Olingan Kurslar</div>
+              <div class="mistakes-metric-val" style="color:#fbbf24">${courseCount} ta fan</div>
+              <div class="mistakes-metric-sub">Mavzular bo'yicha saralangan</div>
+            </div>
+          </div>
 
-    Object.entries(grouped).forEach(([courseName, ms], groupIdx) => {
+          <div class="mistakes-metric-card">
+            <div class="mistakes-metric-icon" style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.3);color:#818cf8">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+            </div>
+            <div>
+              <div class="mistakes-metric-lbl">AI Ustoz Tizimi</div>
+              <div class="mistakes-metric-val" style="font-size:1.4rem;color:#a5b4fc">Interaktiv Doska</div>
+              <div class="mistakes-metric-sub">Ovozli & qadamma-qadam tushuntirish</div>
+            </div>
+          </div>
+        </div>`;
+
+    Object.entries(grouped).forEach(([courseName, ms]) => {
       html += `
-        <div style="margin-bottom:40px;animation:fadeUp .6s ease;animation-delay:${groupIdx * 0.1}s">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-            <div style="height:2px;flex:1;background:linear-gradient(90deg, transparent, var(--border))"></div>
-            <h3 style="color:var(--text2);font-size:1rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;gap:10px">
-              <span style="color:var(--red)">●</span> ${courseName}
-              <span style="background:rgba(239,68,68,0.15);color:var(--red);font-size:.7rem;padding:3px 10px;border-radius:100px">${ms.length} TA</span>
-            </h3>
-            <div style="height:2px;flex:1;background:linear-gradient(90deg, var(--border), transparent)"></div>
+        <div class="mistakes-group-header">
+          <div class="mistakes-group-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            <span>${courseName}</span>
           </div>
+          <div class="mistakes-group-badge">${ms.length} TA MASALA</div>
+          <div class="mistakes-group-line"></div>
+        </div>
 
-          <div style="display:grid;grid-template-columns:1fr;gap:20px">
-            ${ms.map((m, i) => {
-        const date = new Date(m.createdAt);
-        const dateStr = `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1).toString().padStart(2, '0')} | ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-        const mKey = `mistake_${m._id}`;
-        return `
-              <div class="glass-neon" style="padding:28px;border-color:rgba(239,68,68,0.15);position:relative">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
-                  <div>
-                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-                      <span style="background:rgba(255,255,255,0.05);color:var(--text3);font-size:.7rem;font-weight:800;padding:4px 12px;border-radius:6px;text-transform:uppercase">${m.lessonName}</span>
-                      <span style="color:var(--text3);font-size:.7rem;font-weight:600">🗓 ${dateStr}</span>
-                    </div>
-                    <div style="font-size:1.2rem;font-weight:800;color:var(--text);line-height:1.4">❓ ${m.question}</div>
+        <div class="mistakes-cards-list">
+          ${ms.map((m) => {
+            const date = new Date(m.createdAt);
+            const dateStr = `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1).toString().padStart(2, '0')} | ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+
+            return `
+              <div class="pro-mistake-card" id="card_${m._id}">
+                <!-- CARD TOPBAR -->
+                <div class="pro-mistake-topbar">
+                  <div class="pro-mistake-meta">
+                    <span class="pro-mistake-tag">${m.lessonName || 'Mavzu'}</span>
+                    <span class="pro-mistake-time">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                      ${dateStr}
+                    </span>
+                    <span style="background:rgba(239,68,68,0.12);color:#fca5a5;font-size:0.72rem;font-weight:800;padding:4px 10px;border-radius:6px;border:1px solid rgba(239,68,68,0.25)">⚠️ TAHLIL KUTILMOQDA</span>
                   </div>
-                  <button onclick="deleteMistake('${m._id}', this)" class="topbar-btn" style="width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-color:transparent;color:var(--text3);font-size:1.1rem">${getUiIcon('xmark', 'var(--text3)', 13)}</button>
+                  <button onclick="deleteMistake('${m._id}', this)" class="pro-mistake-del-btn" title="Xatoni ro'yxatdan o'chirish">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
                 </div>
 
-                <div style="display:grid;grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));gap:12px;margin-bottom:20px">
+                <!-- QUESTION ROW -->
+                <div class="pro-mistake-question">
+                  <div class="pro-mistake-q-badge">?</div>
+                  <div class="pro-mistake-q-text">${m.question}</div>
+                </div>
+
+                <!-- OPTIONS GRID -->
+                <div class="pro-mistake-options">
                   ${(m.options || []).map((opt, oi) => {
-          const isCorrect = oi === m.correctAns;
-          const isWrong = oi === m.userAns && oi !== m.correctAns;
-          const statusColor = isCorrect ? 'var(--green)' : isWrong ? 'var(--red)' : 'var(--text3)';
-          const statusBg = isCorrect ? 'rgba(16,185,129,0.1)' : isWrong ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.02)';
-          const statusBorder = isCorrect ? 'var(--green)' : isWrong ? 'var(--red)' : 'var(--border)';
-          
-          return `
-                      <div style="background:${statusBg};border:1.5px solid ${statusBorder};border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;transition:.3s">
-                        <div style="width:24px;height:24px;border-radius:50%;background:${statusBg};border:2px solid ${statusBorder};display:flex;align-items:center;justify-content:center;font-size:.8rem;color:${statusColor}">
-                          ${isCorrect ? getUiIcon('checkmark', '#00ff88', 12) : isWrong ? getUiIcon('xmark', '#ff6666', 12) : ''}
+                    const isCorrect = oi === m.correctAns;
+                    const isWrong = oi === m.userAns && oi !== m.correctAns;
+                    const cls = isCorrect ? 'correct' : isWrong ? 'wrong' : 'neutral';
+
+                    return `
+                      <div class="pro-mistake-opt ${cls}">
+                        <div class="pro-opt-indicator" style="${isCorrect ? 'background:rgba(16,185,129,0.2);color:#10b981;border:1.5px solid #10b981' : isWrong ? 'background:rgba(239,68,68,0.2);color:#ef4444;border:1.5px solid #ef4444' : 'background:rgba(255,255,255,0.05);color:#64748b;border:1px solid rgba(255,255,255,0.1)'}">
+                          ${isCorrect ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>` : isWrong ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>` : `<span style="font-size:0.75rem;font-weight:700">${String.fromCharCode(65 + oi)}</span>`}
                         </div>
-                        <div style="font-size:.9rem;font-weight:600;color:${isCorrect || isWrong ? '#fff' : 'var(--text3)'}">${opt}</div>
+                        <div style="flex:1">
+                          <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:2px;${isCorrect ? 'color:#34d399' : isWrong ? 'color:#f87171' : 'color:#64748b'}">
+                            ${isCorrect ? "To'g'ri javob" : isWrong ? "Sizning tanlovingiz" : "Variant"}
+                          </div>
+                          <div style="font-size:0.95rem;font-weight:700;color:${isCorrect || isWrong ? '#ffffff' : '#cbd5e1'}">${opt}</div>
+                        </div>
                       </div>`;
-        }).join('')}
+                  }).join('')}
                 </div>
 
-                <div style="display:flex;gap:12px">
-                  <button class="daxshat-btn" style="flex:1;background:rgba(99,102,241,0.1);color:var(--accent);border:1px solid var(--accent);font-size:.85rem;padding:10px" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">💡 Tushuntirib Ber</button>
-                  <div style="display:none;position:absolute;bottom:0;left:0;right:0;background:var(--bg2);padding:20px;border-top:2px solid var(--accent);animation:fadeUp .3s ease;z-index:10;border-radius:0 0 20px 20px" class="explanation-box">
-                    <div style="display:flex;justify-content:space-between;margin-bottom:10px">
-                       <b style="color:var(--accent)">🤖 AI XULOSASI:</b>
-                       <span style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center" onclick="this.parentElement.parentElement.style.display='none'">${getUiIcon('xmark', '#99a0b8', 12)}</span>
+                <!-- CARD ACTIONS -->
+                <div class="pro-mistake-actions">
+                  <button class="wb-explain-hero-btn" onclick="explainMistakeOnWhiteboard('${m._id}')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                    <span>🎨 AI Doskada Qadamma-qadam Tushuntirib Ber</span>
+                  </button>
+                  <button class="wb-text-toggle-btn" onclick="toggleQuickExplanation('${m._id}')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>Qisqa Matnli Izoh</span>
+                  </button>
+                </div>
+
+                <!-- QUICK EXPLANATION EXPANDABLE BOX -->
+                <div id="quickExp_${m._id}" class="pro-quick-explanation-box" style="display:none">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                    <div style="display:flex;align-items:center;gap:8px;color:#818cf8;font-weight:800;font-size:0.88rem">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                      <span>AI XULOSASI & TEZKOR QOIDA</span>
                     </div>
-                    <div style="color:var(--text2);font-size:.9rem;line-height:1.6">${m.explanation || "Bu mavzu bo'yicha qo'shimcha ma'lumot yuklanmoqda... Xatoingizni tushunish uchun ushbu darsni qayta o'qishni tavsiya qilamiz."}</div>
+                    <button onclick="toggleQuickExplanation('${m._id}')" style="background:transparent;border:none;color:#64748b;cursor:pointer;padding:4px">✕</button>
                   </div>
+                  <div style="color:#cbd5e1;font-size:0.92rem;line-height:1.65">${m.explanation || "Ushbu masala bo'yicha to'liq bosqichma-bosqich yechimni ko'rish uchun yuqoridagi «🎨 AI Doskada Qadamma-qadam Tushuntirib Ber» tugmasini bosing."}</div>
                 </div>
               </div>`;
-      }).join('')}
-          </div>
+          }).join('')}
         </div>`;
     });
 
+    html += `</div>`;
     container.innerHTML = html;
   } catch (err) {
-    container.innerHTML = `<div class="glass" style="padding:40px;text-align:center;color:var(--red);border-color:var(--red)">Xatolarni yuklashda muammo: ${err.message}</div>`;
+    container.innerHTML = `<div class="glass" style="padding:40px;text-align:center;color:#f87171;border-color:rgba(239,68,68,0.4)">Xatolarni yuklashda muammo yuz berdi: ${err.message}</div>`;
   }
 }
 async function deleteMistake(id, btn) {
   if (!token) return;
   try {
     await fetch(`${API}/mistakes/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    const card = btn.closest('.glass-neon');
+    const card = btn.closest('.pro-mistake-card') || btn.closest('.glass-neon');
     if (card) card.remove();
     loadMistakes();
   } catch (e) { }

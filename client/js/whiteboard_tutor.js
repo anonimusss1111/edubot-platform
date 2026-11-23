@@ -1705,8 +1705,16 @@
       ctx.beginPath();
       ctx.roundRect(leftX, y - 8, cardW, cardH, 12);
 
-      const isRes = line.type === 'result' || (line.label && (line.label.includes('Natija') || line.label.includes('Javob') || line.label.includes('ildiz')));
-      if (isRes) {
+      const isWrong = line.type === 'wrong' || (line.label && (line.label.toLowerCase().includes('xato') || line.label.toLowerCase().includes('sizning') || line.label.toLowerCase().includes("noto'g'ri")));
+      const isRes = !isWrong && (line.type === 'result' || (line.label && (line.label.includes('Natija') || line.label.includes('Javob') || line.label.includes('ildiz') || line.label.includes("To'g'ri"))));
+
+      if (isWrong) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#ef4444';
+        ctx.stroke();
+      } else if (isRes) {
         ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
         ctx.fill();
         ctx.lineWidth = 1.8;
@@ -1734,9 +1742,9 @@
         ctx.beginPath();
         const pillLeft = leftX + (isMobile ? 6 : 12);
         ctx.roundRect(pillLeft, y + (totalLines > 4 ? -2 : 1), lblW, totalLines > 4 ? 20 : (isMobile ? 22 : 24), 5);
-        ctx.fillStyle = isRes ? 'rgba(16, 185, 129, 0.25)' : line.highlight ? 'rgba(14, 165, 233, 0.2)' : 'rgba(241, 245, 249, 0.95)';
+        ctx.fillStyle = isWrong ? 'rgba(239, 68, 68, 0.22)' : isRes ? 'rgba(16, 185, 129, 0.25)' : line.highlight ? 'rgba(14, 165, 233, 0.2)' : 'rgba(241, 245, 249, 0.95)';
         ctx.fill();
-        ctx.fillStyle = isRes ? '#047857' : line.highlight ? '#0369a1' : '#475569';
+        ctx.fillStyle = isWrong ? '#b91c1c' : isRes ? '#047857' : line.highlight ? '#0369a1' : '#475569';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(line.label, pillLeft + lblW / 2, y + (totalLines > 4 ? 9 : 12));
@@ -1751,11 +1759,11 @@
 
       let displayText = fullText;
       let isWriting = false;
-      let textColor = isRes ? '#065f46' : '#0f172a';
+      let textColor = isWrong ? '#991b1b' : isRes ? '#065f46' : '#0f172a';
 
       if (progress < lineStart) {
         // Line not reached yet by writing cursor: show in soft preview ink so board is never empty
-        textColor = 'rgba(71, 85, 105, 0.45)';
+        textColor = isWrong ? 'rgba(185, 28, 28, 0.45)' : 'rgba(71, 85, 105, 0.45)';
       } else if (progress < lineEnd) {
         const localT = (progress - lineStart) / Math.max(0.01, (lineEnd - lineStart));
         const numChars = Math.max(1, Math.min(fullText.length, Math.floor(fullText.length * localT)));
@@ -1778,8 +1786,8 @@
         ctx.save();
         ctx.beginPath();
         ctx.arc(textOffset + txtW + 3, y + (totalLines > 4 ? 9 : 12), isMobile ? 2.5 : 3, 0, Math.PI * 2);
-        ctx.fillStyle = isRes ? '#10b981' : '#0284c7';
-        ctx.shadowColor = isRes ? '#10b981' : '#38bdf8';
+        ctx.fillStyle = isWrong ? '#ef4444' : isRes ? '#10b981' : '#0284c7';
+        ctx.shadowColor = isWrong ? '#ef4444' : isRes ? '#10b981' : '#38bdf8';
         ctx.shadowBlur = 6;
         ctx.fill();
         ctx.restore();
@@ -3193,6 +3201,7 @@
   // ===== PUBLIC API =====
   window.solveMathLocally = solveMathLocally;
   window.stopWhiteboardSpeech = stopSpeech;
+  window.loadWhiteboardLessonDirectly = loadLesson;
   window.openWhiteboardWithTopic = async function (topic) {
     if (!topic || !topic.trim()) return;
     const cleanTopic = topic.trim();
@@ -3293,6 +3302,19 @@
     }
   };
 
+  // Back navigation handler (returns to mistakes if opened from mistakes, else back to chat)
+  window.handleWhiteboardBack = function () {
+    stopSpeech();
+    if (window.whiteboardOriginPage === 'mistakes') {
+      window.whiteboardOriginPage = null;
+      if (typeof showPage === 'function') {
+        showPage('mistakes');
+      }
+    } else {
+      window.setChatMode('chat');
+    }
+  };
+
   // Switch between normal chat and whiteboard inside #chat
   window.setChatMode = function (mode, preventAutoDefault = false) {
     const chatContainer = document.getElementById('normalChatView');
@@ -3306,6 +3328,11 @@
       if (tabChat) tabChat.classList.remove('active');
       if (tabWb) tabWb.classList.add('active');
 
+      const backBtnText = document.getElementById('whiteboardBackBtnText');
+      if (backBtnText) {
+        backBtnText.innerText = window.whiteboardOriginPage === 'mistakes' ? "← Xatolarga Qaytish" : "Chatga qaytish";
+      }
+
       // Resize canvas after showing
       setTimeout(resizeCanvas, 50);
       setTimeout(resizeCanvas, 200);
@@ -3315,6 +3342,7 @@
         loadLesson(PRESET_LESSONS.parabola);
       }
     } else {
+      window.whiteboardOriginPage = null;
       if (chatContainer) chatContainer.style.display = 'flex';
       if (wbContainer) wbContainer.style.display = 'none';
       if (tabChat) tabChat.classList.add('active');

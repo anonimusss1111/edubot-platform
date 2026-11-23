@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261123_clean_chat">
+  <link rel="stylesheet" href="css/style.css?v=20261123_mistakes_wb">
 </head>
 
 <body>
@@ -1367,9 +1367,9 @@
           <div id="whiteboardStudioView" style="display:none;">
             <!-- Whiteboard Studio Header -->
             <div class="wb-header-bar">
-              <button class="wb-back-btn" onclick="setChatMode('chat')">
+              <button class="wb-back-btn" id="whiteboardBackBtn" onclick="handleWhiteboardBack()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                <span>Chatga qaytish</span>
+                <span id="whiteboardBackBtnText">Chatga qaytish</span>
               </button>
 
               <div class="wb-header-center">
@@ -1486,13 +1486,7 @@
 
       <!-- ===== MISTAKES PAGE ===== -->
       <div class="page" id="mistakes">
-        <div class="page-header">
-          <img src="https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=1200&q=80">
-          <div class="page-header-inner">
-            <h1 class="neon-text" style="font-size:2.2rem;font-weight:900">❌ MENING XATOLARIM</h1>
-          </div>
-        </div>
-        <div id="mistakesContent" style="margin-top:20px">
+        <div id="mistakesContent">
           <div style="text-align:center;padding:40px;color:#555">
             <div style="font-size:2.5rem">⏳</div>
             <div style="margin-top:10px">Yuklanmoqda...</div>
@@ -1911,8 +1905,8 @@
 <script src="js/gamification_data.js?v=20261121_v3"></script>
 <script src="js/math_data.js?v=20261121_v3"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261123_clean_chat"></script>
-<script src="js/whiteboard_tutor.js?v=20261121_v10_chatonly"></script>
+<script src="js/app.js?v=20261123_mistakes_wb"></script>
+<script src="js/whiteboard_tutor.js?v=20261123_mistakes_wb"></script>
 
 
 <!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->
