@@ -1546,69 +1546,57 @@ function renderDash() {
   }
 
   document.getElementById('dashboard').innerHTML = `
-    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - PRO DESIGN -->
-    <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:20px;margin-bottom:28px">
+    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - ULTRA DAXSHAT PRO DESIGN -->
+    <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;margin-bottom:26px">
       <div class="pro-stat-card stat-emerald">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z"/></svg>
           </div>
-          <span class="pro-stat-badge">Umumiy Natija</span>
+          <span class="pro-stat-badge">Umumiy XP</span>
         </div>
         <div>
           <div id="statXP" class="pro-stat-val">${xp.toLocaleString()}</div>
-          <div class="pro-stat-label">To'plangan XP Ballar</div>
-        </div>
-        <div class="pro-stat-foot">
-          <span>⚡</span> <span>Haqiqiy faollik ko'rsatkichi</span>
+          <div class="pro-stat-label">To'plangan Ballar</div>
         </div>
       </div>
 
       <div class="pro-stat-card stat-violet">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
           </div>
           <span class="pro-stat-badge">Daraja</span>
         </div>
         <div>
-          <div id="statLevel" class="pro-stat-val">${lv} - DARAJA</div>
-          <div class="pro-stat-label">Hozirgi o'quvchi mahorati</div>
-        </div>
-        <div class="pro-stat-foot">
-          <span>🎯</span> <span>Keyingi: ${Math.max(0, nextLvXP - xp)} XP qoldi</span>
+          <div id="statLevel" class="pro-stat-val">${lv}</div>
+          <div class="pro-stat-label">Hozirgi Bosqich</div>
         </div>
       </div>
 
       <div class="pro-stat-card stat-cyan">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </div>
-          <span class="pro-stat-badge">${COURSES.length} ta kurs</span>
+          <span class="pro-stat-badge">Kurslar</span>
         </div>
         <div>
           <div id="statCourses" class="pro-stat-val">${dc} / ${COURSES.length}</div>
-          <div class="pro-stat-label">Tugatilgan kurslar soni</div>
-        </div>
-        <div class="pro-stat-foot">
-          <span>📚</span> <span>Matematika (5-11 sinf) faol</span>
+          <div class="pro-stat-label">Tugatilgan Kurslar</div>
         </div>
       </div>
 
       <div class="pro-stat-card stat-amber">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
           </div>
-          <span class="pro-stat-badge">7,075+ Savol</span>
+          <span class="pro-stat-badge">Testlar</span>
         </div>
         <div>
           <div id="statTests" class="pro-stat-val">${dt}</div>
-          <div class="pro-stat-label">O'tilgan testlar soni</div>
-        </div>
-        <div class="pro-stat-foot">
-          <span>🏆</span> <span>Barcha mavzular ochiq</span>
+          <div class="pro-stat-label">O'tilgan Testlar</div>
         </div>
       </div>
     </div>
@@ -1617,62 +1605,8 @@ function renderDash() {
     <div style="margin-bottom:32px">
       <div class="pro-analytics-card">
         
-        <!-- TOP LEVEL & MONITORING ROW -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.06)">
-          <div style="display:flex;align-items:center;gap:18px">
-            <div style="width:54px;height:54px;border-radius:18px;background:linear-gradient(135deg,rgba(0,245,155,0.22),rgba(0,210,255,0.15));border:1px solid rgba(0,245,155,0.4);display:flex;align-items:center;justify-content:center;box-shadow:0 0 30px rgba(0,245,155,0.25);flex-shrink:0">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#00f59b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-              </svg>
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-                <h2 id="chartTitleText" style="margin:0;font-size:1.45rem;font-weight:950;letter-spacing:-0.5px;color:#f8fafc">
-                  Haftalik Faollik & XP Dinamikasi
-                </h2>
-                <span class="dash-radar-chip">
-                  <span class="radar-dot"></span> Jonli Tahlil
-                </span>
-              </div>
-              <div style="display:flex;align-items:center;gap:16px;margin-top:6px;flex-wrap:wrap">
-                <span style="font-size:0.85rem;color:#94a3b8;font-weight:500">
-                  Kunlik darslar, mashqlar va testlardan to'plangan real ballar monitoringi
-                </span>
-                <span style="font-size:0.8rem;color:#00d2ff;font-weight:800;display:inline-flex;align-items:center;gap:6px">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                  ${(currentUser?.streak || 0) > 0 ? `${currentUser.streak} kunlik o'chmas alanga faol` : `Bugun o'rganishni boshlang!`}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Level Status Pod -->
-          <div style="background:linear-gradient(135deg,rgba(255,255,255,0.04) 0%,rgba(255,255,255,0.01) 100%);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:14px 22px;min-width:280px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,0.3)">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
-              <div style="display:flex;align-items:center;gap:8px">
-                <span id="dashLvl" style="font-size:0.95rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
-                  🏆 LEVEL ${lv}
-                </span>
-                <span style="padding:2px 8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:4px">
-                  🔥 ${currentUser?.streak || 0} KUN
-                </span>
-              </div>
-              <span id="dashXPInfo" style="font-size:0.92rem;color:#f8fafc;font-weight:950;font-family:monospace">
-                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.75rem">XP</span>
-              </span>
-            </div>
-            <div style="width:100%;height:7px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
-              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #00d2ff, #00f59b);box-shadow:0 0 14px rgba(0,245,155,.7);transition:width .6s ease"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:0.74rem;color:#94a3b8;font-weight:600;white-space:nowrap">
-              <span>Progress: <strong style="color:#00f59b">${progress}%</strong></span>
-              <span>Keyingisiga: <strong style="color:#f8fafc">${Math.max(0, nextLvXP - xp)} XP</strong></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- TOOLBAR: CHART VIEWS & HIGHLIGHT BADGES -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:20px">
+        <!-- PRO INTEGRATED HEADER: 3 MODES & LEVEL POD (CLEAN & MINIMAL) -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
           <!-- 3 Mode Segmented Control -->
           <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.55);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08)">
             <button id="chartTabBars" class="dash-mode-pill ${curMode === 'bar' ? 'active' : ''}" onclick="switchChartMode('bar')">
@@ -1689,19 +1623,28 @@ function renderDash() {
             </button>
           </div>
 
-          <!-- Quick badges on the right -->
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <span id="dashChartSubBadge" class="dash-chip chip-cyan">
-              <span style="width:6px;height:6px;border-radius:50%;background:#00d2ff;box-shadow:0 0 6px #00d2ff"></span> Bugun: +0 XP
-            </span>
-            <span id="dashWeekXPBadge" class="dash-chip chip-emerald">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              Bu hafta: +0 XP
-            </span>
-            <span id="dashGoalBadge" class="dash-chip" style="color:#fbbf24;border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.08)">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
-              Marra: 0%
-            </span>
+          <!-- Level Status Pod -->
+          <div style="background:linear-gradient(135deg,rgba(255,255,255,0.04) 0%,rgba(255,255,255,0.01) 100%);border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:12px 20px;min-width:270px;display:flex;flex-direction:column;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,0.3)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span id="dashLvl" style="font-size:0.92rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
+                  🏆 LEVEL ${lv}
+                </span>
+                <span style="padding:2px 8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:4px">
+                  🔥 ${currentUser?.streak || 0} KUN
+                </span>
+              </div>
+              <span id="dashXPInfo" style="font-size:0.9rem;color:#f8fafc;font-weight:950;font-family:monospace">
+                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.75rem">XP</span>
+              </span>
+            </div>
+            <div style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
+              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #00d2ff, #00f59b);box-shadow:0 0 14px rgba(0,245,155,.7);transition:width .6s ease"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:0.72rem;color:#94a3b8;font-weight:600;white-space:nowrap">
+              <span>Progress: <strong style="color:#00f59b">${progress}%</strong></span>
+              <span>Keyingisiga: <strong style="color:#f8fafc">${Math.max(0, nextLvXP - xp)} XP</strong></span>
+            </div>
           </div>
         </div>
 
@@ -1798,12 +1741,6 @@ function switchChartMode(mode) {
   else if (mode === 'daily' && btnD) btnD.classList.add('active');
   else if (mode === 'total' && btnT) btnT.classList.add('active');
 
-  const title = document.getElementById('chartTitleText');
-  if (title) {
-    if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
-    else if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
-    else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
-  }
   initDashboardCharts();
 }
 
@@ -2021,23 +1958,6 @@ async function initDashboardCharts() {
     });
   }
 
-  // Badge va statistika yozuvini yangilash
-  const badgeEl = document.getElementById('dashWeekXPBadge');
-  if (badgeEl) {
-    badgeEl.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Bu hafta: +${thisWeekTotal.toLocaleString()} XP`;
-  }
-  const subBadgeEl = document.getElementById('dashChartSubBadge');
-  if (subBadgeEl) {
-    const todayXP = dailyEarned[todayIdx] || 0;
-    subBadgeEl.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:#00d2ff;box-shadow:0 0 6px #00d2ff;display:inline-block"></span> Bugun: +${todayXP} XP`;
-  }
-  const title = document.getElementById('chartTitleText');
-  if (title) {
-    if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
-    else if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli Spline)';
-    else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
-  }
-
   // Bottom metrics calculation
   const maxDaily = Math.max(...dailyEarned, 0);
   const activeDays = dailyEarned.filter(x => x > 0).length;
@@ -2057,8 +1977,6 @@ async function initDashboardCharts() {
   if (goalBar) goalBar.style.width = `${goalPct}%`;
   const goalPctEl = document.getElementById('dashGoalPct');
   if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
-  const goalBadge = document.getElementById('dashGoalBadge');
-  if (goalBadge) goalBadge.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg> Marra: ${goalPct}%`;
 
   // Dynamic canvas vertical gradients & datasets
   const chartHeight = canvas.clientHeight || 320;

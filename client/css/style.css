@@ -3660,28 +3660,62 @@ body::before {
   display: block !important;
 }
 
-/* PRO STAT CARDS */
+/* PRO STAT CARDS - ULTRA DAXSHAT DESIGN */
 .pro-stat-card {
   position: relative !important;
-  border-radius: 20px !important;
+  border-radius: 22px !important;
   padding: 22px 24px !important;
-  background: rgba(13, 19, 35, 0.75) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: linear-gradient(145deg, rgba(16, 23, 42, 0.82) 0%, rgba(9, 14, 28, 0.94) 100%) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.45) !important;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 14px 35px -6px rgba(0, 0, 0, 0.5) !important;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
-  min-height: 155px !important;
+  min-height: 140px !important;
 }
 
+.pro-stat-card::before {
+  content: '' !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent) !important;
+  opacity: 0.8 !important;
+}
+
+.pro-stat-card::after {
+  content: '' !important;
+  position: absolute !important;
+  top: -30px !important;
+  right: -30px !important;
+  width: 100px !important;
+  height: 100px !important;
+  border-radius: 50% !important;
+  filter: blur(40px) !important;
+  opacity: 0.16 !important;
+  pointer-events: none !important;
+  transition: opacity 0.3s ease !important;
+}
+
+.stat-emerald::after { background: #00f59b !important; }
+.stat-violet::after { background: #a855f7 !important; }
+.stat-cyan::after { background: #00d2ff !important; }
+.stat-amber::after { background: #f59e0b !important; }
+
 .pro-stat-card:hover {
-  transform: translateY(-4px) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 18px 45px -8px rgba(0, 0, 0, 0.6) !important;
+  transform: translateY(-5px) !important;
+  box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.7) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.pro-stat-card:hover::after {
+  opacity: 0.3 !important;
 }
 
 .pro-stat-top {
@@ -3692,46 +3726,58 @@ body::before {
 }
 
 .pro-stat-icon-wrapper {
-  width: 44px !important;
-  height: 44px !important;
-  border-radius: 12px !important;
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 14px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
+  transition: transform 0.3s ease !important;
+}
+
+.pro-stat-card:hover .pro-stat-icon-wrapper {
+  transform: scale(1.08) rotate(3deg) !important;
 }
 
 .pro-stat-badge {
-  font-size: 0.68rem !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 850 !important;
+  letter-spacing: 0.9px !important;
   text-transform: uppercase !important;
-  padding: 4px 10px !important;
+  padding: 4px 12px !important;
   border-radius: 20px !important;
   border: 1px solid transparent !important;
 }
 
 .pro-stat-val {
-  font-size: 2.3rem !important;
+  font-size: 2.5rem !important;
   font-weight: 950 !important;
-  letter-spacing: -1.2px !important;
-  line-height: 1.1 !important;
-  margin-bottom: 4px !important;
+  letter-spacing: -1.5px !important;
+  line-height: 1 !important;
+  margin-bottom: 6px !important;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+}
+
+.pro-stat-unit {
+  font-size: 1.05rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.3px !important;
+  opacity: 0.85 !important;
 }
 
 .pro-stat-label {
-  font-size: 0.82rem !important;
-  font-weight: 600 !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
   color: #94a3b8 !important;
+  letter-spacing: 0.2px !important;
 }
 
 .pro-stat-foot {
-  font-size: 0.72rem !important;
-  font-weight: 700 !important;
-  margin-top: 10px !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
+  display: none !important;
 }
 
 /* Color theme variations */
