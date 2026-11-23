@@ -827,32 +827,36 @@
 
     // 6. Interactive Digital Teacher Pointer towards formula
     if (lookX && lookY) {
-      const angleToTarget = Math.atan2(lookY - y, lookX - x);
-      const stickLen = 30;
-      const startX = Math.cos(angleToTarget) * 20;
-      const startY = Math.sin(angleToTarget) * 20;
-      const endX = startX + Math.cos(angleToTarget) * stickLen;
-      const endY = startY + Math.sin(angleToTarget) * stickLen;
+      const isCompact = (scale < 0.8);
+      // On mobile / compact scale, omit stick or keep it 0 so it never crosses across text or cards
+      const stickLen = isCompact ? 0 : 30;
+      if (stickLen > 0) {
+        const angleToTarget = Math.atan2(lookY - y, lookX - x);
+        const startX = Math.cos(angleToTarget) * 20;
+        const startY = Math.sin(angleToTarget) * 20;
+        const endX = startX + Math.cos(angleToTarget) * stickLen;
+        const endY = startY + Math.sin(angleToTarget) * stickLen;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.lineTo(endX, endY);
-      ctx.lineWidth = 2.8;
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineCap = 'round';
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 10;
-      ctx.stroke();
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 10;
+        ctx.stroke();
 
-      // Glowing tip sparkle particle
-      ctx.beginPath();
-      ctx.arc(endX, endY, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 8;
-      ctx.fill();
-      ctx.restore();
+        // Glowing tip sparkle particle
+        ctx.beginPath();
+        ctx.arc(endX, endY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 8;
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.restore();
@@ -1630,9 +1634,9 @@
   function drawEquationBoard(ctx, step, w, h, progress) {
     ctx.save();
     const isMobile = w < 520;
-    const leftX = isMobile ? 12 : 75;
-    const cardW = isMobile ? (w - 24) : Math.min(w - 140, 720);
-    const redMarginX = isMobile ? 6 : 55;
+    const leftX = isMobile ? 10 : 75;
+    const cardW = isMobile ? (w - 20) : Math.min(w - 140, 720);
+    const redMarginX = isMobile ? 5 : 55;
 
     // 1. Math notebook paper background
     ctx.fillStyle = '#f8fafc';
@@ -1658,34 +1662,51 @@
 
     // 2. Header Badge
     const badgeText = step.subject ? `📚 ${step.subject.toUpperCase()}` : '📐 MATEMATIK MASALA YECHIMI';
-    ctx.font = isMobile ? 'bold 11px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
-    const bW = ctx.measureText(badgeText).width + (isMobile ? 18 : 24);
+    ctx.font = isMobile ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
+    const bW = Math.min(ctx.measureText(badgeText).width + (isMobile ? 14 : 24), isMobile ? w - 60 : 320);
     ctx.fillStyle = 'rgba(99, 102, 241, 0.12)';
     ctx.beginPath();
-    ctx.roundRect(leftX, isMobile ? 12 : 20, bW, isMobile ? 22 : 26, 6);
+    ctx.roundRect(leftX, isMobile ? 10 : 20, bW, isMobile ? 20 : 26, 6);
     ctx.fill();
     ctx.strokeStyle = 'rgba(99, 102, 241, 0.35)';
     ctx.stroke();
     ctx.fillStyle = '#4f46e5';
-    ctx.fillText(badgeText, leftX + 9, isMobile ? 27 : 37);
+    ctx.fillText(badgeText, leftX + (isMobile ? 6 : 9), isMobile ? 24 : 37);
 
-    // Step Title
+    // Step Title (Adaptive font & safe truncation so it never touches top-right mascot)
     const stepTitle = step.stepTitle || step.title || '';
     if (stepTitle) {
-      ctx.font = isMobile ? 'bold 14px Inter, sans-serif' : 'bold 18px Inter, sans-serif';
+      const maxTitleW = isMobile ? (w - 65) : (cardW - 10);
+      let tFontSize = isMobile ? 13 : 18;
+      ctx.font = `bold ${tFontSize}px Inter, sans-serif`;
+      let titleMeasured = ctx.measureText(stepTitle).width;
+      let displayTitle = stepTitle;
+
+      if (titleMeasured > maxTitleW) {
+        if (isMobile) {
+          tFontSize = Math.max(10.5, Math.floor(tFontSize * (maxTitleW / titleMeasured)));
+          ctx.font = `bold ${tFontSize}px Inter, sans-serif`;
+        }
+        while (displayTitle.length > 3 && ctx.measureText(displayTitle + '...').width > maxTitleW) {
+          displayTitle = displayTitle.slice(0, -1);
+        }
+        if (displayTitle.length < stepTitle.length) {
+          displayTitle += '...';
+        }
+      }
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(stepTitle, leftX, isMobile ? 56 : 72);
+      ctx.fillText(displayTitle, leftX, isMobile ? 48 : 72);
     }
 
     // 3. Render Equation Lines
     const lines = step.lines || [];
     const totalLines = lines.length;
-    const startY = isMobile ? 74 : 96;
-    const lineSpacing = totalLines > 4 ? Math.max(32, Math.floor((h - 130) / totalLines)) : isMobile ? 46 : 54;
-    const cardH = totalLines > 4 ? (isMobile ? 30 : 36) : (isMobile ? 38 : 44);
+    const startY = isMobile ? 66 : 96;
+    const lineSpacing = totalLines > 4 ? Math.max(30, Math.floor((h - 120) / totalLines)) : (isMobile ? 42 : 54);
+    const cardH = totalLines > 4 ? (isMobile ? 28 : 36) : (isMobile ? 36 : 44);
 
     let activeLineY = startY;
-    let activeLineRight = 360;
+    let activeLineRight = leftX + cardW;
 
     lines.forEach((rawLine, idx) => {
       const lineThreshold = (idx * 0.25) / Math.max(1, totalLines);
@@ -1698,7 +1719,7 @@
       } : rawLine;
 
       const y = startY + idx * lineSpacing;
-      activeLineY = y + 20;
+      activeLineY = y + 18;
       activeLineRight = leftX + cardW;
 
       ctx.save();
@@ -1735,23 +1756,30 @@
       }
 
       // Label Pill
-      let textOffset = isMobile ? (leftX + 10) : 95;
+      let textOffset = isMobile ? (leftX + 8) : 95;
       if (line.label) {
-        ctx.font = isMobile ? 'bold 10px Inter, sans-serif' : (totalLines > 4 ? 'bold 11px Inter, sans-serif' : 'bold 12px Inter, sans-serif');
-        const lblW = ctx.measureText(line.label).width + (isMobile ? 10 : 16);
+        let labelText = line.label;
+        if (isMobile && w < 440) {
+          if (/sizning|variant/i.test(labelText)) labelText = "Sizniki:";
+          else if (/xulosa|to'g'ri/i.test(labelText)) labelText = "To'g'ri:";
+          else if (/masala|shart/i.test(labelText)) labelText = "Shart:";
+          else if (/taqqos/i.test(labelText)) labelText = "Taqqos:";
+        }
+        ctx.font = isMobile ? 'bold 9.5px Inter, sans-serif' : (totalLines > 4 ? 'bold 11px Inter, sans-serif' : 'bold 12px Inter, sans-serif');
+        const lblW = ctx.measureText(labelText).width + (isMobile ? 8 : 16);
         ctx.beginPath();
-        const pillLeft = leftX + (isMobile ? 6 : 12);
-        ctx.roundRect(pillLeft, y + (totalLines > 4 ? -2 : 1), lblW, totalLines > 4 ? 20 : (isMobile ? 22 : 24), 5);
+        const pillLeft = leftX + (isMobile ? 5 : 12);
+        ctx.roundRect(pillLeft, y + (totalLines > 4 ? -2 : 1), lblW, totalLines > 4 ? 20 : (isMobile ? 20 : 24), 5);
         ctx.fillStyle = isWrong ? 'rgba(239, 68, 68, 0.22)' : isRes ? 'rgba(16, 185, 129, 0.25)' : line.highlight ? 'rgba(14, 165, 233, 0.2)' : 'rgba(241, 245, 249, 0.95)';
         ctx.fill();
         ctx.fillStyle = isWrong ? '#b91c1c' : isRes ? '#047857' : line.highlight ? '#0369a1' : '#475569';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(line.label, pillLeft + lblW / 2, y + (totalLines > 4 ? 9 : 12));
-        textOffset = isMobile ? (pillLeft + lblW + 8) : Math.max(190, pillLeft + lblW + 14);
+        ctx.fillText(labelText, pillLeft + lblW / 2, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)));
+        textOffset = pillLeft + lblW + (isMobile ? 6 : 14);
       }
 
-      // Math Equation Text with Smooth Handwriting Reveal (Always readable)
+      // Math Equation Text with Smooth Handwriting Reveal (Adaptive scale & safe clipping)
       const fullText = line.text || '';
       const lineDuration = 0.75 / Math.max(1, totalLines);
       const lineStart = lineThreshold;
@@ -1762,7 +1790,6 @@
       let textColor = isWrong ? '#991b1b' : isRes ? '#065f46' : '#0f172a';
 
       if (progress < lineStart) {
-        // Line not reached yet by writing cursor: show in soft preview ink so board is never empty
         textColor = isWrong ? 'rgba(185, 28, 28, 0.45)' : 'rgba(71, 85, 105, 0.45)';
       } else if (progress < lineEnd) {
         const localT = (progress - lineStart) / Math.max(0.01, (lineEnd - lineStart));
@@ -1772,25 +1799,53 @@
         playChalkTick();
       }
 
-      ctx.font = isMobile 
-        ? (totalLines > 4 ? 'bold 12px "Inter", "Courier New", monospace' : 'bold 13.5px "Inter", "Courier New", monospace')
-        : (totalLines > 4 ? 'bold 15px "Inter", "Courier New", monospace' : 'bold 17px "Inter", "Courier New", monospace');
+      // Available width inside this card for text:
+      const cardRight = leftX + cardW;
+      const availW = Math.max(30, cardRight - textOffset - (isMobile ? 8 : 14));
+
+      // Dynamic Font Scaling: text will NEVER cross card border
+      const baseFontSize = isMobile 
+        ? (totalLines > 4 ? 11 : 12.5) 
+        : (totalLines > 4 ? 14.5 : 16.5);
+      
+      let curFontSize = baseFontSize;
+      ctx.font = `bold ${curFontSize}px "Inter", "Courier New", monospace`;
+      let textMeasured = ctx.measureText(displayText).width;
+
+      if (textMeasured > availW) {
+        const scaledSize = Math.max(9.0, Math.floor(baseFontSize * (availW / textMeasured)));
+        curFontSize = scaledSize;
+        ctx.font = `bold ${curFontSize}px "Inter", "Courier New", monospace`;
+        textMeasured = ctx.measureText(displayText).width;
+
+        if (textMeasured > availW) {
+          while (displayText.length > 3 && ctx.measureText(displayText + '...').width > availW) {
+            displayText = displayText.slice(0, -1);
+          }
+          if (displayText.length < fullText.length) {
+            displayText += '...';
+          }
+        }
+      }
+
       ctx.fillStyle = textColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(displayText, textOffset, y + (totalLines > 4 ? 9 : 12));
+      ctx.fillText(displayText, textOffset, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)));
 
       // Handwriting chalk dot cursor
-      if (isWriting && displayText.length > 0) {
+      if (isWriting && displayText.length > 0 && !displayText.endsWith('...')) {
         const txtW = ctx.measureText(displayText).width;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(textOffset + txtW + 3, y + (totalLines > 4 ? 9 : 12), isMobile ? 2.5 : 3, 0, Math.PI * 2);
-        ctx.fillStyle = isWrong ? '#ef4444' : isRes ? '#10b981' : '#0284c7';
-        ctx.shadowColor = isWrong ? '#ef4444' : isRes ? '#10b981' : '#38bdf8';
-        ctx.shadowBlur = 6;
-        ctx.fill();
-        ctx.restore();
+        if (textOffset + txtW + 6 < cardRight) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(textOffset + txtW + 3, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)), isMobile ? 2 : 3, 0, Math.PI * 2);
+          ctx.fillStyle = isWrong ? '#ef4444' : isRes ? '#10b981' : '#0284c7';
+          ctx.shadowColor = isWrong ? '#ef4444' : isRes ? '#10b981' : '#38bdf8';
+          ctx.shadowBlur = 6;
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       ctx.restore();
@@ -1798,38 +1853,52 @@
 
     // 4. Result Box Banner
     if (step.resultBox && progress > 0.6) {
-      const resY = startY + totalLines * lineSpacing + (isMobile ? 8 : 12);
+      const resY = startY + totalLines * lineSpacing + (isMobile ? 6 : 12);
       const resW = cardW;
       const resProgress = Math.min(1, (progress - 0.6) / 0.3);
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(leftX, resY, resW, isMobile ? 40 : 48, 12);
+      ctx.roundRect(leftX, resY, resW, isMobile ? 36 : 46, 12);
       ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
       ctx.fill();
-      ctx.lineWidth = isMobile ? 1.8 : 2.4;
+      ctx.lineWidth = isMobile ? 1.6 : 2.4;
       ctx.strokeStyle = '#10b981';
       ctx.shadowColor = 'rgba(16, 185, 129, 0.4)';
       ctx.shadowBlur = 10;
       ctx.stroke();
 
-      ctx.font = isMobile ? 'bold 13.5px Inter, sans-serif' : 'bold 18px Inter, sans-serif';
+      const cleanResText = step.resultBox.startsWith('🎯') ? step.resultBox : `🎯 ${step.resultBox}`;
+      const visibleResChars = Math.floor(cleanResText.length * resProgress);
+      let displayRes = cleanResText.slice(0, visibleResChars);
+
+      const maxResAvailW = resW - (isMobile ? 16 : 30);
+      let resFontSize = isMobile ? 12 : 17;
+      ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
+      let resMeasured = ctx.measureText(displayRes).width;
+      if (resMeasured > maxResAvailW) {
+        resFontSize = Math.max(9.5, Math.floor(resFontSize * (maxResAvailW / resMeasured)));
+        ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
+        while (displayRes.length > 4 && ctx.measureText(displayRes + '...').width > maxResAvailW) {
+          displayRes = displayRes.slice(0, -1);
+        }
+        if (displayRes.length < cleanResText.length) displayRes += '...';
+      }
+
       ctx.fillStyle = '#047857';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const cleanResText = step.resultBox.startsWith('🎯') ? step.resultBox : `🎯 ${step.resultBox}`;
-      const visibleResChars = Math.floor(cleanResText.length * resProgress);
-      ctx.fillText(cleanResText.slice(0, visibleResChars), leftX + resW / 2, resY + (isMobile ? 20 : 24));
+      ctx.fillText(displayRes, leftX + resW / 2, resY + (isMobile ? 18 : 23));
       ctx.restore();
 
-      activeLineY = resY + 24;
+      activeLineY = resY + (isMobile ? 18 : 24);
     }
 
-    // 5. Mascot floats to active step line and points laser stick
+    // 5. Mascot floats to safe area and looks at active step line
     if (isMobile) {
-      state.mascot.targetX = w - 36;
-      state.mascot.targetY = 38;
-      state.mascot.lookX = leftX + 60;
+      state.mascot.targetX = Math.max(w - 24, leftX + cardW - 6);
+      state.mascot.targetY = 22;
+      state.mascot.lookX = leftX + 40;
       state.mascot.lookY = activeLineY;
     } else {
       state.mascot.targetX = Math.min(w - 65, activeLineRight + 45);
@@ -1845,10 +1914,10 @@
   function drawConceptBoard(ctx, step, w, h, progress) {
     ctx.save();
     const isMobile = w < 520;
-    const leftX = isMobile ? 12 : 45;
-    const cardW = isMobile ? (w - 24) : Math.min(w - 160, 580);
-    const startY = isMobile ? 74 : 88;
-    const cardH = isMobile ? 58 : 68;
+    const leftX = isMobile ? 10 : 45;
+    const cardW = isMobile ? (w - 20) : Math.min(w - 160, 580);
+    const startY = isMobile ? 68 : 88;
+    const cardH = isMobile ? 54 : 68;
 
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
@@ -1862,14 +1931,23 @@
     ctx.stroke();
 
     // Header Title
-    ctx.font = isMobile ? 'bold 11px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
+    ctx.font = isMobile ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
     ctx.fillStyle = '#6366f1';
-    ctx.fillText('💡 ILMIY TUSHUNCHA VA QOIDA', leftX, isMobile ? 26 : 32);
+    ctx.fillText('💡 ILMIY TUSHUNCHA VA QOIDA', leftX, isMobile ? 24 : 32);
 
     if (step.stepTitle) {
-      ctx.font = isMobile ? 'bold 14px Inter, sans-serif' : 'bold 18px Inter, sans-serif';
+      const maxCTitleW = isMobile ? (w - 65) : (cardW - 10);
+      let ctFont = isMobile ? 13 : 18;
+      ctx.font = `bold ${ctFont}px Inter, sans-serif`;
+      let cTitle = step.stepTitle;
+      if (ctx.measureText(cTitle).width > maxCTitleW) {
+        while (cTitle.length > 3 && ctx.measureText(cTitle + '...').width > maxCTitleW) {
+          cTitle = cTitle.slice(0, -1);
+        }
+        cTitle += '...';
+      }
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(step.stepTitle, leftX, isMobile ? 52 : 62);
+      ctx.fillText(cTitle, leftX, isMobile ? 48 : 62);
     }
 
     const cards = step.conceptCards || (step.lines ? step.lines.map(l => ({ title: l.label, text: l.text })) : []);
@@ -1879,7 +1957,7 @@
       const thresh = (i + 0.35) / Math.max(1, cards.length);
       if (progress < thresh && progress < 0.95) return;
 
-      const y = startY + i * (cardH + (isMobile ? 10 : 14));
+      const y = startY + i * (cardH + (isMobile ? 8 : 14));
       activeCardY = y + cardH / 2;
 
       ctx.save();
@@ -1891,19 +1969,38 @@
       ctx.strokeStyle = i === 0 ? 'rgba(99, 102, 241, 0.4)' : 'rgba(14, 165, 233, 0.4)';
       ctx.stroke();
 
-      ctx.font = isMobile ? 'bold 12.5px Inter, sans-serif' : 'bold 14px Inter, sans-serif';
+      const maxCardTextW = cardW - 24;
+      ctx.font = isMobile ? 'bold 12px Inter, sans-serif' : 'bold 14px Inter, sans-serif';
       ctx.fillStyle = i === 0 ? '#4f46e5' : '#0284c7';
-      ctx.fillText(card.title || `Qoida ${i + 1}`, leftX + 14, y + (isMobile ? 18 : 24));
+      let cardTitle = card.title || `Qoida ${i + 1}`;
+      if (ctx.measureText(cardTitle).width > maxCardTextW) {
+        while (cardTitle.length > 3 && ctx.measureText(cardTitle + '...').width > maxCardTextW) {
+          cardTitle = cardTitle.slice(0, -1);
+        }
+        cardTitle += '...';
+      }
+      ctx.fillText(cardTitle, leftX + 12, y + (isMobile ? 16 : 24));
 
-      ctx.font = isMobile ? '500 12.5px Inter, sans-serif' : '500 15px Inter, sans-serif';
+      let cardText = card.text || '';
+      let cFont = isMobile ? 11 : 14.5;
+      ctx.font = `500 ${cFont}px Inter, sans-serif`;
+      let ctW = ctx.measureText(cardText).width;
+      if (ctW > maxCardTextW) {
+        cFont = Math.max(9.0, Math.floor(cFont * (maxCardTextW / ctW)));
+        ctx.font = `500 ${cFont}px Inter, sans-serif`;
+        while (cardText.length > 3 && ctx.measureText(cardText + '...').width > maxCardTextW) {
+          cardText = cardText.slice(0, -1);
+        }
+        if (cardText.length < (card.text || '').length) cardText += '...';
+      }
       ctx.fillStyle = '#334155';
-      ctx.fillText(card.text || '', leftX + 14, y + (isMobile ? 38 : 48));
+      ctx.fillText(cardText, leftX + 12, y + (isMobile ? 36 : 48));
       ctx.restore();
     });
 
     if (isMobile) {
-      state.mascot.targetX = w - 36;
-      state.mascot.targetY = 38;
+      state.mascot.targetX = Math.max(w - 24, leftX + cardW - 6);
+      state.mascot.targetY = 22;
     } else {
       state.mascot.targetX = Math.min(w - 65, cardW + 80);
       state.mascot.targetY = Math.min(h - 75, activeCardY);
@@ -1977,7 +2074,7 @@
       m.isBlinking,
       m.companionAngle,
       instantVoiceVolume,
-      w < 520 ? 0.72 : 1.0
+      w < 520 ? 0.58 : 1.0
     );
   }
 
