@@ -34,7 +34,7 @@ module.exports = async (req, res, next) => {
       email: decoded.email || 'user@edubot.uz',
       role: decoded.role || 'student',
       xp: 0,
-      streak: 1,
+      streak: 0,
       subscription: { plan: 'FREE' },
       xpHistory: []
     };

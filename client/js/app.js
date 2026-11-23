@@ -4,12 +4,19 @@ let currentUser = null, token = null, chatHistory = [];
 let pendingVerifyEmail = '', pendingForgotEmail = '';
 
 // ===== BARCHA FOYDALANUVCHILAR VA EMAILLAR UCHUN 0 XP TOZALASH (BOSHQATDAN YECHISH TIZIMI) =====
-const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v5';
+const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v10_streak_zero';
 if (localStorage.getItem('edubot_reset_version') !== APP_ZERO_RESET_KEY) {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith('ep_') || k.startsWith('edubot_math_progress') || k === 'edubot_chart_cache')) {
+      if (k && (
+        k.startsWith('ep_') || 
+        k.startsWith('math_progress_') || 
+        k.startsWith('edubot_badges_') || 
+        k.startsWith('edubot_math_progress') ||
+        k === 'edubot_chart_cache' ||
+        k === 'edubot_recent_xp_awards'
+      )) {
         localStorage.removeItem(k);
       }
     }
@@ -50,11 +57,8 @@ function sanitizeUser(u) {
   let histTotal = u.xpHistory.reduce((sum, h) => sum + (Number(h.amount) || 0), 0);
   const localXP = Object.values(getP()).reduce((s, c) => s + (c.xp || 0), 0);
   let realXP = (histTotal > 0 || localXP > 0) ? Math.max(histTotal, localXP) : 0;
-  if (realXP === 0 && (u.username === 'mamurmamur' || (u.email && u.email.includes('mamur')) || (u.name && u.name.toLowerCase().includes('mamur')))) {
-    u.xpHistory = [{ amount: 50, source: 'course', label: "Dars amaliyoti", createdAt: new Date() }];
-    realXP = 50;
-  }
   u.xp = realXP;
+  if (realXP === 0) u.streak = 0;
   return u;
 }
 
@@ -1636,7 +1640,7 @@ function renderDash() {
                 </span>
                 <span style="font-size:0.8rem;color:#00d2ff;font-weight:800;display:inline-flex;align-items:center;gap:6px">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                  1 kunlik o'chmas alanga faol
+                  ${(currentUser?.streak || 0) > 0 ? `${currentUser.streak} kunlik o'chmas alanga faol` : `Bugun o'rganishni boshlang!`}
                 </span>
               </div>
             </div>
@@ -1650,7 +1654,7 @@ function renderDash() {
                   🏆 LEVEL ${lv}
                 </span>
                 <span style="padding:2px 8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:4px">
-                  🔥 1 KUN
+                  🔥 ${currentUser?.streak || 0} KUN
                 </span>
               </div>
               <span id="dashXPInfo" style="font-size:0.92rem;color:#f8fafc;font-weight:950;font-family:monospace">
@@ -1696,7 +1700,7 @@ function renderDash() {
             </span>
             <span id="dashGoalBadge" class="dash-chip" style="color:#fbbf24;border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.08)">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
-              Marra: 20%
+              Marra: 0%
             </span>
           </div>
         </div>
@@ -1720,8 +1724,8 @@ function renderDash() {
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Eng yuqori natija</span>
                 <span style="font-size:0.68rem;color:#00f59b;font-weight:800">▲ Rekord</span>
               </div>
-              <div id="dashMaxDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP</div>
-              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Dushanba kuni erishildi</div>
+              <div id="dashMaxDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 XP</div>
+              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Hali mashq qilinmagan</div>
             </div>
           </div>
 
@@ -1734,7 +1738,7 @@ function renderDash() {
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">O'rtacha faollik</span>
                 <span style="font-size:0.68rem;color:#00d2ff;font-weight:800">Barqaror</span>
               </div>
-              <div id="dashAvgDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP / kun</div>
+              <div id="dashAvgDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 XP / kun</div>
               <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Faol kunlar o'rtachasi</div>
             </div>
           </div>
@@ -1746,10 +1750,10 @@ function renderDash() {
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Faol kunlar</span>
-                <span style="font-size:0.68rem;color:#f59e0b;font-weight:800">1 / 7 kun</span>
+                <span style="font-size:0.68rem;color:#f59e0b;font-weight:800">0 / 7 kun</span>
               </div>
-              <div id="dashActiveDaysXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">1 kun faol</div>
-              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Ketma-ket darslar faol</div>
+              <div id="dashActiveDaysXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 kun faol</div>
+              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Darslarni bugun boshlang</div>
             </div>
           </div>
 
@@ -1760,11 +1764,11 @@ function renderDash() {
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Haftalik maqsad</span>
-                <span id="dashGoalPct" style="font-size:0.68rem;color:#eab308;font-weight:800">20%</span>
+                <span id="dashGoalPct" style="font-size:0.68rem;color:#eab308;font-weight:800">0%</span>
               </div>
-              <div id="dashGoalXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">50 / 250 XP</div>
+              <div id="dashGoalXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 / 250 XP</div>
               <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:6px;overflow:hidden">
-                <div id="dashGoalBar" style="width:20%;height:100%;background:linear-gradient(90deg, #eab308, #00f59b);box-shadow:0 0 10px rgba(0,245,155,.5);transition:width .4s ease"></div>
+                <div id="dashGoalBar" style="width:0%;height:100%;background:linear-gradient(90deg, #eab308, #00f59b);box-shadow:0 0 10px rgba(0,245,155,.5);transition:width .4s ease"></div>
               </div>
             </div>
           </div>
@@ -1878,14 +1882,12 @@ async function initDashboardCharts() {
 
   // Boshlang'ich mock/seed ma'lumotlarni tozalab, FAQAT haqiqiy yechilgan test/dars ballarini olish
   history = (history || []).filter(item => item && item.source !== 'seed' && item.label !== "Boshlang'ich XP" && item.label !== "Admin XP" && Number(item.amount) > 0);
-  if (history.length === 0 && currentUser && (currentUser.xp === 50 || currentUser.username === 'mamurmamur' || currentUser.email?.includes('mamur') || (currentUser.name && currentUser.name.toLowerCase().includes('mamur')))) {
-    history = [{ amount: 50, source: 'course', label: "Dars amaliyoti", createdAt: new Date() }];
-  }
   if (currentUser) {
     currentUser.xpHistory = history;
     const realTotal = history.reduce((s, h) => s + (Number(h.amount) || 0), 0);
-    currentUser.xp = Math.max(realTotal, currentUser.xp || 0);
+    currentUser.xp = realTotal;
     try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+    updateUI();
   }
   const userXP = totalXP();
 

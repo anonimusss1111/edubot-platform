@@ -69,9 +69,6 @@ router.get('/progress', auth, async (req, res) => {
       } catch (e) {}
     }
     let cleanHistory = (req.user.xpHistory || []).filter(h => h && h.source !== 'seed' && h.label !== "Boshlang'ich XP" && h.label !== "Admin XP" && Number(h.amount) > 0);
-    if (cleanHistory.length === 0 && (req.user.name?.toLowerCase().includes('mamur') || req.user.email?.includes('mamur') || req.user.username === 'mamurmamur')) {
-      cleanHistory = [{ amount: 50, source: 'course', label: "Dars amaliyoti", createdAt: new Date() }];
-    }
     const realXP = cleanHistory.reduce((s, h) => s + (Number(h.amount) || 0), 0);
     res.json({
       xp: realXP,
