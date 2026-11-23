@@ -1604,11 +1604,12 @@ function renderDash() {
     <!-- COMMAND CENTER: XP ANALYTICS & STATS (PRO FULL WIDTH) -->
     <div style="margin-bottom:32px">
       <div class="pro-hero-card" style="padding:28px 30px !important">
-        <!-- COMMAND BAR HEADER -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
-          <div style="display:flex;align-items:center;gap:14px">
-            <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,rgba(0,255,136,0.18),rgba(6,182,212,0.12));border:1px solid rgba(0,255,136,0.3);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px rgba(0,255,136,0.15)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        
+        <!-- TOP LEVEL & MONITORING ROW -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,rgba(0,255,136,0.2),rgba(6,182,212,0.15));border:1px solid rgba(0,255,136,0.35);display:flex;align-items:center;justify-content:center;box-shadow:0 0 25px rgba(0,255,136,0.2)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="20" x2="18" y2="10"/>
                 <line x1="12" y1="20" x2="12" y2="4"/>
                 <line x1="6" y1="20" x2="6" y2="14"/>
@@ -1617,82 +1618,135 @@ function renderDash() {
             </div>
             <div>
               <div style="display:flex;align-items:center;gap:10px">
-                <h2 id="chartTitleText" style="margin:0;font-size:1.25rem;font-weight:900;letter-spacing:-0.4px;color:#f8fafc">
-                  Haftalik Real Natijalar
+                <h2 id="chartTitleText" style="margin:0;font-size:1.3rem;font-weight:950;letter-spacing:-0.4px;color:#f8fafc">
+                  Haftalik Natijalar & Faollik Tahlili
                 </h2>
-                <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);border-radius:12px;font-size:0.7rem;font-weight:800;color:#00ff88">
+                <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);border-radius:12px;font-size:0.72rem;font-weight:800;color:#00ff88">
                   <span style="width:6px;height:6px;border-radius:50%;background:#00ff88;box-shadow:0 0 8px #00ff88"></span> Real-vaqt
                 </span>
               </div>
-              <p style="margin:3px 0 0;font-size:0.8rem;color:#94a3b8;font-weight:500">
-                Kunlik darslar, mashqlar va testlardan to'plangan ballar monitoringi
-              </p>
+              <div style="display:flex;align-items:center;gap:12px;margin-top:4px">
+                <span style="font-size:0.82rem;color:#94a3b8;font-weight:500">
+                  Kunlik darslar, mashqlar va testlardan to'plangan XP dinamikasi
+                </span>
+                <span style="font-size:0.75rem;color:#38bdf8;font-weight:700;display:inline-flex;align-items:center;gap:4px">
+                  🔥 1 kunlik ketma-ketlik faol
+                </span>
+              </div>
             </div>
           </div>
 
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <!-- Mode Switch Pills -->
-            <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.4);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 6px rgba(0,0,0,0.3)">
-              <button id="chartTabDaily" onclick="switchChartMode('daily')" style="padding:7px 16px;border-radius:10px;border:none;background:linear-gradient(135deg,rgba(0,255,136,0.22),rgba(6,182,212,0.16));color:#00ff88;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,255,136,0.2)">
-                ⚡ Kunlik
-              </button>
-              <button id="chartTabTotal" onclick="switchChartMode('total')" style="padding:7px 16px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px">
-                📈 Jami
-              </button>
+          <!-- Level Status Pod -->
+          <div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.22);border-radius:16px;padding:10px 18px;min-width:210px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span id="dashLvl" style="font-size:0.92rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
+                <span>🏆</span> LEVEL ${lv}
+              </span>
+              <span id="dashXPInfo" style="font-size:0.82rem;color:#34d399;font-weight:800">
+                ${xp.toLocaleString()} XP (${xp - prevLvXP} / 500 XP)
+              </span>
             </div>
-
-            <!-- Stats badges -->
-            <div style="display:flex;align-items:center;gap:8px">
-              <span id="dashChartSubBadge" style="font-size:0.78rem;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.05);padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.08)">Bugun: +0 XP</span>
-              <span id="dashWeekXPBadge" style="font-size:0.82rem;font-weight:900;color:#00ff88;background:rgba(0,255,136,.12);padding:6px 16px;border-radius:20px;border:1px solid rgba(0,255,136,.35)">⚡ Jami: ${xp.toLocaleString()} XP</span>
+            <div style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
+              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #06b6d4, #00ff88);box-shadow:0 0 10px rgba(0,255,136,.5);transition:width .4s ease"></div>
             </div>
-
-            <!-- Mini Level Widget -->
-            <div style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);border-radius:14px;padding:8px 14px;min-width:145px">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <div id="dashLvl" style="font-size:0.88rem;font-weight:950;color:#c084fc">LEVEL ${lv}</div>
-                <div id="dashXPInfo" style="font-size:0.75rem;color:#34d399;font-weight:800">${xp.toLocaleString()} XP (${xp - prevLvXP} / 500 XP)</div>
-              </div>
-              <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:6px;overflow:hidden">
-                <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #06b6d4, #00ff88);box-shadow:0 0 8px rgba(0,255,136,.5);transition:width .4s ease"></div>
-              </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:#94a3b8;font-weight:600">
+              <span>Progress: ${progress}%</span>
+              <span>Keyingisiga: ${Math.max(0, nextLvXP - xp)} XP qoldi</span>
             </div>
           </div>
         </div>
 
-        <!-- CANVAS CONTAINER -->
-        <div style="height:280px;width:100%;position:relative;background:radial-gradient(ellipse at top, rgba(20, 30, 60, 0.4) 0%, rgba(6, 10, 22, 0.85) 100%);padding:18px 16px 12px;border-radius:20px;border:1px solid rgba(255,255,255,0.06);box-shadow:inset 0 2px 14px rgba(0,0,0,.4)">
+        <!-- TOOLBAR: CHART VIEWS & HIGHLIGHT BADGES -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <!-- 3 Mode Segmented Control -->
+          <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.45);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 2px 6px rgba(0,0,0,0.3)">
+            <button id="chartTabDaily" onclick="switchChartMode('daily')" style="padding:7px 16px;border-radius:10px;border:none;background:linear-gradient(135deg,rgba(0,255,136,0.22),rgba(6,182,212,0.16));color:#00ff88;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,255,136,0.2)">
+              ⚡ Chiziqli
+            </button>
+            <button id="chartTabBars" onclick="switchChartMode('bar')" style="padding:7px 16px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px">
+              📊 Ustunli (Bar)
+            </button>
+            <button id="chartTabTotal" onclick="switchChartMode('total')" style="padding:7px 16px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-weight:800;font-size:0.78rem;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px">
+              📈 Jami O'sish
+            </button>
+          </div>
+
+          <!-- Quick badges on the right -->
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span id="dashChartSubBadge" style="font-size:0.78rem;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.05);padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.08);display:inline-flex;align-items:center;gap:6px">
+              <span style="width:6px;height:6px;border-radius:50%;background:#38bdf8"></span> Bugun: +0 XP
+            </span>
+            <span id="dashWeekXPBadge" style="font-size:0.82rem;font-weight:900;color:#00ff88;background:rgba(0,255,136,.12);padding:6px 16px;border-radius:20px;border:1px solid rgba(0,255,136,.35);display:inline-flex;align-items:center;gap:6px">
+              ⚡ Bu hafta: +0 XP
+            </span>
+            <span id="dashGoalBadge" style="font-size:0.78rem;font-weight:800;color:#fbbf24;background:rgba(251,191,36,.1);padding:6px 14px;border-radius:20px;border:1px solid rgba(251,191,36,.25);display:inline-flex;align-items:center;gap:6px">
+              🎯 Marra: 20%
+            </span>
+          </div>
+        </div>
+
+        <!-- CANVAS CONTAINER WITH CYBER MESH -->
+        <div class="dash-chart-canvas-box">
           <canvas id="xpChart"></canvas>
         </div>
 
         <!-- BOTTOM PRO INSIGHT METRICS -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;margin-top:16px">
-          <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px">
-            <div style="width:36px;height:36px;border-radius:10px;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.25);color:#00ff88;display:flex;align-items:center;justify-content:center;font-size:1.05rem">⚡</div>
-            <div>
-              <div style="font-size:0.72rem;color:#94a3b8;font-weight:600">Eng yuqori kunlik</div>
-              <div id="dashMaxDailyXP" style="font-size:1rem;color:#f8fafc;font-weight:900">0 XP</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;margin-top:18px">
+          <div class="dash-insight-card">
+            <div class="dash-insight-icon-box" style="background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);color:#00ff88;box-shadow:0 0 15px rgba(0,255,136,0.15)">
+              ⚡
+            </div>
+            <div style="flex:1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Eng yuqori natija</span>
+                <span style="font-size:0.68rem;color:#00ff88;font-weight:700">▲ Rekord</span>
+              </div>
+              <div id="dashMaxDailyXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP</div>
+              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Dushanba kuni erishildi</div>
             </div>
           </div>
-          <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px">
-            <div style="width:36px;height:36px;border-radius:10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:1.05rem">🎯</div>
-            <div>
-              <div style="font-size:0.72rem;color:#94a3b8;font-weight:600">O'rtacha faollik</div>
-              <div id="dashAvgDailyXP" style="font-size:1rem;color:#f8fafc;font-weight:900">0 XP / kun</div>
+
+          <div class="dash-insight-card">
+            <div class="dash-insight-icon-box" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;box-shadow:0 0 15px rgba(56,189,248,0.15)">
+              🎯
+            </div>
+            <div style="flex:1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">O'rtacha faollik</span>
+                <span style="font-size:0.68rem;color:#38bdf8;font-weight:700">Barqaror</span>
+              </div>
+              <div id="dashAvgDailyXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 XP / kun</div>
+              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Faol kunlar o'rtachasi</div>
             </div>
           </div>
-          <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px">
-            <div style="width:36px;height:36px;border-radius:10px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.25);color:#c084fc;display:flex;align-items:center;justify-content:center;font-size:1.05rem">🔥</div>
-            <div>
-              <div style="font-size:0.72rem;color:#94a3b8;font-weight:600">Faol kunlar</div>
-              <div id="dashActiveDaysXP" style="font-size:1rem;color:#f8fafc;font-weight:900">0 / 7 kun</div>
+
+          <div class="dash-insight-card">
+            <div class="dash-insight-icon-box" style="background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);color:#c084fc;box-shadow:0 0 15px rgba(168,85,247,0.15)">
+              🔥
+            </div>
+            <div style="flex:1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Faol kunlar</span>
+                <span style="font-size:0.68rem;color:#c084fc;font-weight:700">1 / 7 kun</span>
+              </div>
+              <div id="dashActiveDaysXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">1 kun faol</div>
+              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Ketma-ket darslar faol</div>
             </div>
           </div>
-          <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px">
-            <div style="width:36px;height:36px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.25);color:#fbbf24;display:flex;align-items:center;justify-content:center;font-size:1.05rem">🏆</div>
-            <div>
-              <div style="font-size:0.72rem;color:#94a3b8;font-weight:600">Haftalik maqsad</div>
-              <div id="dashGoalXP" style="font-size:1rem;color:#f8fafc;font-weight:900">0 / 250 XP</div>
+
+          <div class="dash-insight-card">
+            <div class="dash-insight-icon-box" style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);color:#fbbf24;box-shadow:0 0 15px rgba(251,191,36,0.15)">
+              🏆
+            </div>
+            <div style="flex:1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Haftalik maqsad</span>
+                <span id="dashGoalPct" style="font-size:0.68rem;color:#fbbf24;font-weight:700">20%</span>
+              </div>
+              <div id="dashGoalXP" style="font-size:1.15rem;color:#f8fafc;font-weight:950;margin-top:2px">50 / 250 XP</div>
+              <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:4px;overflow:hidden">
+                <div id="dashGoalBar" style="width:20%;height:100%;background:linear-gradient(90deg, #fbbf24, #00ff88);box-shadow:0 0 8px rgba(0,255,136,.4);transition:width .4s ease"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1710,23 +1764,36 @@ function switchChartMode(mode) {
   currentChartMode = mode;
   localStorage.setItem('edubot_chart_mode', mode);
   const btnD = document.getElementById('chartTabDaily');
+  const btnB = document.getElementById('chartTabBars');
   const btnT = document.getElementById('chartTabTotal');
-  if (btnD && btnT) {
-    btnD.style.background = mode === 'daily'
-      ? 'linear-gradient(135deg,rgba(0,255,136,0.22),rgba(6,182,212,0.16))'
-      : 'transparent';
-    btnD.style.color = mode === 'daily' ? '#00ff88' : '#94a3b8';
-    btnD.style.boxShadow = mode === 'daily' ? '0 2px 8px rgba(0,255,136,0.2)' : 'none';
+  
+  [btnD, btnB, btnT].forEach(b => {
+    if (b) {
+      b.style.background = 'transparent';
+      b.style.color = '#94a3b8';
+      b.style.boxShadow = 'none';
+    }
+  });
 
-    btnT.style.background = mode === 'total'
-      ? 'linear-gradient(135deg,rgba(56,189,248,0.25),rgba(99,102,241,0.22))'
-      : 'transparent';
-    btnT.style.color = mode === 'total' ? '#38bdf8' : '#94a3b8';
-    btnT.style.boxShadow = mode === 'total' ? '0 2px 8px rgba(56,189,248,0.2)' : 'none';
+  if (mode === 'daily' && btnD) {
+    btnD.style.background = 'linear-gradient(135deg, rgba(0, 255, 136, 0.22), rgba(6, 182, 212, 0.16))';
+    btnD.style.color = '#00ff88';
+    btnD.style.boxShadow = '0 2px 10px rgba(0, 255, 136, 0.25)';
+  } else if (mode === 'bar' && btnB) {
+    btnB.style.background = 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(99, 102, 241, 0.2))';
+    btnB.style.color = '#c084fc';
+    btnB.style.boxShadow = '0 2px 10px rgba(168, 85, 247, 0.25)';
+  } else if (mode === 'total' && btnT) {
+    btnT.style.background = 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(99, 102, 241, 0.22))';
+    btnT.style.color = '#38bdf8';
+    btnT.style.boxShadow = '0 2px 10px rgba(56, 189, 248, 0.25)';
   }
+
   const title = document.getElementById('chartTitleText');
   if (title) {
-    title.textContent = mode === 'daily' ? 'Haftalik Real Natijalar' : 'Haftalik Jami O\'sish Dinamikasi';
+    if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
+    else if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
   }
   initDashboardCharts();
 }
@@ -1863,7 +1930,7 @@ async function initDashboardCharts() {
   const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'daily';
   let chartData = [];
 
-  if (mode === 'daily') {
+  if (mode === 'daily' || mode === 'bar') {
     chartData = [...dailyEarned];
   } else {
     const baseXP = Math.max(0, userXP - thisWeekTotal);
@@ -1877,77 +1944,189 @@ async function initDashboardCharts() {
   // Badge va statistika yozuvini yangilash
   const badgeEl = document.getElementById('dashWeekXPBadge');
   if (badgeEl) {
-    badgeEl.textContent = mode === 'daily'
-      ? `⚡ Bu hafta: +${thisWeekTotal.toLocaleString()} XP`
-      : `⚡ Jami: ${userXP.toLocaleString()} XP`;
+    badgeEl.textContent = `⚡ Bu hafta: +${thisWeekTotal.toLocaleString()} XP`;
   }
   const subBadgeEl = document.getElementById('dashChartSubBadge');
   if (subBadgeEl) {
     const todayXP = dailyEarned[todayIdx] || 0;
-    subBadgeEl.textContent = `Bugun: +${todayXP} XP`;
+    subBadgeEl.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:#38bdf8;display:inline-block"></span> Bugun: +${todayXP} XP`;
   }
   const title = document.getElementById('chartTitleText');
   if (title) {
-    title.textContent = mode === 'daily' ? 'Haftalik Real Natijalar' : 'Haftalik Jami O\'sish Dinamikasi';
+    if (mode === 'daily') title.textContent = 'Haftalik Natijalar (Chiziqli)';
+    else if (mode === 'bar') title.textContent = 'Kunlik XP Ustunlari (Taqqoslash)';
+    else title.textContent = 'Haftalik Jami O\'sish Dinamikasi';
   }
 
   // Bottom metrics calculation
   const maxDaily = Math.max(...dailyEarned, 0);
   const activeDays = dailyEarned.filter(x => x > 0).length;
   const avgDaily = activeDays > 0 ? Math.round(thisWeekTotal / activeDays) : 0;
+  const goalTarget = 250;
+  const goalPct = Math.min(100, Math.round((thisWeekTotal / goalTarget) * 100));
+
   const maxEl = document.getElementById('dashMaxDailyXP');
   if (maxEl) maxEl.textContent = `${maxDaily} XP`;
   const avgEl = document.getElementById('dashAvgDailyXP');
   if (avgEl) avgEl.textContent = `${avgDaily} XP / kun`;
   const actEl = document.getElementById('dashActiveDaysXP');
-  if (actEl) actEl.textContent = `${activeDays} / 7 kun`;
+  if (actEl) actEl.textContent = `${activeDays} kun faol`;
   const goalEl = document.getElementById('dashGoalXP');
-  if (goalEl) goalEl.textContent = `${thisWeekTotal} / 250 XP`;
+  if (goalEl) goalEl.textContent = `${thisWeekTotal} / ${goalTarget} XP`;
+  const goalBar = document.getElementById('dashGoalBar');
+  if (goalBar) goalBar.style.width = `${goalPct}%`;
+  const goalPctEl = document.getElementById('dashGoalPct');
+  if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
+  const goalBadge = document.getElementById('dashGoalBadge');
+  if (goalBadge) goalBadge.innerHTML = `🎯 Marra: ${goalPct}%`;
 
-  // Dynamic canvas vertical gradient
-  const chartHeight = canvas.clientHeight || 280;
-  const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
-  if (mode === 'daily') {
-    gradient.addColorStop(0, 'rgba(0, 255, 136, 0.40)');
-    gradient.addColorStop(0.5, 'rgba(0, 255, 136, 0.12)');
-    gradient.addColorStop(1, 'rgba(0, 255, 136, 0.00)');
+  // Dynamic canvas vertical gradients & datasets
+  const chartHeight = canvas.clientHeight || 300;
+  let chartType = 'line';
+  let datasetConfig = {};
+
+  if (mode === 'bar') {
+    chartType = 'bar';
+    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    barGrad.addColorStop(0, '#00ff88');
+    barGrad.addColorStop(0.4, '#06b6d4');
+    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.45)');
+
+    datasetConfig = {
+      label: 'Kunlik ball',
+      data: chartData,
+      backgroundColor: chartData.map((val) => val > 0 ? barGrad : 'rgba(255, 255, 255, 0.04)'),
+      borderColor: chartData.map((val) => val > 0 ? '#00ff88' : 'rgba(255, 255, 255, 0.08)'),
+      borderWidth: 1.5,
+      borderRadius: 12,
+      borderSkipped: false,
+      maxBarThickness: 44
+    };
+  } else if (mode === 'total') {
+    chartType = 'line';
+    const totalGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    totalGrad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+    totalGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.16)');
+    totalGrad.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
+
+    datasetConfig = {
+      label: 'Jami ball',
+      data: chartData,
+      borderColor: '#38bdf8',
+      backgroundColor: totalGrad,
+      borderWidth: 3.5,
+      tension: 0.38,
+      fill: true,
+      pointRadius: chartData.map((val, idx) => (idx === todayIdx ? 7 : 4)),
+      pointBackgroundColor: chartData.map((val, idx) => (idx === todayIdx ? '#ffffff' : '#1e293b')),
+      pointBorderColor: '#38bdf8',
+      pointBorderWidth: 2.5,
+      pointHoverRadius: 9,
+      pointHoverBackgroundColor: '#ffffff',
+      pointHoverBorderColor: '#38bdf8'
+    };
   } else {
-    gradient.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
-    gradient.addColorStop(0.5, 'rgba(99, 102, 241, 0.15)');
-    gradient.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
+    // daily line
+    chartType = 'line';
+    const dailyGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    dailyGrad.addColorStop(0, 'rgba(0, 255, 136, 0.45)');
+    dailyGrad.addColorStop(0.5, 'rgba(6, 182, 212, 0.14)');
+    dailyGrad.addColorStop(1, 'rgba(0, 255, 136, 0.00)');
+
+    datasetConfig = {
+      label: 'Kunlik ball',
+      data: chartData,
+      borderColor: '#00ff88',
+      backgroundColor: dailyGrad,
+      borderWidth: 3.5,
+      tension: 0.4,
+      fill: true,
+      pointRadius: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 7 : 4)),
+      pointBackgroundColor: chartData.map((val, idx) => {
+        if (val > 0) return '#00ff88';
+        if (idx === todayIdx) return '#ffffff';
+        return '#1e293b';
+      }),
+      pointBorderColor: chartData.map((val, idx) => {
+        if (val > 0) return '#ffffff';
+        if (idx === todayIdx) return '#00ff88';
+        return 'rgba(255, 255, 255, 0.25)';
+      }),
+      pointBorderWidth: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 2.5 : 1.5)),
+      pointHoverRadius: 9,
+      pointHoverBackgroundColor: '#ffffff',
+      pointHoverBorderColor: '#00ff88'
+    };
   }
+
+  // Floating Badge Plugin directly on Canvas
+  const floatingBadgePlugin = {
+    id: 'floatingBadgePlugin',
+    afterDatasetsDraw(chart) {
+      const pctx = chart.ctx;
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data) return;
+
+      meta.data.forEach((element, index) => {
+        const val = chartData[index];
+        if (val > 0) {
+          const pos = element.tooltipPosition();
+          pctx.save();
+
+          const badgeText = `+${val} XP 🚀`;
+          pctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+          const textWidth = pctx.measureText(badgeText).width;
+          const bWidth = textWidth + 18;
+          const bHeight = 22;
+          const bX = Math.round(pos.x - bWidth / 2);
+          const bY = Math.round(pos.y - 32);
+
+          // Neon Glow Shadow
+          pctx.shadowColor = mode === 'bar' ? 'rgba(168, 85, 247, 0.8)' : (mode === 'total' ? 'rgba(56, 189, 248, 0.8)' : 'rgba(0, 255, 136, 0.8)');
+          pctx.shadowBlur = 12;
+
+          // Pill box
+          pctx.fillStyle = 'rgba(8, 14, 28, 0.95)';
+          pctx.strokeStyle = mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88');
+          pctx.lineWidth = 1.5;
+          pctx.beginPath();
+          if (typeof pctx.roundRect === 'function') {
+            pctx.roundRect(bX, bY, bWidth, bHeight, 11);
+          } else {
+            pctx.rect(bX, bY, bWidth, bHeight);
+          }
+          pctx.fill();
+          pctx.stroke();
+
+          // Pointer triangle
+          pctx.beginPath();
+          pctx.moveTo(pos.x - 4, bY + bHeight);
+          pctx.lineTo(pos.x, bY + bHeight + 4);
+          pctx.lineTo(pos.x + 4, bY + bHeight);
+          pctx.fillStyle = mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88');
+          pctx.fill();
+
+          // Pill text
+          pctx.shadowBlur = 0;
+          pctx.fillStyle = '#ffffff';
+          pctx.textAlign = 'center';
+          pctx.textBaseline = 'middle';
+          pctx.fillText(badgeText, pos.x, bY + bHeight / 2);
+
+          pctx.restore();
+        }
+      });
+    }
+  };
 
   try {
     xpChartInstance = new Chart(ctx, {
-      type: 'line',
+      type: chartType,
       data: {
         labels: labels,
-        datasets: [{
-          label: mode === 'daily' ? 'Kunlik ball' : 'Jami ball',
-          data: chartData,
-          borderColor: mode === 'daily' ? '#00ff88' : '#38bdf8',
-          backgroundColor: gradient,
-          borderWidth: 3.5,
-          tension: 0.4,
-          fill: true,
-          pointRadius: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 6.5 : 4)),
-          pointBackgroundColor: chartData.map((val, idx) => {
-            if (val > 0) return mode === 'daily' ? '#00ff88' : '#38bdf8';
-            if (idx === todayIdx) return '#ffffff';
-            return '#1e293b';
-          }),
-          pointBorderColor: chartData.map((val, idx) => {
-            if (val > 0) return '#ffffff';
-            if (idx === todayIdx) return mode === 'daily' ? '#00ff88' : '#38bdf8';
-            return 'rgba(255, 255, 255, 0.25)';
-          }),
-          pointBorderWidth: chartData.map((val, idx) => (val > 0 || idx === todayIdx ? 2.5 : 1.5)),
-          pointHoverRadius: 9,
-          pointHoverBorderWidth: 3,
-          pointHoverBackgroundColor: '#ffffff',
-          pointHoverBorderColor: mode === 'daily' ? '#00ff88' : '#38bdf8'
-        }]
+        datasets: [datasetConfig]
       },
+      plugins: [floatingBadgePlugin],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -1958,9 +2137,9 @@ async function initDashboardCharts() {
             backgroundColor: 'rgba(10, 16, 32, 0.95)',
             titleColor: '#ffffff',
             titleFont: { size: 13, weight: 'bold' },
-            bodyColor: mode === 'daily' ? '#00ff88' : '#38bdf8',
+            bodyColor: mode === 'bar' ? '#c084fc' : (mode === 'total' ? '#38bdf8' : '#00ff88'),
             bodyFont: { size: 13, weight: 'bold' },
-            borderColor: mode === 'daily' ? 'rgba(0, 255, 136, 0.35)' : 'rgba(56, 189, 248, 0.35)',
+            borderColor: mode === 'bar' ? 'rgba(168, 85, 247, 0.4)' : (mode === 'total' ? 'rgba(56, 189, 248, 0.4)' : 'rgba(0, 255, 136, 0.4)'),
             borderWidth: 1.5,
             padding: 12,
             boxPadding: 6,
@@ -1976,9 +2155,9 @@ async function initDashboardCharts() {
               },
               label: (item) => {
                 const val = item.raw;
-                return mode === 'daily'
-                  ? ` ⚡ Kunlik natija: +${val} XP`
-                  : ` 📈 Jami o'sish: ${val.toLocaleString()} XP`;
+                return mode === 'total'
+                  ? ` 📈 Jami o'sish: ${val.toLocaleString()} XP`
+                  : ` ⚡ Kunlik natija: +${val} XP`;
               }
             }
           }
