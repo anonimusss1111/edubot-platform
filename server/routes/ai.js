@@ -335,6 +335,76 @@ Qat'iy talablar:
   }
 });
 
+// ===== SOLVE MISTAKE ON WHITEBOARD WITH DEEP MATHEMATICAL PROOF =====
+router.post('/solve-mistake', async (req, res) => {
+  try {
+    const { question, userAns, correctAns, options, explanation, courseName, lessonName } = req.body;
+    if (!question || !question.trim()) return res.status(400).json({ message: 'Savol matni kiritilmadi' });
+
+    const systemPrompt = `Sen O'zbekistonning eng kuchli, tajribali va nufuzli matematika/fan ustozi (EduBot Whiteboard Ustoz)san.
+O'quvchi test yechishda quyidagi savolda xato qildi:
+Savol: "${question}"
+Variantlar: ${(options || []).join(', ')}
+Talaba tanlagan xato javob: "${userAns || ''}"
+Haqiqiy to'g'ri javob: "${correctAns || ''}"
+Mavzu: "${courseName || ''} — ${lessonName || ''}"
+Mavjud izoh: "${explanation || ''}"
+
+O'quvchining talabi: "Hisoblab bersin, isbotlab bersin, qanaqa qilib ishlanadi, qaysi savol va qaysi javob — hammasini aytib juda daxshat qilib tushuntirsin!"
+
+Sening qat'iy vazifang: Katta o'quvchilarga dars o'tgandek, hech qanday quruq yoki umumiy gaplarsiz, masalani DOSKADA BOSQICHMA-BOSQICH TO'LIQ HISOB-KITOBLARI, ANIQ FORMULALARI VA MATEMATIK ISBOTLARI BILAN YECHIB BERISH!
+
+Doska rejasida aynan 3 ta qadam bo'lishi SHART:
+
+1-qadam (Masala sharti va matematik modellashtirish):
+- lines ichida:
+  1-qator: { label: 'Masala sharti:', text: '...', highlight: true }
+  2-qator: { label: 'Berilgan qiymatlar:', text: '...' }
+  3-qator: { label: 'Asosiy formula / qoida:', text: '...' }
+- speech: Masalaning shartini, qaysi kattaliklar berilganini va qaysi qoida qo'llanishini kattalardek aniq, lo'nda va ravon tushuntir.
+
+2-qadam (Aniq hisoblash, formula va isbot):
+- lines ichida:
+  1-qator: { label: 'Hisoblash formulasi:', text: '...', highlight: true }
+  2-qator: { label: 'Matematik yechim:', text: '... (aniq sonlar, amallar: +, -, *, /, tenglik)' }
+  3-qator: { label: 'Ilmiy isbot:', text: '... (nega aynan shu natija to\\'g\\'ri ekanining isboti)' }
+  4-qator: { label: 'To\\'g\\'ri natija:', text: '${correctAns || ''} ✅', type: 'result' }
+- speech: Barcha hisoblash bosqichlarini og'zaki, dona-dona, formulaga sonlarni qo'yib hisoblagandek ravon tushuntir.
+
+3-qadam (Xato tahlili va yakuniy xulosa):
+- lines ichida:
+  1-qator: { label: 'Sizning javobingiz:', text: '❌ ' + '${userAns || ''}' + ' (Noto\\'g\\'ri tanlov)', type: 'wrong' }
+  2-qator: { label: 'Xato sababi:', text: 'Talaba nega bu variantni belgilab xato qilgani aniq sababi' }
+  3-qator: { label: 'To\\'g\\'ri yechim:', text: '✅ ' + '${correctAns || ''}' + ' (To\\'liq isbotlandi)', type: 'result' }
+- resultBox: 'Javob: ' + '${correctAns || ''}' + ' ✅'
+- speech: Talaba nega adashganini (masalan koordinata bilan masofani adashtirish, xona birliklarini noto'g'ri o'qish, hisoblashdagi xato) va to'g'ri javob nega aynan ${correctAns || ''} ekanini qat'iy isbotlab ber.
+
+Javob FAQAT toza JSON bo'lishi SHART (hech qanday markdown \`\`\`json tegisiz):
+{
+  "title": "${lessonName || 'Masala'}: Aniq hisob va isbot",
+  "subject": "${courseName || 'Matematika'}",
+  "boardType": "equation",
+  "steps": [ ... ]
+}`;
+
+    const raw = await callGroq([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: `"${question}" savolini doskada to'liq hisoblab, formulasi va isboti bilan yechib beradigan JSON rejasini tuz.` }
+    ], 1600, 0.2, 'openai/gpt-oss-120b');
+
+    const jsonText = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    const s = jsonText.indexOf('{');
+    const e = jsonText.lastIndexOf('}') + 1;
+    if (s === -1 || e <= s) throw new Error('AI doska rejasini qaytarmadi');
+    const parsedPlan = JSON.parse(jsonText.slice(s, e));
+    const plan = normalizeWhiteboardPlan(parsedPlan, question);
+    res.json({ success: true, plan });
+  } catch (err) {
+    console.error('Solve mistake AI error:', err.message);
+    res.status(500).json({ message: 'Xato tahlilini yaratishda xatolik: ' + err.message });
+  }
+});
+
 // ===== HIGH-QUALITY UZBEK NEURAL TTS (MadinaNeural & SardorNeural) =====
 function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural') {
   return new Promise((resolve, reject) => {

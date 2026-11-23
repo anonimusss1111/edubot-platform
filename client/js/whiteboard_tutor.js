@@ -3202,6 +3202,14 @@
   window.solveMathLocally = solveMathLocally;
   window.stopWhiteboardSpeech = stopSpeech;
   window.loadWhiteboardLessonDirectly = loadLesson;
+  window.upgradeWhiteboardLesson = function (newLesson) {
+    if (!newLesson || !newLesson.steps || !newLesson.steps.length) return;
+    if (state.activeLesson && state.currentStepIndex === 0) {
+      state.activeLesson = newLesson;
+      const titleEl = document.getElementById('whiteboardLessonTitle');
+      if (titleEl && newLesson.title) titleEl.innerText = newLesson.title;
+    }
+  };
   window.openWhiteboardWithTopic = async function (topic) {
     if (!topic || !topic.trim()) return;
     const cleanTopic = topic.trim();

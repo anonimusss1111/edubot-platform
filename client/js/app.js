@@ -4116,7 +4116,139 @@ function generateMistakeLesson(m) {
   const lesson = (m.lessonName || 'Mavzu tahlili').trim();
   const course = (m.courseName || 'Bilimlar tahlili').trim();
 
-  // Pattern A: Scale / Unit / Division problems (e.g. 25 kg bo'lsa, 4 ta bo'linma necha kg)
+  // 1. Distance between coordinates on number line: A(3) va B(7) orasidagi masofa
+  const distMatch = q.match(/([A-Za-zА-Яа-я])\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*\).*?([A-Za-zА-Яа-я])\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*\).*?masofa/i) ||
+                    q.match(/masofa.*?([A-Za-zА-Яа-я])\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*\).*?([A-Za-zА-Яа-я])\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*\)/i);
+  if (distMatch) {
+    const p1Name = distMatch[1].toUpperCase();
+    const p1Val = parseFloat(distMatch[2].replace(',', '.'));
+    const p2Name = distMatch[3].toUpperCase();
+    const p2Val = parseFloat(distMatch[4].replace(',', '.'));
+    const distCalc = Math.abs(p2Val - p1Val);
+    const bigVal = Math.max(p1Val, p2Val);
+    const smallVal = Math.min(p1Val, p2Val);
+
+    return {
+      topic: q,
+      title: `${lesson}: Koordinatalar orasidagi masofa`,
+      subject: course,
+      boardType: 'equation',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Masala sharti va modellashtirish",
+          speech: `Diqqat bilan tahlil qilamiz. Masala shartiga ko'ra sonlar nurida ikkita nuqta berilgan: ${p1Name} nuqtaning koordinatasi ${p1Val} ga, ${p2Name} nuqtaning koordinatasi ${p2Val} ga teng. Bizdan ushbu ikki nuqta orasidagi masofani topish talab qilinmoqda. Masofani topish uchun har doim katta koordinatadan kichik koordinatani ayirish kerak.`,
+          subtitle: `Shart: ${p1Name}(${p1Val}) va ${p2Name}(${p2Val}) orasidagi masofani aniqlash.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Masala sharti:', text: q, highlight: true },
+            { label: 'Nuqtalar o\'rni:', text: `${p1Name} nuqta = ${p1Val},  ${p2Name} nuqta = ${p2Val}` },
+            { label: 'Masofa formulasi:', text: `d = |${p2Name} - ${p1Name}| = ${bigVal} - ${smallVal}`, highlight: true }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Aniq hisoblash va geometrik isbot",
+          speech: `Formulaga sonlarni qo'yib hisoblaymiz: ${bigVal} dan ${smallVal} ni ayirsak, ${distCalc} birlik hosil bo'ladi. Sonlar nurida ${smallVal} dan ${bigVal} gacha aynan ${distCalc} ta birlik kesma masofa bor. Demak, masofa ${distCalc} ga teng bo'ladi.`,
+          subtitle: `Hisoblash: d = ${bigVal} - ${smallVal} = ${distCalc} birlik.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Hisoblash formulasi:', text: `d = ${bigVal} - ${smallVal}`, highlight: true },
+            { label: 'Matematik yechim:', text: `d = ${bigVal} - ${smallVal} = ${distCalc} birlik kesma` },
+            { label: 'Geometrik isbot:', text: `Sonlar nurida ${smallVal} dan ${bigVal} gacha aynan ${distCalc} ta birlik qadam mavjud` },
+            { label: "To'g'ri natija:", text: `${correctOpt || distCalc} ✅`, type: 'result' }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Xato tahlili va to'g'ri xulosa",
+          speech: `Endi yo'l qo'yilgan xatoni ko'rib chiqamiz. Siz ${userOpt} variantini tanlagansiz. ${userOpt} soni bu nuqtaning koordinatasi, masofa emas! Masofa esa koordinatalar farqi, ya'ni ${bigVal} ayirilgan ${smallVal} teng ${distCalc} bo'ladi. Shuning uchun to'g'ri javob ${correctOpt || distCalc}.`,
+          subtitle: `Xulosa: Siz ${userOpt} tanladingiz. To'g'ri masofa: ${distCalc} ✅`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Noto'g'ri tanlov)`, type: 'wrong' },
+            { label: 'Xato sababi:', text: `${userOpt} — bu nuqtaning koordinatasi, masofa emas! Masofa farq orqali topiladi: ${bigVal} - ${smallVal} = ${distCalc}` },
+            { label: "To'g'ri yechim:", text: `✅ To'g'ri javob: ${correctOpt || distCalc} (Nuqtalar orasidagi masofa)`, type: 'result' }
+          ],
+          resultBox: `Masofa: d = ${bigVal} - ${smallVal} = ${distCalc} birlik ✅`
+        }
+      ]
+    };
+  }
+
+  // 2. Place values: 7004 sonidagi yuzliklar raqami:
+  const placeMatch = q.match(/(\d+)\s*sonidagi\s*(birliklar|o['`’]nliklar|yuzliklar|mingliklar|o['`’]n\s*mingliklar|yuz\s*mingliklar|millionlar)\s*raqami/i);
+  if (placeMatch) {
+    const numStr = placeMatch[1];
+    const placeWord = placeMatch[2].toLowerCase();
+    const placeMap = {
+      'birliklar': 0,
+      "o'nliklar": 1, "onliklar": 1, "o`nliklar": 1,
+      'yuzliklar': 2,
+      'mingliklar': 3,
+      "o'n mingliklar": 4, "on mingliklar": 4, "o`n mingliklar": 4,
+      'yuz mingliklar': 5,
+      'millionlar': 6
+    };
+    const placeNames = ['Birliklar (1)', "O'nliklar (10)", 'Yuzliklar (100)', 'Mingliklar (1000)', "O'n mingliklar (10 000)", 'Yuz mingliklar (100 000)', 'Millionlar (1 000 000)'];
+    const idx = placeMap[placeWord] !== undefined ? placeMap[placeWord] : 0;
+    const revDigits = numStr.split('').reverse();
+    const placeDigit = revDigits[idx] !== undefined ? revDigits[idx] : '0';
+
+    return {
+      topic: q,
+      title: `${lesson}: Xona birliklari tahlili`,
+      subject: course,
+      boardType: 'equation',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Son va xonalar tuzilishi",
+          speech: `Keling, ${numStr} sonidagi xona birliklarini tahlil qilamiz. Butun sonlarda xonalar har doim o'ngdan chapga qarab sanaladi: birliklar, o'nliklar, yuzliklar va mingliklar. Bizdan aynan ${placeWord} xonasidagi raqam so'ralgan.`,
+          subtitle: `Shart: ${numStr} sonida ${placeWord} xonasi raqamini aniqlash.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Masala sharti:', text: q, highlight: true },
+            { label: 'Berilgan son:', text: numStr },
+            { label: 'Xonalar qoidasi:', text: "O'ngdan chapga: Birliklar ➜ O'nliklar ➜ Yuzliklar ➜ Mingliklar", highlight: true }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Xona qo'shiluvchilariga ajratish",
+          speech: `${numStr} sonini xonalar bo'yicha tahlil qilamiz: ${revDigits.map((d, i) => `${d} - ${placeNames[i] || 'xona'}`).reverse().join(', ')}. Ko'rib turganingizdek, ${placeWord} xonasida ${placeDigit} raqami joylashgan. Demak, to'g'ri natija ${placeDigit}.`,
+          subtitle: `Tahlil: ${placeWord} xonasi raqami = ${placeDigit}.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Xonalar tartibi:', text: revDigits.map((d, i) => `${d} (${placeNames[i] || ''})`).reverse().join(' | '), highlight: true },
+            { label: 'Xona raqami:', text: `${placeWord} xonasida turgan raqam: ${placeDigit}` },
+            { label: "To'g'ri natija:", text: `${correctOpt || placeDigit} ✅`, type: 'result' }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Xato sababi va to'g'ri xulosa",
+          speech: `Xatolik tahlili: Siz ${userOpt} variantini tanlagansiz. ${userOpt} soni bu boshqa xonaga tegishli. ${placeWord} xonasida esa aynan ${placeDigit} raqami turibdi. Shuning uchun to'g'ri javob ${correctOpt || placeDigit}.`,
+          subtitle: `Xulosa: Noto'g'ri javob: ${userOpt} ➜ To'g'ri javob: ${placeDigit} ✅`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Boshqa xona raqami)`, type: 'wrong' },
+            { label: 'Xato sababi:', text: `Xonalar o'rnini adashtirish: ${userOpt} raqami so'ralgan ${placeWord} xonasida emas!` },
+            { label: "To'g'ri yechim:", text: `✅ To'g'ri javob: ${correctOpt || placeDigit} (${placeWord} raqami)`, type: 'result' }
+          ],
+          resultBox: `${placeWord} raqami: ${correctOpt || placeDigit} ✅`
+        }
+      ]
+    };
+  }
+
+  // 3. Scale / Unit / Division problems (e.g. 25 kg bo'lsa, 4 ta bo'linma necha kg)
   const scaleMatch = q.match(/(?:bo['`’]linma\s*qiymati|1\s*ta\s*bo['`’]linma|har\s*bir\s*bo['`’]linma)\s*(?:bo['`’]lsa,?\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zа-яА-Я%ўқғҳЎҚҒҲ']+)?/i);
   const countMatch = q.match(/(\d+)\s*ta\s*bo['`’]linma/i);
 
@@ -4180,7 +4312,157 @@ function generateMistakeLesson(m) {
     };
   }
 
-  // Pattern B: Mathematical equation or direct arithmetic (e.g. 2x+5=15, 12 * 8 = ?, sqrt, etc.)
+  // 4. Temperature / Value increase or decrease (e.g. Termometr 36°C... Harorat 2° oshsa)
+  const tempMatch = q.match(/(\d+(?:[.,]\d+)?)\s*(?:°C|°|gradus)?.*?(oshsa|ortsa|pasaysa|kamaysa)\s*(\d+(?:[.,]\d+)?)/i) ||
+                    q.match(/(\d+(?:[.,]\d+)?)\s*(?:°C|°|gradus)?.*?(\d+(?:[.,]\d+)?)\s*(?:°|gradus)?\s*(oshsa|ortsa|pasaysa|kamaysa)/i);
+  if (tempMatch) {
+    const val1 = parseFloat(tempMatch[1].replace(',', '.'));
+    const isInc = /oshsa|ortsa/i.test(tempMatch[2] || tempMatch[3]);
+    const val2 = parseFloat((tempMatch[3] || tempMatch[2]).replace(',', '.'));
+    const resVal = isInc ? (val1 + val2) : (val1 - val2);
+    const opSign = isInc ? '+' : '-';
+    const opWord = isInc ? "qo'shamiz" : "ayiramiz";
+
+    return {
+      topic: q,
+      title: `${lesson}: O'lchov o'zgarishi tahlili`,
+      subject: course,
+      boardType: 'equation',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Shart va o'zgarish yo'nalishi",
+          speech: `Masala shartiga ko'ra dastlabki qiymat ${val1} ga teng. Qiymat ${val2} ga ${isInc ? 'oshmoqda' : 'kamaymoqda'}. Shuning uchun ${isInc ? "qo'shish" : "ayirish"} amalini qo'llaymiz.`,
+          subtitle: `Dastlabki: ${val1}. O'zgarish: ${isInc ? '+' : '-'}${val2}.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Masala sharti:', text: q, highlight: true },
+            { label: 'Dastlabki qiymat:', text: `${val1}` },
+            { label: 'Amal qoidasi:', text: `${isInc ? 'Oshganda qo\'shiladi' : 'Kamayganda ayiriladi'}: T = ${val1} ${opSign} ${val2}`, highlight: true }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Matematik hisoblash",
+          speech: `Dastlabki qiymatga o'zgarishni ${opWord}: ${val1} ${opSign} ${val2} barobar ${resVal}. Demak, to'g'ri natija ${resVal}.`,
+          subtitle: `Hisoblash: ${val1} ${opSign} ${val2} = ${resVal}.`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Hisoblash formulasi:', text: `${val1} ${opSign} ${val2}`, highlight: true },
+            { label: 'Natija:', text: `${val1} ${opSign} ${val2} = ${resVal}` },
+            { label: "To'g'ri yechim:", text: `${correctOpt || resVal} ✅`, type: 'result' }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Xato tahlili va to'g'ri xulosa",
+          speech: `Siz ${userOpt} variantini tanlagansiz. To'g'ri hisob-kitob bo'yicha ${val1} ${opSign} ${val2} = ${resVal} bo'ladi. To'g'ri javob ${correctOpt || resVal}.`,
+          subtitle: `Xulosa: ❌ ${userOpt}  ➜  ✅ ${correctOpt || resVal}`,
+          boardType: 'equation',
+          lines: [
+            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Noto'g'ri hisob)`, type: 'wrong' },
+            { label: 'Xato sababi:', text: `Hisoblash amali noto'g'ri bajarilgan` },
+            { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt || resVal}`, type: 'result' }
+          ],
+          resultBox: `Natija: ${correctOpt || resVal} ✅`
+        }
+      ]
+    };
+  }
+
+  // 5. Universal Numbers Relation Discoverer:
+  // Extracts numbers from question and sees if any standard arithmetic produces the correct answer!
+  const qNums = (q.match(/\d+(?:[.,]\d+)?/g) || []).map(s => parseFloat(s.replace(',', '.')));
+  const ansNumMatch = correctOpt.match(/\d+(?:[.,]\d+)?/);
+  const ansNum = ansNumMatch ? parseFloat(ansNumMatch[0].replace(',', '.')) : null;
+
+  if (qNums.length >= 2 && ansNum !== null) {
+    const n1 = qNums[0];
+    const n2 = qNums[1];
+    let matchedOp = null;
+    let mathFormula = '';
+    let mathExplain = '';
+
+    if (Math.abs((Math.max(n1, n2) - Math.min(n1, n2)) - ansNum) < 0.001) {
+      const big = Math.max(n1, n2);
+      const small = Math.min(n1, n2);
+      matchedOp = 'sub';
+      mathFormula = `${big} - ${small} = ${ansNum}`;
+      mathExplain = `Katta sondan kichik sonni ayiramiz: ${big} - ${small} = ${ansNum}`;
+    } else if (Math.abs((n1 + n2) - ansNum) < 0.001) {
+      matchedOp = 'add';
+      mathFormula = `${n1} + ${n2} = ${ansNum}`;
+      mathExplain = `Ikkala sonni qo'shamiz: ${n1} + ${n2} = ${ansNum}`;
+    } else if (Math.abs((n1 * n2) - ansNum) < 0.001) {
+      matchedOp = 'mul';
+      mathFormula = `${n1} × ${n2} = ${ansNum}`;
+      mathExplain = `Ko'paytirish amalini bajaramiz: ${n1} × ${n2} = ${ansNum}`;
+    } else if (n2 !== 0 && Math.abs((n1 / n2) - ansNum) < 0.001) {
+      matchedOp = 'div';
+      mathFormula = `${n1} ÷ ${n2} = ${ansNum}`;
+      mathExplain = `Bo'lish amalini bajaramiz: ${n1} ÷ ${n2} = ${ansNum}`;
+    } else if (n1 !== 0 && Math.abs((n2 / n1) - ansNum) < 0.001) {
+      matchedOp = 'div';
+      mathFormula = `${n2} ÷ ${n1} = ${ansNum}`;
+      mathExplain = `Bo'lish amalini bajaramiz: ${n2} ÷ ${n1} = ${ansNum}`;
+    }
+
+    if (matchedOp) {
+      return {
+        topic: q,
+        title: `${lesson}: Aniq matematik hisob va isbot`,
+        subject: course,
+        boardType: 'equation',
+        steps: [
+          {
+            step: 1,
+            totalSteps: 3,
+            stepTitle: "1-qadam: Masala sharti va kattaliklar",
+            speech: `Masala shartini tahlil qilamiz. Berilgan sonlar: ${n1} va ${n2}. Savol shartiga ko'ra ushbu qiymatlar ustida matematik amal bajarish talab qilinadi.`,
+            subtitle: `Berilgan sonlar: ${n1} va ${n2}.`,
+            boardType: 'equation',
+            lines: [
+              { label: 'Masala sharti:', text: q, highlight: true },
+              { label: 'Berilgan sonlar:', text: `${n1} va ${n2}` },
+              { label: 'Amal turi:', text: mathExplain, highlight: true }
+            ]
+          },
+          {
+            step: 2,
+            totalSteps: 3,
+            stepTitle: "2-qadam: Aniq hisoblash va yechim",
+            speech: `Matematik qoidaga muvofiq hisoblaymiz: ${mathExplain}. Demak, to'g'ri natija ${ansNum}.`,
+            subtitle: `Hisoblash: ${mathFormula}.`,
+            boardType: 'equation',
+            lines: [
+              { label: 'Hisoblash formulasi:', text: mathFormula, highlight: true },
+              { label: 'Hisob jarayoni:', text: mathExplain },
+              { label: "To'g'ri natija:", text: `${correctOpt || ansNum} ✅`, type: 'result' }
+            ]
+          },
+          {
+            step: 3,
+            totalSteps: 3,
+            stepTitle: "3-qadam: Xato tahlili va to'g'ri xulosa",
+            speech: `Siz ${userOpt} variantini tanlagansiz. To'g'ri yechim ${mathFormula} orqali topiladi. Shuning uchun to'g'ri javob ${correctOpt || ansNum}.`,
+            subtitle: `Xulosa: ❌ ${userOpt}  ➜  ✅ ${correctOpt || ansNum}`,
+            boardType: 'equation',
+            lines: [
+              { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Noto'g'ri)`, type: 'wrong' },
+              { label: 'Xato sababi:', text: `Hisoblash amali to'g'ri bajarilmagan. To'g'ri amal: ${mathFormula}` },
+              { label: "To'g'ri yechim:", text: `✅ To'g'ri javob: ${correctOpt || ansNum}`, type: 'result' }
+            ],
+            resultBox: `Natija: ${mathFormula} ✅`
+          }
+        ]
+      };
+    }
+  }
+
+  // 6. Direct equations (e.g. 2x+5=15, 12 * 8 = ?, sqrt, etc.)
   const hasFormulaLook = /[=+\-*/^√]/.test(q) && (/\d/.test(q) || /[xyz]/i.test(q));
   if (hasFormulaLook) {
     const cleanExp = (explanation || '').replace(/[*#_]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -4233,11 +4515,13 @@ function generateMistakeLesson(m) {
     };
   }
 
-  // Pattern C: Universal / Conceptual / Any other question
+  // 7. Conceptual / Definitions (e.g. Termometrdagi shkala nima o'lchaydi?)
   const cleanExp = (explanation || '').replace(/[*#_]/g, ' ').replace(/\s+/g, ' ').trim();
+  const ruleExplanation = cleanExp || `${lesson} qoidalariga ko'ra: ${correctOpt} varianti masalaning yagona to'g'ri javobidir.`;
+
   return {
     topic: q,
-    title: `${lesson}: Tushuncha va xato tahlili`,
+    title: `${lesson}: Qoida va tushuncha tahlili`,
     subject: course,
     boardType: 'equation',
     steps: [
@@ -4245,37 +4529,38 @@ function generateMistakeLesson(m) {
         step: 1,
         totalSteps: 3,
         stepTitle: "1-qadam: Savol mantiqiy tahlili",
-        speech: `Diqqat bilan e'tibor bering. Ushbu savolda quyidagi holat so'ralmoqda: ${q.slice(0, 130)}. Mavzu doirasidagi asosiy tushuncha va qoidani ko'rib chiqamiz.`,
+        speech: `Diqqat bilan e'tibor bering. Ushbu savolda: ${q.slice(0, 130)}. Mavzuning asosiy ilmiy qoidasini aniqlaymiz.`,
         subtitle: `Savol: ${q.length > 80 ? q.slice(0, 78) + '...' : q}`,
         boardType: 'equation',
         lines: [
           { label: 'Savol matni:', text: q.length > 70 ? q.slice(0, 68) + '...' : q, highlight: true },
           { label: "Yo'nalish:", text: `${course} • ${lesson}` },
-          { label: 'Asosiy tushuncha:', text: "Qoida va mantiqiy qonuniyatni qo'llash" }
+          { label: 'Asosiy qoida:', text: `${correctOpt} xususiyati va qonuniyati` }
         ]
       },
       {
         step: 2,
         totalSteps: 3,
         stepTitle: "2-qadam: Ilmiy asos va to'g'ri javob",
-        speech: `Mavzuning ilmiy qoidasiga binoan: ${cleanExp ? cleanExp.slice(0, 160) : `Aynan ${correctOpt} varianti to'liq va to'g'ri hisoblanadi.`}`,
-        subtitle: `Ilmiy asos: ${cleanExp ? cleanExp.slice(0, 100) : `To'g'ri javob: ${correctOpt}`}`,
+        speech: `Ilmiy qoidaga muvofiq: ${ruleExplanation.slice(0, 160)}. Aynan ${correctOpt} javobi to'liq mos keladi.`,
+        subtitle: `Ilmiy qoida: To'g'ri javob — ${correctOpt}.`,
         boardType: 'equation',
         lines: [
-          { label: 'Ilmiy asos:', text: cleanExp ? (cleanExp.length > 70 ? cleanExp.slice(0, 68) + '...' : cleanExp) : "Mavzu bo'yicha belgilangan aniq qoida", highlight: true },
-          { label: "To'g'ri tanlov:", text: `${correctOpt}`, type: 'result' }
+          { label: 'Ilmiy asos:', text: ruleExplanation.length > 70 ? ruleExplanation.slice(0, 68) + '...' : ruleExplanation, highlight: true },
+          { label: 'Tahlil:', text: `${correctOpt} — savol shartini to'liq qanoatlantiradi` },
+          { label: "To'g'ri tanlov:", text: `${correctOpt} ✅`, type: 'result' }
         ]
       },
       {
         step: 3,
         totalSteps: 3,
         stepTitle: "3-qadam: Xato taqqoslashi va xulosa",
-        speech: `Natijani taqqoslaymiz. Siz ${userOpt} variantini tanlagansiz. Bu mavzudagi qoidalarni to'liq inobatga olmaslikdan kelib chiqqan. To'g'ri javob esa ${correctOpt} hisoblanadi.`,
+        speech: `Natijani taqqoslaymiz. Siz ${userOpt} variantini tanlagansiz. Bu mavzu qoidasiga to'g'ri kelmaydi. To'g'ri javob esa ${correctOpt} hisoblanadi.`,
         subtitle: `Taqqoslash: ❌ ${userOpt}  vs  ✅ ${correctOpt}`,
         boardType: 'equation',
         lines: [
           { label: 'Sizning variantingiz:', text: `❌ ${userOpt} (Noto'g'ri)`, type: 'wrong' },
-          { label: 'Tahlil:', text: cleanExp ? (cleanExp.length > 70 ? cleanExp.slice(0, 68) + '...' : cleanExp) : "Tushunchaning mohiyatiga e'tibor qarating" },
+          { label: 'Xato sababi:', text: `${userOpt} ushbu mavzu shartiga mos kelmaydi, to'g'ri tushuncha ${correctOpt} bo'ladi` },
           { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt}`, type: 'result' }
         ],
         resultBox: `To'g'ri javob: ${correctOpt} ✅`
@@ -4292,8 +4577,9 @@ window.explainMistakeOnWhiteboard = function(mistakeId) {
     return;
   }
 
-  const lesson = generateMistakeLesson(m);
-  if (!lesson) return;
+  // 1. Instantly generate deterministic high-precision local lesson (0ms delay)
+  const localLesson = generateMistakeLesson(m);
+  if (!localLesson) return;
 
   // Set navigation origin
   window.whiteboardOriginPage = 'mistakes';
@@ -4312,10 +4598,39 @@ window.explainMistakeOnWhiteboard = function(mistakeId) {
     backBtnText.innerText = "← Xatolarga Qaytish";
   }
 
-  // Load lesson immediately
+  // Load local lesson immediately
   if (typeof window.loadWhiteboardLessonDirectly === 'function') {
-    window.loadWhiteboardLessonDirectly(lesson);
+    window.loadWhiteboardLessonDirectly(localLesson);
   }
+
+  // 2. Concurrently fetch Groq AI deep explanation in background
+  const userAnsText = m.options && m.options[m.userAns] !== undefined ? String(m.options[m.userAns]) : '';
+  const correctAnsText = m.options && m.options[m.correctAns] !== undefined ? String(m.options[m.correctAns]) : '';
+
+  fetch('/api/ai/solve-mistake', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question: m.question,
+      userAns: userAnsText,
+      correctAns: correctAnsText,
+      options: m.options || [],
+      explanation: m.explanation || '',
+      courseName: m.courseName || '',
+      lessonName: m.lessonName || ''
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data && data.success && data.plan) {
+      if (typeof window.upgradeWhiteboardLesson === 'function') {
+        window.upgradeWhiteboardLesson(data.plan);
+      }
+    }
+  })
+  .catch(err => {
+    console.log('Background AI mistake solver notice:', err);
+  });
 };
 
 window.toggleQuickExplanation = function(mistakeId) {
