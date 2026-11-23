@@ -3726,18 +3726,21 @@ body::before {
 }
 
 .pro-stat-icon-wrapper {
-  width: 46px !important;
-  height: 46px !important;
-  border-radius: 14px !important;
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 16px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
-  transition: transform 0.3s ease !important;
+  position: relative !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
 }
 
 .pro-stat-card:hover .pro-stat-icon-wrapper {
-  transform: scale(1.08) rotate(3deg) !important;
+  transform: scale(1.12) translateY(-2px) !important;
 }
 
 .pro-stat-badge {
@@ -3790,10 +3793,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(16, 185, 129, 0.2) !important;
 }
 .stat-emerald .pro-stat-icon-wrapper {
-  background: rgba(16, 185, 129, 0.16) !important;
-  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  background: radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
   color: #10b981 !important;
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.25) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(16, 185, 129, 0.4) !important;
+}
+.stat-emerald:hover .pro-stat-icon-wrapper {
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(16, 185, 129, 0.55) !important;
+  border-color: rgba(52, 211, 153, 0.9) !important;
 }
 .stat-emerald .pro-stat-badge {
   background: rgba(16, 185, 129, 0.12) !important;
@@ -3816,10 +3823,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(168, 85, 247, 0.2) !important;
 }
 .stat-violet .pro-stat-icon-wrapper {
-  background: rgba(168, 85, 247, 0.16) !important;
-  border: 1px solid rgba(168, 85, 247, 0.3) !important;
+  background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
+  border: 1px solid rgba(168, 85, 247, 0.45) !important;
   color: #a855f7 !important;
-  box-shadow: 0 0 20px rgba(168, 85, 247, 0.25) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(168, 85, 247, 0.4) !important;
+}
+.stat-violet:hover .pro-stat-icon-wrapper {
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(168, 85, 247, 0.55) !important;
+  border-color: rgba(192, 132, 252, 0.9) !important;
 }
 .stat-violet .pro-stat-badge {
   background: rgba(168, 85, 247, 0.12) !important;
@@ -3842,10 +3853,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(6, 182, 212, 0.2) !important;
 }
 .stat-cyan .pro-stat-icon-wrapper {
-  background: rgba(6, 182, 212, 0.16) !important;
-  border: 1px solid rgba(6, 182, 212, 0.3) !important;
+  background: radial-gradient(circle at 30% 30%, rgba(6, 182, 212, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
+  border: 1px solid rgba(6, 182, 212, 0.45) !important;
   color: #06b6d4 !important;
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.25) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(6, 182, 212, 0.4) !important;
+}
+.stat-cyan:hover .pro-stat-icon-wrapper {
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(6, 182, 212, 0.55) !important;
+  border-color: rgba(56, 189, 248, 0.9) !important;
 }
 .stat-cyan .pro-stat-badge {
   background: rgba(6, 182, 212, 0.12) !important;
@@ -3868,10 +3883,14 @@ body::before {
   box-shadow: 0 16px 40px rgba(245, 158, 11, 0.2) !important;
 }
 .stat-amber .pro-stat-icon-wrapper {
-  background: rgba(245, 158, 11, 0.16) !important;
-  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  background: radial-gradient(circle at 30% 30%, rgba(245, 158, 11, 0.28) 0%, rgba(13, 19, 35, 0.8) 100%) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
   color: #f59e0b !important;
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.25) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 24px -4px rgba(245, 158, 11, 0.4) !important;
+}
+.stat-amber:hover .pro-stat-icon-wrapper {
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), 0 12px 32px rgba(245, 158, 11, 0.55) !important;
+  border-color: rgba(251, 191, 36, 0.9) !important;
 }
 .stat-amber .pro-stat-badge {
   background: rgba(245, 158, 11, 0.12) !important;
@@ -4089,13 +4108,19 @@ body.chat-page-active .main {
 }
 
 .dash-insight-icon-box {
-  width: 46px !important;
-  height: 46px !important;
-  border-radius: 14px !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 15px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 6px 18px -4px rgba(0, 0, 0, 0.4) !important;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+.dash-insight-card:hover .dash-insight-icon-box {
+  transform: scale(1.1) translateY(-1px) !important;
 }
 
 /* 7-DAY INTERACTIVE HORIZON TRACK */

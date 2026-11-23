@@ -1551,7 +1551,26 @@ function renderDash() {
       <div class="pro-stat-card stat-emerald">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13 2L4 13h5l-1 9 9-11h-5l1-9z"/></svg>
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <defs>
+                <linearGradient id="xpGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#34d399"/>
+                  <stop offset="100%" stop-color="#059669"/>
+                </linearGradient>
+                <linearGradient id="xpCore1" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#a7f3d0"/>
+                </linearGradient>
+                <filter id="xpGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#10b981" flood-opacity="0.6"/>
+                </filter>
+              </defs>
+              <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="#10b981" opacity="0.2" filter="url(#xpGlowFilter)"/>
+              <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="url(#xpGrad1)"/>
+              <path d="M18 3.5L9 15.5h6.5l-2.5 9.5 9.5-10.5h-6.5L18.8 3.5z" fill="url(#xpCore1)" opacity="0.85"/>
+              <circle cx="26" cy="6" r="1.5" fill="#6ee7b7"/>
+              <circle cx="5" cy="24" r="1.2" fill="#34d399"/>
+            </svg>
           </div>
           <span class="pro-stat-badge">Umumiy XP</span>
         </div>
@@ -1564,7 +1583,33 @@ function renderDash() {
       <div class="pro-stat-card stat-violet">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <defs>
+                <linearGradient id="lvlCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f5d0fe"/>
+                  <stop offset="50%" stop-color="#c084fc"/>
+                  <stop offset="100%" stop-color="#7c3aed"/>
+                </linearGradient>
+                <linearGradient id="lvlJewelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#e879f9"/>
+                </linearGradient>
+                <filter id="lvlGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#a855f7" flood-opacity="0.6"/>
+                </filter>
+              </defs>
+              <path d="M4 22L6 8l6 6L16 4l4 10 6-6 2 14H4z" fill="url(#lvlCrownGrad)" filter="url(#lvlGlowFilter)"/>
+              <polygon points="16 4 12 14 16 22 20 14" fill="#ffffff" opacity="0.35"/>
+              <polygon points="16 22 12 14 6 8 8 22" fill="#7c3aed" opacity="0.25"/>
+              <rect x="4" y="22" width="24" height="4.5" rx="2" fill="#6b21a8"/>
+              <rect x="5" y="23" width="22" height="2.5" rx="1" fill="#c084fc" opacity="0.6"/>
+              <circle cx="6" cy="8" r="2" fill="url(#lvlJewelGrad)"/>
+              <circle cx="16" cy="4" r="2.5" fill="#ffffff"/>
+              <circle cx="26" cy="8" r="2" fill="url(#lvlJewelGrad)"/>
+              <circle cx="9" cy="24.2" r="1.2" fill="#ffffff"/>
+              <circle cx="16" cy="24.2" r="1.4" fill="#fdf4ff"/>
+              <circle cx="23" cy="24.2" r="1.2" fill="#ffffff"/>
+            </svg>
           </div>
           <span class="pro-stat-badge">Daraja</span>
         </div>
@@ -1577,7 +1622,34 @@ function renderDash() {
       <div class="pro-stat-card stat-cyan">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <defs>
+                <linearGradient id="crsBookGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <linearGradient id="crsPageGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#e0f2fe"/>
+                  <stop offset="100%" stop-color="#38bdf8"/>
+                </linearGradient>
+                <filter id="crsGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0284c7" flood-opacity="0.5"/>
+                </filter>
+              </defs>
+              <path d="M16 25c-4.5-2.2-8.5-2.2-12.5 0V7.5c4-2.2 8-2.2 12.5 0v17.5z" fill="url(#crsBookGrad)" opacity="0.35"/>
+              <path d="M16 23.5c-4.2-2-8-2-11.8 0V7.2c3.8-2 7.6-2 11.8 0v16.3z" fill="#0369a1" opacity="0.25" stroke="url(#crsBookGrad)" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M16 25c4.5-2.2 8.5-2.2 12.5 0V7.5c-4-2.2-8-2.2-12.5 0v17.5z" fill="url(#crsBookGrad)" opacity="0.5"/>
+              <path d="M16 23.5c4.2-2 8-2 11.8 0V7.2c-3.8-2-7.6-2-11.8 0v16.3z" fill="#0284c7" opacity="0.35" stroke="url(#crsPageGrad)" stroke-width="1.8" stroke-linejoin="round"/>
+              <line x1="16" y1="5.5" x2="16" y2="25" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="7.5" y1="11.5" x2="12.5" y2="11.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/>
+              <line x1="7.5" y1="15" x2="12" y2="15" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+              <line x1="7.5" y1="18.5" x2="10.5" y2="18.5" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+              <line x1="19.5" y1="11.5" x2="24.5" y2="11.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+              <line x1="19.5" y1="15" x2="24.5" y2="15" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+              <line x1="19.5" y1="18.5" x2="22.5" y2="18.5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+              <path d="M14 4.5h4v7l-2-1.5-2 1.5v-7z" fill="#38bdf8" filter="url(#crsGlowFilter)"/>
+              <circle cx="16" cy="4" r="1.5" fill="#ffffff"/>
+            </svg>
           </div>
           <span class="pro-stat-badge">Kurslar</span>
         </div>
@@ -1590,7 +1662,33 @@ function renderDash() {
       <div class="pro-stat-card stat-amber">
         <div class="pro-stat-top">
           <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <defs>
+                <linearGradient id="tstAmberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fef08a"/>
+                  <stop offset="40%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#b45309"/>
+                </linearGradient>
+                <linearGradient id="tstCheckGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#fde047"/>
+                </linearGradient>
+                <filter id="tstGlowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#f59e0b" flood-opacity="0.6"/>
+                </filter>
+              </defs>
+              <circle cx="16" cy="16" r="12.5" stroke="url(#tstAmberGrad)" stroke-width="1.8" stroke-dasharray="4 2.5" filter="url(#tstGlowFilter)"/>
+              <line x1="16" y1="1.5" x2="16" y2="5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="16" y1="27" x2="16" y2="30.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="1.5" y1="16" x2="5" y2="16" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="27" y1="16" x2="30.5" y2="16" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="16" cy="16" r="8.5" fill="rgba(245, 158, 11, 0.22)" stroke="#f59e0b" stroke-width="1.6"/>
+              <circle cx="7.5" cy="7.5" r="1" fill="#fde047" opacity="0.7"/>
+              <circle cx="24.5" cy="7.5" r="1" fill="#fde047" opacity="0.7"/>
+              <circle cx="7.5" cy="24.5" r="1" fill="#fde047" opacity="0.7"/>
+              <circle cx="24.5" cy="24.5" r="1" fill="#fde047" opacity="0.7"/>
+              <path d="M12 16.5l3 3 5.5-6" stroke="url(#tstCheckGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </div>
           <span class="pro-stat-badge">Testlar</span>
         </div>
@@ -1659,8 +1757,11 @@ function renderDash() {
         <!-- BOTTOM PRO INSIGHT METRICS -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;margin-top:20px">
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(0,245,155,0.12);border:1px solid rgba(0,245,155,0.3);box-shadow:0 0 20px rgba(0,245,155,0.15)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00f59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(0,245,155,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(0,245,155,0.4);box-shadow:0 0 20px rgba(0,245,155,0.2)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                <polygon points="13 2 4 13 10 13 8 22 19 10 13 10 15 2" fill="url(#xpGrad1)"/>
+                <polygon points="13 4 7 12 11 12 9.5 17 16 11 12 11 13.5 4" fill="#ffffff" opacity="0.6"/>
+              </svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1673,8 +1774,12 @@ function renderDash() {
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(0,210,255,0.12);border:1px solid rgba(0,210,255,0.3);box-shadow:0 0 20px rgba(0,210,255,0.15)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(0,210,255,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(0,210,255,0.4);box-shadow:0 0 20px rgba(0,210,255,0.2)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="#00d2ff" stroke-width="1.8" opacity="0.45"/>
+                <circle cx="12" cy="12" r="5" stroke="#38bdf8" stroke-width="2"/>
+                <circle cx="12" cy="12" r="2" fill="#ffffff"/>
+              </svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1687,8 +1792,12 @@ function renderDash() {
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);box-shadow:0 0 20px rgba(245,158,11,0.15)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(245,158,11,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(245,158,11,0.4);box-shadow:0 0 20px rgba(245,158,11,0.2)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                <path d="M12 2c-.5 2.5-2 4.5-4 6-2 1.6-3 3.5-3 5.5a7 7 0 1 0 14 0c0-2-1-3.9-3-5.5-2-1.5-3.5-3.5-4-6z" fill="#f59e0b" opacity="0.35"/>
+                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="12" cy="15" r="1.8" fill="#ffffff"/>
+              </svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1701,8 +1810,12 @@ function renderDash() {
           </div>
 
           <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.3);box-shadow:0 0 20px rgba(234,179,8,0.15)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(234,179,8,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(234,179,8,0.4);box-shadow:0 0 20px rgba(234,179,8,0.2)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                <circle cx="12" cy="9" r="6" stroke="#fbbf24" stroke-width="2" fill="rgba(234,179,8,0.25)"/>
+                <polygon points="12 5.5 13.2 7.8 15.8 8.1 13.9 9.9 14.5 12.4 12 11.1 9.5 12.4 10.1 9.9 8.2 8.1 10.8 7.8" fill="#ffffff"/>
+                <path d="M8.5 14L7 22l5-2.5L17 22l-1.5-8" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
             </div>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;align-items:center">
