@@ -1589,6 +1589,7 @@ function renderDash() {
         <div>
           <div id="statXP" class="pro-stat-val">${xp.toLocaleString()}</div>
           <div class="pro-stat-label">To'plangan Ballar</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>+50 XP bugungi maqsad</div>
         </div>
       </div>
 
@@ -1644,6 +1645,7 @@ function renderDash() {
         <div>
           <div id="statLevel" class="pro-stat-val">${lv}</div>
           <div class="pro-stat-label">Hozirgi Bosqich</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>Keyingisiga: 500 XP</div>
         </div>
       </div>
 
@@ -1699,6 +1701,7 @@ function renderDash() {
         <div>
           <div id="statCourses" class="pro-stat-val">${dc} / ${COURSES.length}</div>
           <div class="pro-stat-label">Tugatilgan Kurslar</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>4 ta interaktiv kurs</div>
         </div>
       </div>
 
@@ -1749,6 +1752,7 @@ function renderDash() {
         <div>
           <div id="statTests" class="pro-stat-val">${dt}</div>
           <div class="pro-stat-label">O'tilgan Testlar</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>Sinovga tayyor</div>
         </div>
       </div>
     </div>
@@ -1801,7 +1805,7 @@ function renderDash() {
         </div>
 
         <!-- CANVAS CONTAINER WITH CYBER MESH -->
-        <div class="dash-chart-canvas-box" style="height:330px !important">
+        <div class="dash-chart-canvas-box" style="height:250px !important">
           <canvas id="xpChart"></canvas>
         </div>
 
@@ -2205,41 +2209,52 @@ async function initDashboardCharts() {
   } else if (mode === 'total') {
     chartType = 'line';
     const totalGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    totalGrad.addColorStop(0, 'rgba(0, 210, 255, 0.45)');
-    totalGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.16)');
-    totalGrad.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
+    totalGrad.addColorStop(0, 'rgba(0, 245, 155, 0.45)');
+    totalGrad.addColorStop(0.5, 'rgba(0, 210, 255, 0.15)');
+    totalGrad.addColorStop(1, 'rgba(0, 210, 255, 0.00)');
+
+    const targetGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    targetGrad.addColorStop(0, 'rgba(0, 210, 255, 0.22)');
+    targetGrad.addColorStop(0.6, 'rgba(99, 102, 241, 0.08)');
+    targetGrad.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
 
     const targetTrajectory = [50, 85, 120, 160, 200, 230, 250];
     suggestedYMax = 270;
 
+    const realCurve = chartData.map((val, idx) => (idx <= todayIdx ? val : null));
+
     datasets = [
       {
-        label: 'Jami O\'sish',
-        data: chartData,
-        borderColor: '#00d2ff',
+        label: 'Jami O\'sish (Sizning Natijangiz)',
+        data: realCurve,
+        borderColor: '#00f59b',
         backgroundColor: totalGrad,
         borderWidth: 3.5,
         tension: 0.38,
         fill: true,
-        pointRadius: chartData.map((val, idx) => (idx === todayIdx ? 8 : 4)),
-        pointBackgroundColor: chartData.map((val, idx) => (idx === todayIdx ? '#ffffff' : '#1e293b')),
-        pointBorderColor: '#00d2ff',
+        spanGaps: false,
+        pointRadius: chartData.map((val, idx) => (idx === todayIdx ? 8 : (idx < todayIdx ? 4 : 0))),
+        pointBackgroundColor: chartData.map((val, idx) => (idx === todayIdx ? '#ffffff' : '#00f59b')),
+        pointBorderColor: '#00f59b',
         pointBorderWidth: 2.5,
         pointHoverRadius: 10,
         pointHoverBackgroundColor: '#ffffff',
-        pointHoverBorderColor: '#00d2ff',
+        pointHoverBorderColor: '#00f59b',
         order: 1
       },
       {
-        label: 'Rejadagi Dinamika',
+        label: 'Rejadagi Dinamika (250 XP maqsad)',
         data: targetTrajectory,
-        borderColor: 'rgba(99, 102, 241, 0.45)',
+        borderColor: '#00d2ff',
+        backgroundColor: targetGrad,
         borderWidth: 2,
-        borderDash: [6, 6],
-        tension: 0.35,
-        fill: false,
-        pointRadius: 3,
-        pointBackgroundColor: 'rgba(99, 102, 241, 0.6)',
+        borderDash: [5, 5],
+        tension: 0.38,
+        fill: true,
+        pointRadius: targetTrajectory.map((val, idx) => (idx === todayIdx || idx === 6 ? 5 : 2.5)),
+        pointBackgroundColor: targetTrajectory.map((val, idx) => (idx === 6 ? '#f59e0b' : '#00d2ff')),
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 1.5,
         order: 2
       }
     ];
@@ -2253,6 +2268,10 @@ async function initDashboardCharts() {
     barGrad.addColorStop(0, '#00f59b');
     barGrad.addColorStop(0.4, '#00d2ff');
     barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)');
+
+    const todayBarGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    todayBarGrad.addColorStop(0, 'rgba(0, 210, 255, 0.28)');
+    todayBarGrad.addColorStop(1, 'rgba(0, 210, 255, 0.05)');
 
     // Real olingan ballar
     const activeBarData = chartData.map((val) => val);
@@ -2274,10 +2293,10 @@ async function initDashboardCharts() {
       {
         label: 'Kunlik Marra Sloti (50 XP)',
         data: targetDockData,
-        backgroundColor: 'rgba(255, 255, 255, 0.03)',
-        borderColor: 'rgba(0, 210, 255, 0.28)',
-        borderWidth: 1.5,
-        borderDash: [4, 4],
+        backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : 'rgba(255, 255, 255, 0.025)')),
+        borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.22)')),
+        borderWidth: targetDockData.map((val, idx) => (idx === todayIdx ? 2 : 1.2)),
+        borderDash: targetDockData.map((val, idx) => (idx === todayIdx ? [] : [4, 4])),
         borderRadius: 14,
         borderSkipped: false,
         maxBarThickness: 46,
@@ -2306,7 +2325,7 @@ async function initDashboardCharts() {
           const bWidth = textWidth + 26;
           const bHeight = 26;
           const bX = Math.round(pos.x - bWidth / 2);
-          const bY = Math.round(pos.y - 38);
+          const bY = Math.round(pos.y - 36);
 
           // Neon Glow Shadow
           pctx.shadowColor = 'rgba(0, 245, 155, 0.9)';
@@ -2347,8 +2366,98 @@ async function initDashboardCharts() {
           pctx.fillText(badgeText, bX + 20, bY + bHeight / 2);
 
           pctx.restore();
+        } else if (index === todayIdx && meta.data[todayIdx]) {
+          // 2. Today's active beacon when 0 XP earned so far
+          const pos = meta.data[todayIdx].tooltipPosition();
+          pctx.save();
+
+          // Pulsing Beacon on point
+          pctx.shadowColor = '#00d2ff';
+          pctx.shadowBlur = 14;
+          pctx.strokeStyle = '#00d2ff';
+          pctx.lineWidth = 2.2;
+          pctx.beginPath();
+          pctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+          pctx.stroke();
+
+          const todayText = '⚡ Bugun start: 50 XP to\'plang';
+          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+          const tWidth = pctx.measureText(todayText).width;
+          const tbWidth = tWidth + 24;
+          const tbHeight = 25;
+          const tbX = Math.round(pos.x - tbWidth / 2);
+          const tbY = Math.max(10, Math.round(pos.y - 38));
+
+          pctx.fillStyle = 'rgba(6, 18, 38, 0.96)';
+          pctx.strokeStyle = '#00d2ff';
+          pctx.lineWidth = 1.6;
+          pctx.beginPath();
+          if (typeof pctx.roundRect === 'function') {
+            pctx.roundRect(tbX, tbY, tbWidth, tbHeight, 12);
+          } else {
+            pctx.rect(tbX, tbY, tbWidth, tbHeight);
+          }
+          pctx.fill();
+          pctx.stroke();
+
+          // Pointer
+          pctx.beginPath();
+          pctx.moveTo(pos.x - 4, tbY + tbHeight);
+          pctx.lineTo(pos.x, tbY + tbHeight + 4);
+          pctx.lineTo(pos.x + 4, tbY + tbHeight);
+          pctx.fillStyle = '#00d2ff';
+          pctx.fill();
+
+          pctx.shadowBlur = 0;
+          pctx.fillStyle = '#00d2ff';
+          pctx.beginPath();
+          pctx.arc(tbX + 10, tbY + tbHeight / 2, 3, 0, Math.PI * 2);
+          pctx.fill();
+
+          pctx.fillStyle = '#ffffff';
+          pctx.textAlign = 'left';
+          pctx.textBaseline = 'middle';
+          pctx.fillText(todayText, tbX + 18, tbY + tbHeight / 2);
+          pctx.restore();
         }
       });
+
+      // 3. In 'total' mode: Draw weekly goal chip on Sunday point
+      if (mode === 'total') {
+        const meta2 = chart.getDatasetMeta(1);
+        if (meta2 && meta2.data && meta2.data[6]) {
+          const posGoal = meta2.data[6].tooltipPosition();
+          pctx.save();
+          const goalBadge = '🏆 250 XP Maqsad';
+          pctx.font = 'bold 10.5px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+          const gWidth = pctx.measureText(goalBadge).width;
+          const gbWidth = gWidth + 20;
+          const gbHeight = 24;
+          const gbX = Math.min(chart.width - gbWidth - 10, Math.round(posGoal.x - gbWidth / 2));
+          const gbY = Math.round(posGoal.y - 32);
+
+          pctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
+          pctx.shadowBlur = 12;
+          pctx.fillStyle = 'rgba(24, 16, 8, 0.94)';
+          pctx.strokeStyle = '#f59e0b';
+          pctx.lineWidth = 1.4;
+          pctx.beginPath();
+          if (typeof pctx.roundRect === 'function') {
+            pctx.roundRect(gbX, gbY, gbWidth, gbHeight, 11);
+          } else {
+            pctx.rect(gbX, gbY, gbWidth, gbHeight);
+          }
+          pctx.fill();
+          pctx.stroke();
+
+          pctx.shadowBlur = 0;
+          pctx.fillStyle = '#fde047';
+          pctx.textAlign = 'center';
+          pctx.textBaseline = 'middle';
+          pctx.fillText(goalBadge, gbX + gbWidth / 2, gbY + gbHeight / 2);
+          pctx.restore();
+        }
+      }
     }
   };
 
