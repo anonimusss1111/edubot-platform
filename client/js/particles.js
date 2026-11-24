@@ -1,8 +1,13 @@
 /**
- * EDUBOT PLATFORM - ULTRA-REALISTIC CELESTIAL STARFIELD & COSMOS ENGINE
- * Professional 60fps canvas engine with multi-depth stellar populations,
- * optical diffraction spikes, stellar scintillation, ethereal nebula clouds,
- * and high-velocity meteor shooting stars.
+ * EDUBOT PLATFORM - ULTRA-REALISTIC CELESTIAL NIGHT SKY & GALAXY ENGINE
+ * Masterpiece canvas engine:
+ * - 600+ crisp pinpoint micro-stars (sub-pixel, Harvard spectral classification)
+ * - Authentic atmospheric scintillation (individual sine-phase twinkling)
+ * - Only 7-9 prominent anchor stars with delicate, hairline optical glints (no ugly blurry blobs)
+ * - Subtle astronomical constellation geometry
+ * - Deep-space ethereal cosmic nebula mist (smooth organic gradients)
+ * - Razor-sharp, needle-thin shooting stars (meteors) with authentic tapered ion trails
+ * - Smooth physics-damped 3D cursor parallax
  */
 
 // Navigation helper preserved for backward compatibility
@@ -22,9 +27,10 @@ function btmGo(page, btnId) {
   if (!ctx) return;
 
   var W = 0, H = 0, dpr = 1;
-  var distantStars = [];
+  var microStars = [];
   var midStars = [];
-  var brightStars = [];
+  var focalStars = [];
+  var constellations = [];
   var nebulae = [];
   var meteors = [];
   var sparks = [];
@@ -32,26 +38,27 @@ function btmGo(page, btnId) {
   var mouseX = 0, mouseY = 0, targetMouseX = 0, targetMouseY = 0;
   var lastTime = performance.now();
   var meteorTimer = 0;
-  var nextMeteorInterval = 2200; // ms
+  var nextMeteorInterval = 3800; // ms between shooting stars
   var isVisible = true;
 
-  // Realistic spectral stellar colors (Harvard spectral classification)
-  var SPECTRAL_COLORS = [
-    { r: 255, g: 255, b: 255, name: 'A-type Diamond' },
-    { r: 215, g: 230, b: 255, name: 'B-type Blue-White' },
-    { r: 180, g: 215, b: 255, name: 'O-type Deep Cyan-Blue' },
-    { r: 255, g: 244, b: 214, name: 'F-type Soft White' },
-    { r: 255, g: 228, b: 165, name: 'G-type Solar Gold' },
-    { r: 255, g: 200, b: 130, name: 'K-type Warm Topaz' }
+  // Real Harvard spectral colors (temperature & luminosity)
+  var SPECTRAL = [
+    { r: 255, g: 255, b: 255 }, // Pure Diamond White (A-type)
+    { r: 215, g: 232, b: 255 }, // Icy Blue / Sirius (B-type)
+    { r: 190, g: 220, b: 255 }, // Deep Cyan Blue (O-type)
+    { r: 255, g: 246, b: 220 }, // Soft Sunlit White (F-type)
+    { r: 255, g: 232, b: 185 }, // Solar Gold (G-type)
+    { r: 255, g: 210, b: 160 }  // Warm Amber / Betelgeuse (K-type)
   ];
 
-  function randomSpectralColor() {
-    var pick = Math.random();
-    if (pick < 0.45) return SPECTRAL_COLORS[0]; // Diamond white is most common
-    if (pick < 0.70) return SPECTRAL_COLORS[1]; // Blue-white
-    if (pick < 0.85) return SPECTRAL_COLORS[2]; // Deep cyan-blue
-    if (pick < 0.93) return SPECTRAL_COLORS[4]; // Solar gold
-    return SPECTRAL_COLORS[5]; // Warm topaz
+  function getSpectralColor() {
+    var p = Math.random();
+    if (p < 0.45) return SPECTRAL[0]; // Diamond white
+    if (p < 0.70) return SPECTRAL[1]; // Icy blue
+    if (p < 0.83) return SPECTRAL[2]; // Cyan blue
+    if (p < 0.92) return SPECTRAL[3]; // Soft white
+    if (p < 0.97) return SPECTRAL[4]; // Solar gold
+    return SPECTRAL[5];              // Warm amber
   }
 
   function resize() {
@@ -69,154 +76,182 @@ function btmGo(page, btnId) {
   }
 
   function initCosmos() {
-    // 1. Distant Micro Stars (Deep Field)
-    distantStars = [];
-    var distantCount = Math.floor((W * H) / 3800);
-    for (var i = 0; i < distantCount; i++) {
-      distantStars.push({
+    var area = W * H;
+
+    // 1. Deep Galactic Micro-Star Field (Point stars - crisp, sub-pixel, rich)
+    microStars = [];
+    var microCount = Math.floor(area / 1800); // ~500 to 800 stars
+    for (var i = 0; i < microCount; i++) {
+      microStars.push({
         x: Math.random() * W,
         y: Math.random() * H,
-        r: Math.random() * 0.55 + 0.25,
-        alphaBase: Math.random() * 0.4 + 0.15,
+        r: Math.random() * 0.45 + 0.35, // 0.35px - 0.8px (needle sharp)
+        baseAlpha: Math.random() * 0.5 + 0.15,
         twinklePhase: Math.random() * Math.PI * 2,
-        twinkleSpeed: Math.random() * 0.015 + 0.005,
-        color: randomSpectralColor(),
-        driftX: (Math.random() - 0.5) * 0.03,
-        driftY: (Math.random() - 0.5) * 0.03
+        twinkleSpeed: Math.random() * 0.02 + 0.006,
+        color: getSpectralColor(),
+        dx: (Math.random() - 0.5) * 0.02,
+        dy: (Math.random() - 0.5) * 0.02
       });
     }
 
-    // 2. Mid-Field Stellar Population
+    // 2. Mid Stellar Population (Real sparkling stars)
     midStars = [];
-    var midCount = Math.floor((W * H) / 9500);
+    var midCount = Math.floor(area / 6500); // ~140 to 200 stars
     for (var j = 0; j < midCount; j++) {
       midStars.push({
         x: Math.random() * W,
         y: Math.random() * H,
-        r: Math.random() * 0.75 + 0.65,
-        alphaBase: Math.random() * 0.45 + 0.35,
+        r: Math.random() * 0.45 + 0.75, // 0.75px - 1.2px
+        baseAlpha: Math.random() * 0.45 + 0.45,
         twinklePhase: Math.random() * Math.PI * 2,
-        twinkleSpeed: Math.random() * 0.03 + 0.012,
-        color: randomSpectralColor(),
-        driftX: (Math.random() - 0.5) * 0.06,
-        driftY: (Math.random() - 0.5) * 0.06
+        twinkleSpeed: Math.random() * 0.035 + 0.012,
+        color: getSpectralColor(),
+        dx: (Math.random() - 0.5) * 0.04,
+        dy: (Math.random() - 0.5) * 0.04
       });
     }
 
-    // 3. Bright Major Stars (Alpha/Beta Stars with Diffraction Spikes & Flare)
-    brightStars = [];
-    var brightCount = Math.max(12, Math.floor((W * H) / 38000));
-    for (var k = 0; k < brightCount; k++) {
-      brightStars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        r: Math.random() * 0.8 + 1.4,
-        glowR: Math.random() * 12 + 10,
-        spikeLen: Math.random() * 10 + 9,
-        alphaBase: Math.random() * 0.3 + 0.65,
+    // 3. Focal Major Stars (Only 7-9 prominent stars across entire screen)
+    focalStars = [];
+    var focalCount = Math.min(9, Math.max(6, Math.floor(area / 90000)));
+    for (var k = 0; k < focalCount; k++) {
+      focalStars.push({
+        x: Math.random() * (W * 0.9) + (W * 0.05),
+        y: Math.random() * (H * 0.85) + (H * 0.05),
+        r: Math.random() * 0.3 + 1.25, // 1.25px - 1.55px core
+        haloR: Math.random() * 2 + 4.5, // Subtle 4.5px - 6.5px halo (NO big blurry blobs!)
+        spikeLen: Math.random() * 3 + 6.5, // 6.5px - 9.5px hairline glint
+        baseAlpha: Math.random() * 0.25 + 0.70,
         twinklePhase: Math.random() * Math.PI * 2,
-        twinkleSpeed: Math.random() * 0.04 + 0.018,
-        color: randomSpectralColor(),
-        spikeAngle: (Math.random() - 0.5) * 0.3, // slight natural orientation tilt
-        driftX: (Math.random() - 0.5) * 0.09,
-        driftY: (Math.random() - 0.5) * 0.09
+        twinkleSpeed: Math.random() * 0.04 + 0.02,
+        color: getSpectralColor(),
+        angle: (Math.random() - 0.5) * 0.25,
+        dx: (Math.random() - 0.5) * 0.05,
+        dy: (Math.random() - 0.5) * 0.05
       });
     }
 
-    // 4. Ethereal Cosmic Nebulae
+    // 4. Subtle Astronomical Constellation Lines (Pairs among focal & mid stars)
+    constellations = [];
+    var pool = focalStars.concat(midStars.slice(0, 15));
+    for (var a = 0; a < pool.length; a++) {
+      for (var b = a + 1; b < pool.length; b++) {
+        var distSq = (pool[a].x - pool[b].x) * (pool[a].x - pool[b].x) +
+                     (pool[a].y - pool[b].y) * (pool[a].y - pool[b].y);
+        // Connect only close natural pairs (between 80px and 170px)
+        if (distSq > 6400 && distSq < 28900 && constellations.length < 8) {
+          constellations.push({
+            p1: pool[a],
+            p2: pool[b],
+            alpha: Math.random() * 0.06 + 0.05
+          });
+        }
+      }
+    }
+
+    // 5. Deep Space Organic Cosmic Nebulae (Silky, ethereal ambient dust)
     nebulae = [
       {
-        x: W * 0.22,
-        y: H * 0.28,
-        rx: W * 0.38,
+        x: W * 0.25,
+        y: H * 0.30,
+        rx: W * 0.40,
         ry: H * 0.32,
-        color: '99, 102, 241', // Deep Indigo Nebula
-        maxAlpha: 0.048,
+        color: '99, 102, 241', // Deep interstellar violet
+        maxAlpha: 0.035,
         phase: 0,
-        speed: 0.0006
+        speed: 0.0004
       },
       {
-        x: W * 0.78,
-        y: H * 0.68,
+        x: W * 0.75,
+        y: H * 0.65,
         rx: W * 0.42,
-        ry: H * 0.36,
-        color: '147, 51, 234', // Cosmic Violet Nebula
-        maxAlpha: 0.042,
-        phase: 2.1,
-        speed: 0.0005
+        ry: H * 0.35,
+        color: '147, 51, 234', // Cosmic purple
+        maxAlpha: 0.028,
+        phase: 2.3,
+        speed: 0.00035
       },
       {
-        x: W * 0.50,
-        y: H * 0.12,
-        rx: W * 0.35,
-        ry: H * 0.25,
-        color: '6, 182, 212', // Cyan Stellar Cradle
-        maxAlpha: 0.032,
-        phase: 4.2,
-        speed: 0.0007
+        x: W * 0.52,
+        y: H * 0.15,
+        rx: W * 0.32,
+        ry: H * 0.22,
+        color: '6, 182, 212',  // Cyan stardust cradle
+        maxAlpha: 0.022,
+        phase: 4.1,
+        speed: 0.00045
       }
     ];
   }
 
-  // Meteor Spawner
+  // Realistic Meteor Spawner
   function spawnMeteor() {
-    var startFromTop = Math.random() < 0.65;
-    var startX = startFromTop ? Math.random() * (W * 0.85) : -30;
-    var startY = startFromTop ? -20 : Math.random() * (H * 0.45);
+    var startTop = Math.random() < 0.60;
+    var sx = startTop ? Math.random() * (W * 0.8) : -20;
+    var sy = startTop ? -20 : Math.random() * (H * 0.4);
 
-    var angle = (Math.PI / 180) * (Math.random() * 14 + 28); // 28° to 42° realistic meteor trajectory
-    var speed = Math.random() * 11 + 13; // fast astronomical entry speed
-    var length = Math.random() * 110 + 130; // tail length
-    var thickness = Math.random() * 1.6 + 1.2;
+    // Natural entry trajectory: 28° to 38°
+    var angle = (Math.PI / 180) * (Math.random() * 10 + 28);
+    var speed = Math.random() * 8 + 18; // Fast, realistic speed (18-26 px/frame)
+    var length = Math.random() * 80 + 130; // 130px - 210px needle streak
 
-    var colorPick = Math.random();
-    var color = colorPick < 0.5
+    var cPick = Math.random();
+    var color = cPick < 0.55
       ? '255, 255, 255'
-      : colorPick < 0.8
-        ? '180, 230, 255'
-        : '255, 220, 150';
+      : cPick < 0.82
+        ? '195, 230, 255'
+        : '255, 235, 180';
 
     meteors.push({
-      x: startX,
-      y: startY,
+      x: sx,
+      y: sy,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       length: length,
-      thickness: thickness,
       color: color,
       life: 1.0,
-      decay: Math.random() * 0.012 + 0.014
+      decay: Math.random() * 0.018 + 0.022 // vanishes cleanly in ~0.5s
     });
   }
 
-  // Draw 4-point optical diffraction cross spikes
-  function drawDiffractionSpikes(x, y, len, width, color, alpha, angle) {
+  // Delicate Hairline Glint for Focal Stars (0.5px line width, no blocky rectangles!)
+  function drawDelicateGlint(x, y, len, col, alpha, angle) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    var c = color.r + ',' + color.g + ',' + color.b;
+    var c = col.r + ',' + col.g + ',' + col.b;
 
-    // Horizontal Spike
+    ctx.lineWidth = 0.5;
+    ctx.lineCap = 'round';
+
+    // Horizontal Glint Line
     var gradH = ctx.createLinearGradient(-len, 0, len, 0);
     gradH.addColorStop(0, 'rgba(' + c + ',0)');
-    gradH.addColorStop(0.5, 'rgba(' + c + ',' + alpha + ')');
+    gradH.addColorStop(0.5, 'rgba(' + c + ',' + (alpha * 0.55).toFixed(3) + ')');
     gradH.addColorStop(1, 'rgba(' + c + ',0)');
-    ctx.fillStyle = gradH;
-    ctx.fillRect(-len, -width * 0.5, len * 2, width);
+    ctx.strokeStyle = gradH;
+    ctx.beginPath();
+    ctx.moveTo(-len, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
 
-    // Vertical Spike
+    // Vertical Glint Line
     var gradV = ctx.createLinearGradient(0, -len, 0, len);
     gradV.addColorStop(0, 'rgba(' + c + ',0)');
-    gradV.addColorStop(0.5, 'rgba(' + c + ',' + alpha + ')');
+    gradV.addColorStop(0.5, 'rgba(' + c + ',' + (alpha * 0.55).toFixed(3) + ')');
     gradV.addColorStop(1, 'rgba(' + c + ',0)');
-    ctx.fillStyle = gradV;
-    ctx.fillRect(-width * 0.5, -len, width, len * 2);
+    ctx.strokeStyle = gradV;
+    ctx.beginPath();
+    ctx.moveTo(0, -len);
+    ctx.lineTo(0, len);
+    ctx.stroke();
 
     ctx.restore();
   }
 
-  // Main Render Frame
+  // Master Render Loop
   function render(now) {
     if (!isVisible) {
       requestAnimationFrame(render);
@@ -226,136 +261,142 @@ function btmGo(page, btnId) {
     var dt = Math.min(now - lastTime, 64);
     lastTime = now;
 
-    // Smooth Parallax Interpolation
+    // Smooth inertia-damped mouse parallax
     mouseX += (targetMouseX - mouseX) * 0.04;
     mouseY += (targetMouseY - mouseY) * 0.04;
 
     ctx.clearRect(0, 0, W, H);
 
-    // 1. Render Cosmic Nebulae
+    // 1. Cosmic Nebulae (Deep space ethereal dust)
     for (var n = 0; n < nebulae.length; n++) {
       var neb = nebulae[n];
       neb.phase += neb.speed * dt;
-      var currentAlpha = neb.maxAlpha * (0.85 + 0.15 * Math.sin(neb.phase));
+      var curAlpha = neb.maxAlpha * (0.85 + 0.15 * Math.sin(neb.phase));
+      var nx = neb.x + mouseX * 0.01;
+      var ny = neb.y + mouseY * 0.01;
+      var maxR = Math.max(neb.rx, neb.ry);
 
-      var grad = ctx.createRadialGradient(
-        neb.x + mouseX * 0.015,
-        neb.y + mouseY * 0.015,
-        0,
-        neb.x + mouseX * 0.015,
-        neb.y + mouseY * 0.015,
-        Math.max(neb.rx, neb.ry)
-      );
-      grad.addColorStop(0, 'rgba(' + neb.color + ',' + currentAlpha + ')');
-      grad.addColorStop(0.5, 'rgba(' + neb.color + ',' + (currentAlpha * 0.45) + ')');
-      grad.addColorStop(1, 'rgba(' + neb.color + ',0)');
+      var nGrad = ctx.createRadialGradient(nx, ny, 0, nx, ny, maxR);
+      nGrad.addColorStop(0, 'rgba(' + neb.color + ',' + curAlpha.toFixed(4) + ')');
+      nGrad.addColorStop(0.55, 'rgba(' + neb.color + ',' + (curAlpha * 0.35).toFixed(4) + ')');
+      nGrad.addColorStop(1, 'rgba(' + neb.color + ',0)');
 
       ctx.save();
-      ctx.fillStyle = grad;
+      ctx.fillStyle = nGrad;
       ctx.beginPath();
-      ctx.ellipse(
-        neb.x + mouseX * 0.015,
-        neb.y + mouseY * 0.015,
-        neb.rx,
-        neb.ry,
-        0,
-        0,
-        Math.PI * 2
-      );
+      ctx.ellipse(nx, ny, neb.rx, neb.ry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 2. Render Distant Micro-Stars
-    var paraDistX = mouseX * 0.008;
-    var paraDistY = mouseY * 0.008;
-    for (var i = 0; i < distantStars.length; i++) {
-      var s = distantStars[i];
-      s.twinklePhase += s.twinkleSpeed;
-      s.x += s.driftX;
-      s.y += s.driftY;
-      if (s.x < -4) s.x = W + 4; else if (s.x > W + 4) s.x = -4;
-      if (s.y < -4) s.y = H + 4; else if (s.y > H + 4) s.y = -4;
+    // 2. Astronomical Constellation Lines
+    ctx.save();
+    ctx.lineWidth = 0.5;
+    for (var cIdx = 0; cIdx < constellations.length; cIdx++) {
+      var line = constellations[cIdx];
+      var lx1 = line.p1.x + mouseX * 0.025;
+      var ly1 = line.p1.y + mouseY * 0.025;
+      var lx2 = line.p2.x + mouseX * 0.025;
+      var ly2 = line.p2.y + mouseY * 0.025;
 
-      var alpha = s.alphaBase * (0.7 + 0.3 * Math.sin(s.twinklePhase));
-      ctx.fillStyle = 'rgba(' + s.color.r + ',' + s.color.g + ',' + s.color.b + ',' + alpha.toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(147, 197, 253,' + line.alpha.toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(s.x + paraDistX, s.y + paraDistY, s.r, 0, Math.PI * 2);
+      ctx.moveTo(lx1, ly1);
+      ctx.lineTo(lx2, ly2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Deep Galactic Micro-Star Field (Distant layer: crisp, sub-pixel dots)
+    var pDistX = mouseX * 0.006;
+    var pDistY = mouseY * 0.006;
+    for (var i = 0; i < microStars.length; i++) {
+      var s = microStars[i];
+      s.twinklePhase += s.twinkleSpeed;
+      s.x += s.dx;
+      s.y += s.dy;
+      if (s.x < -2) s.x = W + 2; else if (s.x > W + 2) s.x = -2;
+      if (s.y < -2) s.y = H + 2; else if (s.y > H + 2) s.y = -2;
+
+      // Subtle, pleasant twinkle
+      var sAlpha = s.baseAlpha * (0.75 + 0.25 * Math.sin(s.twinklePhase));
+      ctx.fillStyle = 'rgba(' + s.color.r + ',' + s.color.g + ',' + s.color.b + ',' + sAlpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(s.x + pDistX, s.y + pDistY, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. Render Mid-Field Stars
-    var paraMidX = mouseX * 0.02;
-    var paraMidY = mouseY * 0.02;
+    // 4. Mid Stellar Population (Sparkling celestial diamonds)
+    var pMidX = mouseX * 0.016;
+    var pMidY = mouseY * 0.016;
     for (var j = 0; j < midStars.length; j++) {
       var m = midStars[j];
       m.twinklePhase += m.twinkleSpeed;
-      m.x += m.driftX;
-      m.y += m.driftY;
-      if (m.x < -4) m.x = W + 4; else if (m.x > W + 4) m.x = -4;
-      if (m.y < -4) m.y = H + 4; else if (m.y > H + 4) m.y = -4;
+      m.x += m.dx;
+      m.y += m.dy;
+      if (m.x < -3) m.x = W + 3; else if (m.x > W + 3) m.x = -3;
+      if (m.y < -3) m.y = H + 3; else if (m.y > H + 3) m.y = -3;
 
-      var mAlpha = m.alphaBase * (0.6 + 0.4 * Math.sin(m.twinklePhase));
-      var cr = m.color.r, cg = m.color.g, cb = m.color.b;
+      var mTwinkle = 0.65 + 0.35 * Math.sin(m.twinklePhase);
+      var mAlpha = m.baseAlpha * mTwinkle;
+      var mx = m.x + pMidX;
+      var my = m.y + pMidY;
+      var col = m.color;
 
-      // Soft tiny halo
-      ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + (mAlpha * 0.25).toFixed(3) + ')';
+      // Crisp pinpoint core
+      ctx.fillStyle = 'rgba(' + col.r + ',' + col.g + ',' + col.b + ',' + mAlpha.toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(m.x + paraMidX, m.y + paraMidY, m.r * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Sharp core
-      ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + mAlpha.toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.arc(m.x + paraMidX, m.y + paraMidY, m.r, 0, Math.PI * 2);
+      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 4. Render Bright Major Stars with Optical Diffraction Spikes & Volumetric Aura
-    var paraBrightX = mouseX * 0.045;
-    var paraBrightY = mouseY * 0.045;
-    for (var k = 0; k < brightStars.length; k++) {
-      var b = brightStars[k];
-      b.twinklePhase += b.twinkleSpeed;
-      b.x += b.driftX;
-      b.y += b.driftY;
-      if (b.x < -8) b.x = W + 8; else if (b.x > W + 8) b.x = -8;
-      if (b.y < -8) b.y = H + 8; else if (b.y > H + 8) b.y = -8;
+    // 5. Focal Major Stars (Only 7-9 stars with subtle halo & delicate glint)
+    var pFocalX = mouseX * 0.032;
+    var pFocalY = mouseY * 0.032;
+    for (var k = 0; k < focalStars.length; k++) {
+      var f = focalStars[k];
+      f.twinklePhase += f.twinkleSpeed;
+      f.x += f.dx;
+      f.y += f.dy;
+      if (f.x < -6) f.x = W + 6; else if (f.x > W + 6) f.x = -6;
+      if (f.y < -6) f.y = H + 6; else if (f.y > H + 6) f.y = -6;
 
-      var bTwinkle = 0.55 + 0.45 * Math.sin(b.twinklePhase);
-      var bAlpha = b.alphaBase * bTwinkle;
-      var bx = b.x + paraBrightX;
-      var by = b.y + paraBrightY;
-      var col = b.color;
-      var rgb = col.r + ',' + col.g + ',' + col.b;
+      var fTwinkle = 0.60 + 0.40 * Math.sin(f.twinklePhase);
+      var fAlpha = f.baseAlpha * fTwinkle;
+      var fx = f.x + pFocalX;
+      var fy = f.y + pFocalY;
+      var fCol = f.color;
+      var rgb = fCol.r + ',' + fCol.g + ',' + fCol.b;
 
-      // Volumetric Glow Aura
-      var auraGrad = ctx.createRadialGradient(bx, by, 0, bx, by, b.glowR);
-      auraGrad.addColorStop(0, 'rgba(' + rgb + ',' + (bAlpha * 0.85).toFixed(3) + ')');
-      auraGrad.addColorStop(0.3, 'rgba(' + rgb + ',' + (bAlpha * 0.35).toFixed(3) + ')');
-      auraGrad.addColorStop(1, 'rgba(' + rgb + ',0)');
+      // Soft, small realistic halo (ONLY 4.5px - 6.5px, NOT 22px!)
+      var haloGrad = ctx.createRadialGradient(fx, fy, 0, fx, fy, f.haloR);
+      haloGrad.addColorStop(0, 'rgba(' + rgb + ',' + (fAlpha * 0.28).toFixed(3) + ')');
+      haloGrad.addColorStop(0.6, 'rgba(' + rgb + ',' + (fAlpha * 0.08).toFixed(3) + ')');
+      haloGrad.addColorStop(1, 'rgba(' + rgb + ',0)');
 
-      ctx.fillStyle = auraGrad;
+      ctx.fillStyle = haloGrad;
       ctx.beginPath();
-      ctx.arc(bx, by, b.glowR, 0, Math.PI * 2);
+      ctx.arc(fx, fy, f.haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Diffraction Cross Spikes
-      var spikeLenNow = b.spikeLen * (0.8 + 0.2 * bTwinkle);
-      drawDiffractionSpikes(bx, by, spikeLenNow, 1.2, col, bAlpha * 0.65, b.spikeAngle);
-
-      // Star Core (White-hot Center)
-      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, bAlpha * 1.3).toFixed(3) + ')';
+      // Sharp, glowing star core
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, fAlpha * 1.15).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+      ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
       ctx.fill();
+
+      // Hairline optical glint (delicate, only when star shines bright)
+      if (fTwinkle > 0.72) {
+        var glintAlpha = (fTwinkle - 0.72) / 0.28 * fAlpha;
+        drawDelicateGlint(fx, fy, f.spikeLen, fCol, glintAlpha, f.angle);
+      }
     }
 
-    // 5. Update & Render Meteors (Shooting Stars)
+    // 6. Meteors (Needle-thin, fast shooting stars)
     meteorTimer += dt;
     if (meteorTimer > nextMeteorInterval) {
       meteorTimer = 0;
-      nextMeteorInterval = Math.random() * 2600 + 1800; // 1.8s to 4.4s interval
+      nextMeteorInterval = Math.random() * 3200 + 2600; // every 2.6s - 5.8s
       spawnMeteor();
     }
 
@@ -365,15 +406,15 @@ function btmGo(page, btnId) {
       met.y += met.vy;
       met.life -= met.decay;
 
-      // Occasional trailing spark
-      if (Math.random() < 0.35 && met.life > 0.2) {
+      // Faint stardust ember
+      if (Math.random() < 0.25 && met.life > 0.25) {
         sparks.push({
-          x: met.x + (Math.random() - 0.5) * 4,
-          y: met.y + (Math.random() - 0.5) * 4,
-          r: Math.random() * 1.2 + 0.4,
+          x: met.x + (Math.random() - 0.5) * 2,
+          y: met.y + (Math.random() - 0.5) * 2,
+          r: Math.random() * 0.6 + 0.3,
           color: met.color,
-          alpha: met.life * 0.8,
-          decay: Math.random() * 0.04 + 0.03
+          alpha: met.life * 0.6,
+          decay: Math.random() * 0.05 + 0.04
         });
       }
 
@@ -388,33 +429,30 @@ function btmGo(page, btnId) {
       var tailX = met.x - dirX * met.length;
       var tailY = met.y - dirY * met.length;
 
+      // Needle-thin gradient streak
       var metGrad = ctx.createLinearGradient(tailX, tailY, met.x, met.y);
       metGrad.addColorStop(0, 'rgba(' + met.color + ',0)');
-      metGrad.addColorStop(0.7, 'rgba(' + met.color + ',' + (met.life * 0.4).toFixed(3) + ')');
-      metGrad.addColorStop(1, 'rgba(255,255,255,' + (met.life * 0.95).toFixed(3) + ')');
+      metGrad.addColorStop(0.75, 'rgba(' + met.color + ',' + (met.life * 0.35).toFixed(3) + ')');
+      metGrad.addColorStop(1, 'rgba(255,255,255,' + (met.life * 0.90).toFixed(3) + ')');
 
       ctx.save();
       ctx.strokeStyle = metGrad;
-      ctx.lineWidth = met.thickness * met.life;
+      ctx.lineWidth = 1.0 * met.life; // Needle thin (1px)
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
       ctx.lineTo(met.x, met.y);
       ctx.stroke();
 
-      // Meteor Head Flare
-      var headGrad = ctx.createRadialGradient(met.x, met.y, 0, met.x, met.y, 6);
-      headGrad.addColorStop(0, 'rgba(255,255,255,' + met.life.toFixed(3) + ')');
-      headGrad.addColorStop(0.4, 'rgba(' + met.color + ',' + (met.life * 0.7).toFixed(3) + ')');
-      headGrad.addColorStop(1, 'rgba(' + met.color + ',0)');
-      ctx.fillStyle = headGrad;
+      // Tiny blazing head
+      ctx.fillStyle = 'rgba(255,255,255,' + (met.life * 0.95).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(met.x, met.y, 6, 0, Math.PI * 2);
+      ctx.arc(met.x, met.y, 1.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 6. Trailing Sparks from Meteors
+    // 7. Trailing Sparks from Meteors
     for (var sIdx = sparks.length - 1; sIdx >= 0; sIdx--) {
       var sp = sparks[sIdx];
       sp.alpha -= sp.decay;
@@ -431,7 +469,7 @@ function btmGo(page, btnId) {
     requestAnimationFrame(render);
   }
 
-  // Interactive mouse tracking
+  // Smooth mouse move listener
   window.addEventListener('mousemove', function (e) {
     targetMouseX = (e.clientX - W * 0.5);
     targetMouseY = (e.clientY - H * 0.5);
@@ -444,7 +482,7 @@ function btmGo(page, btnId) {
     if (isVisible) lastTime = performance.now();
   });
 
-  // Start engine
+  // Launch engine
   resize();
   requestAnimationFrame(render);
 })();
