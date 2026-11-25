@@ -4842,53 +4842,135 @@ body.chat-page-active .main {
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45), 0 0 25px rgba(192, 132, 252, 0.18);
 }
 
-/* 2. Katak Doska (Notebook Graph Paper & Chalkboard) */
+/* 2. Katak Doska (Notebook Graph Paper & Digital Blackboard) */
 .deutsch-notebook-board {
-  background-color: #0b1120;
+  background-color: #fcfbfa;
   background-image: 
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 26px 26px;
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-radius: 22px;
-  padding: 32px 28px;
-  color: #f8fafc;
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 15px 45px rgba(0, 0, 0, 0.5);
+    linear-gradient(rgba(80, 115, 175, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(80, 115, 175, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1.5px solid #cbd5e1;
+  border-left: 5px solid #f43f5e; /* Iconic student notebook red margin line */
+  border-radius: 20px;
+  padding: 34px 30px;
+  color: #0f172a;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08), inset 0 0 25px rgba(0, 0, 0, 0.015);
   position: relative;
   margin-bottom: 24px;
+  transition: all 0.3s ease;
 }
 
-.deutsch-notebook-board::before {
-  content: '📐 KATAK DAFTAR / DOSKA';
-  position: absolute;
-  top: 10px;
-  right: 18px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: rgba(255, 255, 255, 0.25);
-  letter-spacing: 1px;
+/* Dark Theme Toggle for Katak Doska */
+.deutsch-notebook-board.deutsch-board-dark {
+  background-color: #0b1120;
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  border-color: rgba(255, 255, 255, 0.12);
+  border-left: 5px solid #00f59b;
+  color: #f8fafc;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 15px 45px rgba(0, 0, 0, 0.5);
+}
+
+.deutsch-board-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.3);
+}
+
+.deutsch-theme-toggle-btn {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-theme-toggle-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+}
+.deutsch-theme-toggle-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.06);
 }
 
 .deutsch-chalk-title {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 900;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 14px;
   letter-spacing: -0.3px;
+  color: #0f172a;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-chalk-title {
+  color: #ffffff;
+}
+
+/* Numbered section badge (③, ④) */
+.deutsch-sec-badge {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.deutsch-sec-badge.blue {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.deutsch-sec-badge.red {
+  background: #ffe4e6;
+  color: #e11d48;
+}
+.deutsch-sec-badge.green {
+  background: #dcfce7;
+  color: #15803d;
+}
+.deutsch-sec-badge.purple {
+  background: #ede9fe;
+  color: #7c3aed;
+}
+
+.deutsch-rule-block {
+  margin-bottom: 22px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  transition: all 0.25s ease;
 }
 
 .deutsch-formula-box {
-  background: rgba(0, 0, 0, 0.45);
-  border-left: 4px solid #00d2ff;
+  background: #f1f5f9;
+  border-left: 4px solid #0284c7;
   border-radius: 12px;
   padding: 12px 18px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.95rem;
-  color: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
   margin: 10px 0 14px 0;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-formula-box {
+  background: rgba(0, 0, 0, 0.5);
+  color: #f1f5f9;
+  border-left-color: #00d2ff;
 }
 
 .deutsch-table-wrap {
@@ -4896,62 +4978,313 @@ body.chat-page-active .main {
   overflow-x: auto;
   margin: 14px 0 20px 0;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-table-wrap {
+  border-color: rgba(255, 255, 255, 0.1);
   background: rgba(4, 8, 20, 0.6);
 }
 
 .deutsch-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   text-align: left;
 }
 
 .deutsch-table th {
-  background: rgba(255, 255, 255, 0.06);
-  color: #38bdf8;
+  background: #f8fafc;
+  color: #334155;
   font-weight: 800;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1.5px solid #cbd5e1;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-table th {
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 
 .deutsch-table td {
-  padding: 11px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-table td {
+  border-bottom-color: rgba(255, 255, 255, 0.05);
   color: #e2e8f0;
 }
 
 .deutsch-table tr:hover td {
+  background: #f1f5f9;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-table tr:hover td {
   background: rgba(255, 255, 255, 0.03);
 }
 
+/* Active Highlight when spoken by AI Tutor */
+.deutsch-active-step {
+  background: rgba(56, 189, 248, 0.22) !important;
+  border-left: 4px solid #0284c7 !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  transition: all 0.25s ease;
+}
+
+/* Animated Floating AI Tutor Avatar pointer */
+.deutsch-ai-pointer-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  color: #ffffff;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+  animation: floatAvatar 2s infinite ease-in-out alternate;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+@keyframes floatAvatar {
+  0% { transform: translateY(0px) scale(0.96); }
+  100% { transform: translateY(-4px) scale(1.04); }
+}
+
 .deutsch-note-box {
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: #fefce8;
+  border: 1.5px solid #fde047;
   border-radius: 14px;
   padding: 14px 18px;
-  color: #fef08a;
-  font-size: 0.88rem;
-  font-weight: 600;
+  color: #854d0e;
+  font-size: 0.9rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 18px;
+}
+.deutsch-notebook-board.deutsch-board-dark .deutsch-note-box {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fef08a;
 }
 
-/* 3. Floating AI Voice Dock */
+/* 3. Floating AI Voice Dock & Studio Player */
 .deutsch-voice-dock {
-  background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(0, 245, 155, 0.35);
-  border-radius: 20px;
-  padding: 16px 22px;
+  position: sticky;
+  bottom: 16px;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  padding: 14px 22px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 25px rgba(0, 245, 155, 0.15);
-  margin-top: 18px;
+  gap: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(56, 189, 248, 0.18);
+  margin-top: 24px;
+}
+
+/* Floating Subtitle Bubble above the player */
+.deutsch-floating-subtitle {
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 14px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  min-height: 44px;
+}
+
+.deutsch-sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.deutsch-sub-badge.uz {
+  background: rgba(0, 245, 155, 0.2);
+  color: #00f59b;
+  border: 1px solid rgba(0, 245, 155, 0.4);
+}
+.deutsch-sub-badge.de {
+  background: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+/* Audio Player Master Row */
+.deutsch-player-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.deutsch-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.deutsch-ctrl-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.deutsch-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.08);
+}
+
+.deutsch-play-master-btn {
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+  color: #ffffff;
+  border: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.deutsch-play-master-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 8px 25px rgba(56, 189, 248, 0.65);
+}
+
+/* Scrubber / Progress Segment Bar */
+.deutsch-scrubber-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 140px;
+}
+
+.deutsch-scrubber-bar {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  position: relative;
+  cursor: pointer;
+}
+.deutsch-scrubber-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00f59b, #38bdf8);
+  border-radius: 10px;
+  transition: width 0.2s ease;
+}
+
+.deutsch-speed-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #94a3b8;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.deutsch-speed-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Right Interactive Question Input inside Dock */
+.deutsch-dock-ask-wrap {
+  flex: 1;
+  min-width: 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 4px 6px 4px 14px;
+}
+.deutsch-dock-ask-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 0.86rem;
+}
+.deutsch-dock-ask-input::placeholder {
+  color: #64748b;
+}
+
+.deutsch-dock-send-btn {
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  border: none;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+.deutsch-dock-send-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+}
+
+/* Recommendation Chips Row */
+.deutsch-dock-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.deutsch-dock-chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 3px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.deutsch-dock-chip:hover {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+  transform: translateY(-1px);
 }
 
 .voice-controls-row {

@@ -310,11 +310,21 @@ function openDeutschTopic(level, topicId, activeTab) {
       ${renderDeutschTabContent(topic, curDeutschTab)}
     </div>
   `;
+
+  if (curDeutschTab === 'board') {
+    setTimeout(() => {
+      if (typeof DeutschAudioTutor !== 'undefined') {
+        DeutschAudioTutor.initForTopic(topic);
+      }
+    }, 60);
+  }
 }
 
 function switchDeutschTab(tabName) {
   curDeutschTab = tabName;
-  stopDeutschSpeech();
+  if (typeof DeutschAudioTutor !== 'undefined') {
+    DeutschAudioTutor.stop();
+  }
   const lData = DEUTSCH_LEVELS[curDeutschLevel];
   if (!lData) return;
   const topic = (lData.topics || []).find(t => t.id === curDeutschTopicId);
@@ -335,6 +345,12 @@ function switchDeutschTab(tabName) {
 
   if (tabName === 'test') {
     initDeutschQuiz(topic);
+  } else if (tabName === 'board') {
+    setTimeout(() => {
+      if (typeof DeutschAudioTutor !== 'undefined') {
+        DeutschAudioTutor.initForTopic(topic);
+      }
+    }, 60);
   }
 }
 
@@ -351,56 +367,83 @@ function renderDeutschTabContent(topic, tabName) {
   return '';
 }
 
-// TAB 1: KATAK DOSKA & OVOZLI AI
+// =========================================================================
+// 1. KATAK DOSKA (NOTEBOOK GRAPH PAPER & DIGITAL BLACKBOARD)
+// =========================================================================
 function renderDeutschBoardTab(topic) {
   const b = topic.boardData || {};
+  const isDark = localStorage.getItem('edubot_deutsch_dark') === '1';
+
   return `
-    <!-- DIGITAL NOTEBOOK / BLACKBOARD -->
-    <div class="deutsch-notebook-board">
-      <div style="margin-bottom:20px;border-bottom:1px dashed rgba(255,255,255,0.12);padding-bottom:16px">
-        <h2 style="font-size:1.6rem;font-weight:950;color:#00d2ff;letter-spacing:-0.3px;margin-bottom:6px">
-          ${b.headline || topic.title}
-        </h2>
-        <div style="font-size:0.92rem;color:#94a3b8">${b.subtitleUz || topic.titleUz}</div>
+    <!-- DIGITAL NOTEBOOK / KATAKLI DAFTAR -->
+    <div class="deutsch-notebook-board ${isDark ? 'deutsch-board-dark' : ''}" id="deutschNotebookBoard">
+      <!-- Top Bar: Katakli Daftar & Theme Toggle -->
+      <div class="deutsch-board-top-bar">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:0.75rem;font-weight:900;letter-spacing:1px;color:#64748b;text-transform:uppercase">
+            📐 Katakli Daftar • Nemis Tili Grammatikasi
+          </span>
+        </div>
+        <div>
+          <button class="deutsch-theme-toggle-btn" onclick="toggleDeutschBoardTheme()">
+            <span id="deutschThemeIcon">${isDark ? '☀️' : '🌙'}</span>
+            <span id="deutschThemeLabel">${isDark ? 'Oq daftar rejimi' : 'Tungi rejim'}</span>
+          </button>
+        </div>
       </div>
 
-      <!-- RULE SECTIONS -->
-      ${(b.ruleSections || []).map((sec, idx) => `
-        <div style="margin-bottom:24px">
-          <div class="deutsch-chalk-title" style="color:${sec.color || '#00f59b'}">
-            <span>●</span> ${sec.title}
-          </div>
-
-          ${sec.formula ? `
-            <div class="deutsch-formula-box" style="border-left-color:${sec.color || '#00d2ff'}">
-              ${sec.formula}
-            </div>
-          ` : ''}
-
-          <p style="font-size:0.92rem;line-height:1.65;color:#e2e8f0;margin-bottom:10px">
-            ${sec.explanation}
-          </p>
-
-          ${sec.examples && sec.examples.length > 0 ? `
-            <div style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:12px 16px;margin-top:8px">
-              ${sec.examples.map(ex => `
-                <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;font-size:0.9rem">
-                  <span style="color:${sec.color || '#00d2ff'};font-weight:800">➔</span>
-                  <div>
-                    <span style="color:#ffffff;font-weight:700">${ex.de}</span>
-                    <span style="color:#94a3b8;font-size:0.84rem;margin-left:8px">— ${ex.uz}</span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
+      <!-- Sarlavha & Kirish -->
+      <div id="deutsch-headline-sec" style="margin-bottom:24px">
+        <h2 class="deutsch-chalk-title">
+          <span class="deutsch-sec-badge blue">①</span>
+          <span>${b.headline || topic.title}</span>
+        </h2>
+        <div style="font-size:0.96rem;font-weight:600;color:#64748b;margin-left:44px">
+          ${b.subtitleUz || topic.titleUz}
         </div>
-      `).join('')}
+      </div>
 
-      <!-- COMPARISON TABLE -->
+      <!-- Qoidalar va Formulalar -->
+      ${(b.ruleSections || []).map((sec, idx) => {
+        const badgeColor = idx === 0 ? 'blue' : (idx === 1 ? 'red' : 'green');
+        const badgeNum = idx === 0 ? '②' : (idx === 1 ? '③' : '④');
+        return `
+          <div id="deutsch-rule-${idx}" class="deutsch-rule-block">
+            <div class="deutsch-chalk-title" style="font-size:1.25rem">
+              <span class="deutsch-sec-badge ${badgeColor}">${badgeNum}</span>
+              <span>${sec.title}</span>
+            </div>
+
+            ${sec.formula ? `
+              <div class="deutsch-formula-box">
+                { ${sec.formula} }
+              </div>
+            ` : ''}
+
+            <p style="font-size:0.96rem;line-height:1.65;margin:8px 0 12px 44px;font-weight:500">
+              ${sec.explanation}
+            </p>
+
+            ${sec.examples && sec.examples.length > 0 ? `
+              <div style="margin-left:44px;display:flex;flex-direction:column;gap:8px">
+                ${sec.examples.map((ex, eIdx) => `
+                  <div id="deutsch-ex-${idx}-${eIdx}" style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:rgba(255,255,255,0.7);border:1px solid #e2e8f0;border-radius:10px;transition:all 0.2s">
+                    <span style="color:#0284c7;font-weight:900">➔</span>
+                    <span style="font-size:1.02rem;font-weight:800;color:#0f172a">${ex.de}</span>
+                    <span style="font-size:0.88rem;color:#64748b;margin-left:6px">— ${ex.uz}</span>
+                    <button onclick="speakGermanWord('${ex.de.replace(/'/g, "\\'")}')" style="background:transparent;border:none;cursor:pointer;font-size:0.95rem;margin-left:auto" title="Nemischa talaffuz">🔊</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
+
+      <!-- Qiyosiy Qoidalar Jadvali -->
       ${b.tableHeaders && b.tableRows && b.tableRows.length > 0 ? `
-        <div style="margin-top:20px">
-          <div style="font-size:0.95rem;font-weight:800;color:#38bdf8;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+        <div id="deutsch-table-sec" style="margin-top:24px;margin-bottom:24px">
+          <div style="font-size:1.08rem;font-weight:900;color:#0369a1;margin-bottom:10px;display:flex;align-items:center;gap:8px">
             <span>📊</span> Qiyosiy Qoidalar Jadvali:
           </div>
           <div class="deutsch-table-wrap">
@@ -411,10 +454,13 @@ function renderDeutschBoardTab(topic) {
                 </tr>
               </thead>
               <tbody>
-                ${b.tableRows.map(row => `
-                  <tr>
+                ${b.tableRows.map((row, rIdx) => `
+                  <tr id="deutsch-table-row-${rIdx}">
                     ${row.map((cell, cIdx) => `
-                      <td style="${cIdx === 0 ? 'font-weight:800;color:#38bdf8' : ''}">${cell}</td>
+                      <td style="${cIdx === 0 ? 'font-weight:900;color:#0284c7' : (cIdx === 2 ? 'font-weight:800;color:#0f172a' : '')}">
+                        ${cell}
+                        ${cIdx === 2 && cell.length > 2 ? `<button onclick="speakGermanWord('${cell.replace(/'/g, "\\'")}')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem;margin-left:6px" title="Eshitish">🔊</button>` : ''}
+                      </td>
                     `).join('')}
                   </tr>
                 `).join('')}
@@ -424,127 +470,613 @@ function renderDeutschBoardTab(topic) {
         </div>
       ` : ''}
 
-      <!-- NOTEBOOK NOTE -->
+      <!-- Daftarga Ko'chiring Eslatmasi -->
       ${b.notebookNote ? `
-        <div class="deutsch-note-box">
-          <span style="font-size:1.3rem">📝</span>
-          <div>${b.notebookNote}</div>
+        <div id="deutsch-note-box" class="deutsch-note-box">
+          <span style="font-size:1.4rem">📓</span>
+          <div><strong>Jadvalni daftarga ko'chiring:</strong> ${b.notebookNote.replace(/^[📖📝\s]+/, '')}</div>
         </div>
       ` : ''}
     </div>
 
-    <!-- FLOATING AI VOICE CONTROLLER DOCK -->
+    <!-- FLOATING AI VOICE DOCK & INTERACTIVE STUDIO PLAYER -->
     <div class="deutsch-voice-dock">
-      <div class="voice-controls-row">
-        <div style="display:flex;align-items:center;gap:12px">
-          <button id="deutschVoiceToggleBtn" class="deutsch-voice-btn" 
-                  onclick="playDeutschSpeech('${encodeURIComponent(b.voiceScriptDe || '')}', '${encodeURIComponent(b.voiceScriptUz || '')}')">
-            <span>▶ Tinglash / Darsni boshlash</span>
+      <!-- Live Synchronized Floating Subtitle -->
+      <div id="deutschFloatingSubtitle" class="deutsch-floating-subtitle">
+        <span class="deutsch-sub-badge uz">🗣️ AI Ustoz (Frau Schmidt)</span>
+        <span style="color:#e2e8f0">Darsni boshlash uchun quyidagi «▶ Tinglash» tugmasini bosing.</span>
+      </div>
+
+      <!-- Player Main Row -->
+      <div class="deutsch-player-main-row">
+        <!-- Playback Controls -->
+        <div class="deutsch-player-controls">
+          <button class="deutsch-ctrl-btn" onclick="DeutschAudioTutor.prev()" title="Oldingi gap">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
           </button>
 
-          <div id="deutschVoiceWave" class="voice-wave-anim" style="display:none">
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
+          <button id="deutschPlayMasterBtn" class="deutsch-play-master-btn" onclick="DeutschAudioTutor.togglePlay()" title="Darsni boshlash / tinglash">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          </button>
+
+          <button class="deutsch-ctrl-btn" onclick="DeutschAudioTutor.next()" title="Keyingi gap">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+
+          <!-- Scrubber bar -->
+          <div class="deutsch-scrubber-wrap">
+            <div class="deutsch-scrubber-bar" onclick="handleScrubberClick(event)">
+              <div id="deutschScrubberFill" class="deutsch-scrubber-fill" style="width:0%"></div>
+            </div>
+            <span id="deutschStepCounter" style="font-size:0.75rem;font-weight:800;color:#94a3b8;font-family:monospace">0 / 0</span>
           </div>
+
+          <!-- Speed button -->
+          <button id="deutschSpeedBtn" class="deutsch-speed-pill" onclick="DeutschAudioTutor.cycleSpeed()" title="Ovoz tezligi">
+            1x
+          </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;font-size:0.78rem;color:#94a3b8">
-          <span>AI Ustoz: <strong>Frau Schmidt</strong></span>
-          <span style="padding:2px 6px;background:rgba(0,245,155,0.15);color:#00f59b;border-radius:6px;font-weight:800">Jonli Ovoz (TTS)</span>
+        <!-- Quick Question Input in Dock -->
+        <div class="deutsch-dock-ask-wrap">
+          <input id="deutschDockQuestionInput" class="deutsch-dock-ask-input" 
+                 placeholder="Yana so'rang (masalan: «Nega bu yerda fe'l 2-o'rinda?»)..." 
+                 onkeydown="if(event.key==='Enter') submitDockQuestion()">
+          <button class="deutsch-dock-send-btn" onclick="submitDockQuestion()" title="AI Lehrerdan so'rash">
+            <span>So'rash</span> <span>🚀</span>
+          </button>
         </div>
       </div>
 
-      <!-- LIVE SUBTITLE BOX -->
-      <div id="deutschSubtitleText" class="deutsch-subtitle-pill">
-        🗣️ AI Lehrer: Darsni boshlash uchun yuqoridagi «▶ Tinglash» tugmasini bosing.
+      <!-- Recommendation Quick Chips -->
+      <div class="deutsch-dock-chips-row">
+        <span style="font-size:0.74rem;color:#64748b;font-weight:700">Tezkor savollar:</span>
+        <button class="deutsch-dock-chip" onclick="quickAskDeutsch('Mavzu bo\\'yicha yana 3 ta yangi nemischa misol keltirib, o\\'zbekcha tarjimasi bilan tushuntir.')">💡 Yana misol bering</button>
+        <button class="deutsch-dock-chip" onclick="quickAskDeutsch('Bu qoida nemis tilida qanday to\\'g\\'ri talaffuz qilinadi va o\\'qiladi?')">🗣️ Qanday o'qiladi?</button>
+        <button class="deutsch-dock-chip" onclick="quickAskDeutsch('Menga ushbu mavzu yuzasidan 1 ta qiziqarli sinov savoli ber.')">❓ Mendan so'ra</button>
+        <button class="deutsch-dock-chip" onclick="quickAskDeutsch('Darsdagi qiyosiy jadvalni batafsil o\\'zbekchada tushuntirib ber.')">🇺🇿 O'zbekchasi qanday?</button>
       </div>
     </div>
   `;
 }
 
-// SPEECH ENGINE FOR GERMAN & UZBEK
-function playDeutschSpeech(encodedDe, encodedUz) {
-  const deScript = decodeURIComponent(encodedDe || '');
-  const uzScript = decodeURIComponent(encodedUz || '');
+// =========================================================================
+// 2. STUDIO QUALITY AI VOICE ENGINE (DEUTSCH AUDIO TUTOR)
+// =========================================================================
+const DeutschAudioTutor = {
+  currentTopic: null,
+  segments: [],
+  currentIndex: 0,
+  isPlaying: false,
+  audio: null,
+  playbackRate: 1.0,
+  preloadedAudio: new Map(),
 
-  if (!window.speechSynthesis) {
-    alert("Brauzeringiz ovozli sintezni qo'llab-quvvatlamaydi.");
-    return;
-  }
-
-  if (isDeutschSpeaking) {
-    stopDeutschSpeech();
-    return;
-  }
-
-  window.speechSynthesis.cancel();
-  isDeutschSpeaking = true;
-
-  const wave = document.getElementById('deutschVoiceWave');
-  if (wave) wave.style.display = 'inline-flex';
-  const btn = document.getElementById('deutschVoiceToggleBtn');
-  if (btn) btn.innerHTML = `<span>⏸ To'xtatish</span>`;
-  const subEl = document.getElementById('deutschSubtitleText');
-
-  const voices = window.speechSynthesis.getVoices() || [];
-  const deVoice = voices.find(v => v.lang.startsWith('de')) || null;
-  const uzVoice = voices.find(v => v.lang.startsWith('uz') || v.lang.startsWith('ru') || v.lang.startsWith('en')) || null;
-
-  // 1. O'zbekcha qoidani tushuntirish
-  const uttUz = new SpeechSynthesisUtterance(uzScript);
-  if (uzVoice) uttUz.voice = uzVoice;
-  uttUz.rate = 1.0;
-  uttUz.onstart = () => {
-    if (subEl) subEl.textContent = `🗣️ AI Lehrer (O'zbekcha): ${uzScript}`;
-  };
-
-  // 2. Nemischa misollarni sof nemis tilida o'qish
-  const uttDe = new SpeechSynthesisUtterance(deScript);
-  if (deVoice) uttDe.voice = deVoice;
-  uttDe.lang = 'de-DE';
-  uttDe.rate = 0.92;
-  uttDe.onstart = () => {
-    if (subEl) subEl.textContent = `🇩🇪 Deutsch: ${deScript}`;
-  };
-  uttDe.onend = () => {
-    stopDeutschSpeech();
-  };
-
-  uttUz.onend = () => {
-    if (isDeutschSpeaking && deScript) {
-      window.speechSynthesis.speak(uttDe);
-    } else {
-      stopDeutschSpeech();
+  // Generate or retrieve timeline segments for any topic
+  getTimeline: function(topic) {
+    if (!topic) return [];
+    const b = topic.boardData || {};
+    
+    // Topic 1 ("Der einfache Satz") custom handcrafted rich timeline
+    if (topic.id === 1 && topic.level === 'A1') {
+      return [
+        {
+          id: 'intro',
+          lang: 'uz',
+          text: "Assalomu alaykum! Nemis tilida eng muhim qoidani o'rganamiz: darak gapda tuslanuvchi fe'l har doim ikkinchi o'rinda turadi.",
+          targetId: 'deutsch-rule-0'
+        },
+        {
+          id: 'ex-1',
+          lang: 'de',
+          text: "Ich lerne heute Deutsch.",
+          subtitleUz: "Men bugun nemis tilini o'rganyapman.",
+          targetId: 'deutsch-ex-0-0'
+        },
+        {
+          id: 'rule-alt',
+          lang: 'uz',
+          text: "Ehtiyot bo'ling: gap boshiga 'heute' so'zi kelsa ham, fe'l yana ikkinchi o'rinda saqlanadi:",
+          targetId: 'deutsch-ex-0-1'
+        },
+        {
+          id: 'ex-2',
+          lang: 'de',
+          text: "Heute lerne ich Deutsch.",
+          subtitleUz: "Bugun men nemis tilini o'rganyapman (teskari tartib).",
+          targetId: 'deutsch-ex-0-1'
+        },
+        {
+          id: 'table-intro',
+          lang: 'uz',
+          text: "Endi qiyosiy jadvaldagi to'liq gap bo'laklari tartibiga qaraymiz:",
+          targetId: 'deutsch-table-sec'
+        },
+        {
+          id: 'table-sent',
+          lang: 'de',
+          text: "Der Lehrer erklärt den Schülern die Grammatik.",
+          subtitleUz: "O'qituvchi o'quvchilarga grammatikani tushuntiradi.",
+          targetId: 'deutsch-table-row-0'
+        },
+        {
+          id: 'question-rule',
+          lang: 'uz',
+          text: "So'roq gapda esa fe'l birinchi o'ringa chiqadi. Masalan:",
+          targetId: 'deutsch-rule-1'
+        },
+        {
+          id: 'question-ex',
+          lang: 'de',
+          text: "Lernst du jeden Tag? Ja, ich lerne jeden Tag.",
+          subtitleUz: "Sen har kuni o'qiysanmi? Ha, men har kuni o'qiyman.",
+          targetId: 'deutsch-rule-1'
+        },
+        {
+          id: 'note',
+          lang: 'uz',
+          text: "Daftaringizga ushbu oltin qoidani va jadvalni ko'chirib yozib boring!",
+          targetId: 'deutsch-note-box'
+        }
+      ];
     }
-  };
 
-  window.speechSynthesis.speak(uttUz);
+    // Topic 27 ("Die Präpositionen mit dem Dativ") - Exact words from the user's video!
+    if ((topic.id === 27 && topic.level === 'A1') || (topic.title && topic.title.includes('Dativ'))) {
+      return [
+        {
+          id: 'dativ-intro',
+          lang: 'uz',
+          text: "Endi die otlari. Ular Dativda der bo'ladi. Ehtiyot bo'ling: bu o'sha erkak der emas. Bu ayol otlarining Dativ shakli, ma'nosi boshqa. Die Mutter — ona. Dativda: der Mutter. Men onaga gullar sovg'a qilaman.",
+          targetId: 'deutsch-rule-0'
+        },
+        {
+          id: 'dativ-ex-1',
+          lang: 'de',
+          text: "Ich schenke der Mutter Blumen.",
+          subtitleUz: "Men onaga gullar sovg'a qilaman.",
+          targetId: 'deutsch-table-row-0'
+        },
+        {
+          id: 'dativ-frau',
+          lang: 'uz',
+          text: "Yana: die Frau — ayol. Men ayolga yordam beraman:",
+          targetId: 'deutsch-table-row-1'
+        },
+        {
+          id: 'dativ-ex-2',
+          lang: 'de',
+          text: "Ich helfe der Frau.",
+          subtitleUz: "Men ayolga yordam beraman.",
+          targetId: 'deutsch-table-row-1'
+        },
+        {
+          id: 'dativ-zeigen',
+          lang: 'uz',
+          text: "Va jadvaldagi: zeigen — ko'rsatmoq. Men do'stimga uyni ko'rsataman:",
+          targetId: 'deutsch-table-sec'
+        },
+        {
+          id: 'dativ-ex-3',
+          lang: 'de',
+          text: "Ich zeige der Freundin das Haus.",
+          subtitleUz: "Men do'stimga uyni ko'rsataman.",
+          targetId: 'deutsch-table-sec'
+        },
+        {
+          id: 'dativ-note',
+          lang: 'uz',
+          text: "Daftaringizga jadvalni ko'chirib oling: Dativda der va das ikkalasi dem ga, die esa der ga aylanadi!",
+          targetId: 'deutsch-note-box'
+        }
+      ];
+    }
+
+    // Dynamic builder for all other 83 topics!
+    const segs = [];
+    // 1. Intro in Uzbek
+    segs.push({
+      id: 'intro',
+      lang: 'uz',
+      text: b.voiceScriptUz || `${topic.titleUz || topic.title} mavzusini tahlil qilamiz. Asosiy qoidalarga diqqat bering.`,
+      targetId: 'deutsch-headline-sec'
+    });
+
+    // 2. Rules & Examples
+    if (b.ruleSections && b.ruleSections.length > 0) {
+      b.ruleSections.forEach((sec, sIdx) => {
+        segs.push({
+          id: `rule-${sIdx}`,
+          lang: 'uz',
+          text: `${sec.title}. ${sec.explanation || ''} ${sec.formula ? `Formulasi: ${sec.formula}` : ''}`.trim(),
+          targetId: `deutsch-rule-${sIdx}`
+        });
+
+        if (sec.examples && sec.examples.length > 0) {
+          sec.examples.forEach((ex, eIdx) => {
+            segs.push({
+              id: `ex-${sIdx}-${eIdx}`,
+              lang: 'de',
+              text: ex.de,
+              subtitleUz: ex.uz || '',
+              targetId: `deutsch-ex-${sIdx}-${eIdx}`
+            });
+          });
+        }
+      });
+    }
+
+    // 3. Table rows
+    if (b.tableRows && b.tableRows.length > 0) {
+      segs.push({
+        id: 'table-intro',
+        lang: 'uz',
+        text: "Qiyosiy jadvaldagi asosiy o'zgarishlarga qaraymiz:",
+        targetId: 'deutsch-table-sec'
+      });
+      b.tableRows.slice(0, 3).forEach((row, rIdx) => {
+        const nemischa = row[2] || row[1] || '';
+        const uzbekcha = row[3] || row[2] || '';
+        if (nemischa) {
+          segs.push({
+            id: `row-${rIdx}`,
+            lang: 'de',
+            text: nemischa,
+            subtitleUz: uzbekcha,
+            targetId: `deutsch-table-row-${rIdx}`
+          });
+        }
+      });
+    }
+
+    // 4. Concluding German sentence
+    if (b.voiceScriptDe) {
+      segs.push({
+        id: 'concl-de',
+        lang: 'de',
+        text: b.voiceScriptDe,
+        subtitleUz: "Namunaviy nemischa gap",
+        targetId: 'deutsch-table-sec'
+      });
+    }
+
+    // 5. Note
+    if (b.notebookNote) {
+      segs.push({
+        id: 'note',
+        lang: 'uz',
+        text: b.notebookNote.replace(/^[📖📝\s]+/, ''),
+        targetId: 'deutsch-note-box'
+      });
+    }
+
+    return segs;
+  },
+
+  initForTopic: function(topic) {
+    this.stop();
+    this.currentTopic = topic;
+    this.segments = this.getTimeline(topic);
+    this.currentIndex = 0;
+    this.updateUI();
+  },
+
+  togglePlay: function() {
+    if (this.isPlaying) {
+      this.pause();
+    } else {
+      this.play();
+    }
+  },
+
+  play: function() {
+    if (!this.segments || this.segments.length === 0) {
+      if (this.currentTopic) this.segments = this.getTimeline(this.currentTopic);
+      if (!this.segments || this.segments.length === 0) return;
+    }
+    this.isPlaying = true;
+    this.playSegment(this.currentIndex);
+  },
+
+  pause: function() {
+    this.isPlaying = false;
+    if (this.audio) {
+      this.audio.pause();
+    }
+    this.updateUI();
+  },
+
+  stop: function() {
+    this.isPlaying = false;
+    if (this.audio) {
+      this.audio.pause();
+      this.audio = null;
+    }
+    this.clearHighlights();
+    this.updateUI();
+  },
+
+  prev: function() {
+    if (this.currentIndex > 0) {
+      this.currentIndex--;
+      if (this.isPlaying) this.playSegment(this.currentIndex);
+      else this.updateUI();
+    }
+  },
+
+  next: function() {
+    if (this.currentIndex < this.segments.length - 1) {
+      this.currentIndex++;
+      if (this.isPlaying) this.playSegment(this.currentIndex);
+      else this.updateUI();
+    } else {
+      this.stop();
+    }
+  },
+
+  seek: function(idx) {
+    if (idx >= 0 && idx < this.segments.length) {
+      this.currentIndex = idx;
+      if (this.isPlaying) this.playSegment(this.currentIndex);
+      else this.updateUI();
+    }
+  },
+
+  cycleSpeed: function() {
+    const speeds = [0.8, 1.0, 1.25];
+    const curIdx = speeds.indexOf(this.playbackRate);
+    this.playbackRate = speeds[(curIdx + 1) % speeds.length];
+    if (this.audio) this.audio.playbackRate = this.playbackRate;
+    const btn = document.getElementById('deutschSpeedBtn');
+    if (btn) btn.textContent = `${this.playbackRate}x`;
+  },
+
+  playSegment: function(idx) {
+    if (idx < 0 || idx >= this.segments.length) {
+      this.stop();
+      return;
+    }
+    this.currentIndex = idx;
+    const seg = this.segments[idx];
+    const voice = seg.lang === 'de' ? 'de-DE-ConradNeural' : 'uz-UZ-SardorNeural';
+    const audioUrl = `/api/ai/tts?text=${encodeURIComponent(seg.text)}&voice=${encodeURIComponent(voice)}`;
+
+    if (this.audio) {
+      this.audio.pause();
+      this.audio = null;
+    }
+
+    this.audio = new Audio(audioUrl);
+    this.audio.playbackRate = this.playbackRate;
+
+    this.highlightTarget(seg.targetId);
+    this.updateUI(seg);
+
+    // Preload next segment
+    if (idx + 1 < this.segments.length) {
+      const nextSeg = this.segments[idx + 1];
+      const nextVoice = nextSeg.lang === 'de' ? 'de-DE-ConradNeural' : 'uz-UZ-SardorNeural';
+      const nextUrl = `/api/ai/tts?text=${encodeURIComponent(nextSeg.text)}&voice=${encodeURIComponent(nextVoice)}`;
+      const pre = new Audio();
+      pre.preload = 'auto';
+      pre.src = nextUrl;
+      this.preloadedAudio.set(idx + 1, pre);
+    }
+
+    this.audio.onended = () => {
+      if (this.isPlaying) {
+        this.next();
+      }
+    };
+
+    this.audio.onerror = (e) => {
+      console.warn('[Deutsch TTS Error, fallback to speech synthesis]', e);
+      if (window.speechSynthesis) {
+        const utt = new SpeechSynthesisUtterance(seg.text);
+        utt.lang = seg.lang === 'de' ? 'de-DE' : 'ru-RU';
+        utt.rate = this.playbackRate;
+        utt.onend = () => {
+          if (this.isPlaying) this.next();
+        };
+        window.speechSynthesis.speak(utt);
+      } else {
+        setTimeout(() => { if (this.isPlaying) this.next(); }, 2500);
+      }
+    };
+
+    const p = this.audio.play();
+    if (p && p.catch) {
+      p.catch(err => {
+        console.warn('Audio play prevented or interrupted:', err);
+      });
+    }
+  },
+
+  highlightTarget: function(targetId) {
+    this.clearHighlights();
+    if (!targetId) return;
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.classList.add('deutsch-active-step');
+      
+      // Move floating avatar pointer
+      let avatar = document.getElementById('deutschActiveAvatar');
+      if (!avatar) {
+        avatar = document.createElement('span');
+        avatar.id = 'deutschActiveAvatar';
+        avatar.className = 'deutsch-ai-pointer-avatar';
+        avatar.innerHTML = '🤖 Frau Schmidt';
+      }
+      el.appendChild(avatar);
+
+      // Smooth scroll if needed
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  },
+
+  clearHighlights: function() {
+    document.querySelectorAll('.deutsch-active-step').forEach(el => {
+      el.classList.remove('deutsch-active-step');
+    });
+    const avatar = document.getElementById('deutschActiveAvatar');
+    if (avatar && avatar.parentNode) {
+      avatar.parentNode.removeChild(avatar);
+    }
+  },
+
+  updateUI: function(currentSeg) {
+    const playBtn = document.getElementById('deutschPlayMasterBtn');
+    if (playBtn) {
+      playBtn.innerHTML = this.isPlaying
+        ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`
+        : `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>`;
+      playBtn.title = this.isPlaying ? "Pauza" : "Darsni tinglash";
+    }
+
+    const subEl = document.getElementById('deutschFloatingSubtitle');
+    if (subEl) {
+      if (currentSeg) {
+        if (currentSeg.lang === 'de') {
+          subEl.innerHTML = `
+            <span class="deutsch-sub-badge de">🔵 DE</span>
+            <strong style="color:#ffffff;font-size:0.96rem">${currentSeg.text}</strong>
+            ${currentSeg.subtitleUz ? `<span style="color:#94a3b8;font-size:0.86rem;margin-left:6px">— ${currentSeg.subtitleUz}</span>` : ''}
+          `;
+        } else {
+          subEl.innerHTML = `
+            <span class="deutsch-sub-badge uz">🗣️ AI Ustoz (Frau Schmidt)</span>
+            <span style="color:#f1f5f9">${currentSeg.text}</span>
+          `;
+        }
+      } else {
+        subEl.innerHTML = `
+          <span class="deutsch-sub-badge uz">🗣️ Frau Schmidt</span>
+          <span style="color:#94a3b8">Darsni boshlash uchun «▶ Play» tugmasini bosing yoki istalgan gapni tanlang.</span>
+        `;
+      }
+    }
+
+    // Scrubber update
+    const fill = document.getElementById('deutschScrubberFill');
+    if (fill && this.segments.length > 0) {
+      const pct = Math.round((this.currentIndex / Math.max(1, this.segments.length - 1)) * 100);
+      fill.style.width = `${pct}%`;
+    }
+
+    const counter = document.getElementById('deutschStepCounter');
+    if (counter && this.segments.length > 0) {
+      counter.textContent = `${this.currentIndex + 1} / ${this.segments.length}`;
+    }
+  }
+};
+
+function handleScrubberClick(e) {
+  const bar = e.currentTarget;
+  const rect = bar.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+  const total = DeutschAudioTutor.segments.length;
+  if (total > 0) {
+    const targetIdx = Math.round(ratio * (total - 1));
+    DeutschAudioTutor.seek(targetIdx);
+  }
+}
+
+function toggleDeutschBoardTheme() {
+  const board = document.getElementById('deutschNotebookBoard');
+  if (!board) return;
+  const isDark = board.classList.toggle('deutsch-board-dark');
+  localStorage.setItem('edubot_deutsch_dark', isDark ? '1' : '0');
+  const icon = document.getElementById('deutschThemeIcon');
+  const label = document.getElementById('deutschThemeLabel');
+  if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+  if (label) label.textContent = isDark ? 'Oq daftar rejimi' : 'Tungi rejim';
+}
+
+function submitDockQuestion() {
+  const inp = document.getElementById('deutschDockQuestionInput');
+  if (!inp) return;
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  quickAskDeutsch(q);
+}
+
+function quickAskDeutsch(question) {
+  const subEl = document.getElementById('deutschFloatingSubtitle');
+  if (subEl) {
+    subEl.innerHTML = `
+      <span class="deutsch-sub-badge uz">🤖 Frau Schmidt</span>
+      <span style="color:#38bdf8">Javob tayyorlanmoqda: «${question}»...</span>
+    `;
+  }
+  
+  const lData = DEUTSCH_LEVELS[curDeutschLevel];
+  const topic = lData ? (lData.topics || []).find(t => t.id === curDeutschTopicId) : null;
+  const topicContext = topic ? `${topic.title} (${topic.titleUz})` : 'Nemis tili';
+
+  fetch('/api/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messages: [
+        {
+          role: 'system',
+          content: `Siz tajribali, mehrli va nufuzli nemis tili o'qituvchisisiz (Frau Schmidt). Hozirgi dars mavzusi: ${topicContext}. O'quvchining savoliga qisqa (2-3 jumla), aniq, misollar bilan va miyaga muhrlanadigan darajada ravon o'zbek tilida tushuntiring. Nemischa gaplarni alohida qilib yozing.`
+        },
+        { role: 'user', content: question }
+      ]
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    const reply = data.reply || data.message || "Tushunarli qoida!";
+    if (subEl) {
+      subEl.innerHTML = `
+        <span class="deutsch-sub-badge uz">🤖 AI Ustoz</span>
+        <span style="color:#f8fafc">${reply}</span>
+      `;
+    }
+    const cleanVoiceText = reply.replace(/[#*`_]/g, '');
+    const audio = new Audio(`/api/ai/tts?text=${encodeURIComponent(cleanVoiceText)}&voice=uz-UZ-SardorNeural`);
+    audio.play().catch(e => console.warn(e));
+  })
+  .catch(err => {
+    console.error(err);
+    if (subEl) {
+      subEl.innerHTML = `
+        <span class="deutsch-sub-badge uz">⚠️ Xatolik</span>
+        <span style="color:#ef4444">Savolga javob olishda xatolik yuz berdi.</span>
+      `;
+    }
+  });
+}
+
+// Backward compatibility & word speaker
+function playDeutschSpeech() {
+  DeutschAudioTutor.togglePlay();
 }
 
 function stopDeutschSpeech() {
+  DeutschAudioTutor.stop();
   if (typeof window !== 'undefined' && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
-  isDeutschSpeaking = false;
-  const wave = document.getElementById('deutschVoiceWave');
-  if (wave) wave.style.display = 'none';
-  const btn = document.getElementById('deutschVoiceToggleBtn');
-  if (btn) btn.innerHTML = `<span>▶ Tinglash / Darsni boshlash</span>`;
 }
 
 function speakGermanWord(word) {
-  if (!window.speechSynthesis || !word) return;
-  window.speechSynthesis.cancel();
-  const clean = word.split(',')[0].trim();
-  const utt = new SpeechSynthesisUtterance(clean);
-  utt.lang = 'de-DE';
-  const voices = window.speechSynthesis.getVoices() || [];
-  const deVoice = voices.find(v => v.lang.startsWith('de'));
-  if (deVoice) utt.voice = deVoice;
-  utt.rate = 0.9;
-  window.speechSynthesis.speak(utt);
+  if (!word) return;
+  const clean = word.split(',')[0].replace(/^(der|die|das)\s+/i, '').trim();
+  const voice = 'de-DE-ConradNeural';
+  const audio = new Audio(`/api/ai/tts?text=${encodeURIComponent(clean || word)}&voice=${voice}`);
+  audio.play().catch(e => {
+    console.warn('Fallback to speech synthesis:', e);
+    if (window.speechSynthesis) {
+      const utt = new SpeechSynthesisUtterance(word);
+      utt.lang = 'de-DE';
+      window.speechSynthesis.speak(utt);
+    }
+  });
 }
 
 // TAB 2: TESTLAR VA MASHQLAR
