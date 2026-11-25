@@ -194,7 +194,7 @@ function renderDeutschTopics(level) {
                style="background:rgba(13,19,35,0.75);border:1px solid ${isDone ? 'rgba(0,255,136,0.35)' : 'rgba(255,255,255,0.07)'};border-radius:16px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;transition:all .22s ease;cursor:pointer"
                onmouseenter="this.style.background='rgba(20,28,52,0.9)';this.style.borderColor='${t.color}60'"
                onmouseleave="this.style.background='rgba(13,19,35,0.75)';this.style.borderColor='${isDone ? 'rgba(0,255,136,0.35)' : 'rgba(255,255,255,0.07)'}'"
-               onclick="openDeutschTopic('${curDeutschLevel}', ${t.id}, 'board')">
+               onclick="openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">
             
             <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0">
               <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:900;color:${t.color};flex-shrink:0">
@@ -215,7 +215,7 @@ function renderDeutschTopics(level) {
               <span style="font-size:0.75rem;font-weight:800;color:#f59e0b;padding:3px 8px;background:rgba(245,158,11,0.1);border-radius:8px">
                 +${t.xp} XP
               </span>
-              <button class="dash-course-chip-btn" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 'board')">
+              <button class="dash-course-chip-btn" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">
                 Darsni ochish ➔
               </button>
             </div>
@@ -321,7 +321,11 @@ function onDeutschTimerComplete() {
 function openDeutschTopic(level, topicId, initialStage = 1) {
   curDeutschLevel = level || 'A1';
   curDeutschTopicId = topicId || 1;
-  curDeutschStage = initialStage || 1;
+  let parsedStage = parseInt(initialStage, 10);
+  if (isNaN(parsedStage) || parsedStage < 1 || parsedStage > 3) {
+    parsedStage = 1;
+  }
+  curDeutschStage = parsedStage;
   stopDeutschSpeech();
 
   // Reset exercise states
