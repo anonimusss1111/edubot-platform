@@ -5073,248 +5073,244 @@ body.chat-page-active .main {
   color: #fef08a;
 }
 
-/* 3. Floating AI Voice Dock & Studio Player */
-.deutsch-voice-dock {
-  position: sticky;
-  bottom: 16px;
-  z-index: 100;
+/* 3. Non-Intrusive Compact Audio Banner (Not Sticky, Doesn't Cover Content) */
+.deutsch-audio-banner {
   background: rgba(15, 23, 42, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  border-radius: 24px;
-  padding: 14px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(56, 189, 248, 0.18);
-  margin-top: 24px;
-}
-
-/* Floating Subtitle Bubble above the player */
-.deutsch-floating-subtitle {
-  background: rgba(2, 6, 23, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  border-radius: 14px;
-  padding: 10px 16px;
-  font-size: 0.92rem;
-  line-height: 1.55;
-  color: #f8fafc;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-  min-height: 44px;
-}
-
-.deutsch-sub-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-.deutsch-sub-badge.uz {
-  background: rgba(0, 245, 155, 0.2);
-  color: #00f59b;
-  border: 1px solid rgba(0, 245, 155, 0.4);
-}
-.deutsch-sub-badge.de {
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.4);
-}
-
-/* Audio Player Master Row */
-.deutsch-player-main-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.deutsch-player-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.deutsch-ctrl-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f1f5f9;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.deutsch-ctrl-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  transform: scale(1.08);
-}
-
-.deutsch-play-master-btn {
-  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
-  color: #ffffff;
-  border: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.deutsch-play-master-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 8px 25px rgba(56, 189, 248, 0.65);
-}
-
-/* Scrubber / Progress Segment Bar */
-.deutsch-scrubber-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 140px;
-}
-
-.deutsch-scrubber-bar {
-  flex: 1;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  position: relative;
-  cursor: pointer;
-}
-.deutsch-scrubber-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #00f59b, #38bdf8);
-  border-radius: 10px;
-  transition: width 0.2s ease;
-}
-
-.deutsch-speed-pill {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #94a3b8;
-  border-radius: 8px;
-  padding: 3px 8px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-.deutsch-speed-pill:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-/* Right Interactive Question Input inside Dock */
-.deutsch-dock-ask-wrap {
-  flex: 1;
-  min-width: 280px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  padding: 4px 6px 4px 14px;
-}
-.deutsch-dock-ask-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #ffffff;
-  font-size: 0.86rem;
-}
-.deutsch-dock-ask-input::placeholder {
-  color: #64748b;
-}
-
-.deutsch-dock-send-btn {
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-  border: none;
-  color: #ffffff;
-  border-radius: 10px;
-  padding: 6px 14px;
-  font-weight: 800;
-  font-size: 0.82rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s ease;
-}
-.deutsch-dock-send-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-}
-
-/* Recommendation Chips Row */
-.deutsch-dock-chips-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 4px;
-}
-.deutsch-dock-chip {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 10px;
-  padding: 3px 10px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #94a3b8;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-.deutsch-dock-chip:hover {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.35);
-  color: #38bdf8;
-  transform: translateY(-1px);
-}
-
-.voice-controls-row {
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 16px;
+  padding: 12px 18px;
+  margin-bottom: 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
 }
 
-.deutsch-voice-btn {
-  background: linear-gradient(135deg, #00f59b 0%, #00d2ff 100%);
-  color: #061226;
+.deutsch-audio-btn {
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+  color: #ffffff;
   border: none;
   border-radius: 12px;
-  padding: 10px 20px;
+  padding: 8px 16px;
   font-weight: 800;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 15px rgba(0, 245, 155, 0.35);
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+}
+.deutsch-audio-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
 }
 
-.deutsch-voice-btn:hover {
+.deutsch-audio-subtitle {
+  flex: 1;
+  min-width: 220px;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+  line-height: 1.45;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 10px;
+  border-left: 3px solid #38bdf8;
+}
+
+/* 4. In-Place Exercises Section (Shu Joyda Yechiladigan Mashqlar) */
+.deutsch-exercises-section {
+  margin-top: 36px;
+  padding-top: 26px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.12);
+}
+
+.deutsch-exercise-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 22px 24px;
+  margin-bottom: 22px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+  transition: all 0.25s ease;
+}
+.deutsch-exercise-card:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.deutsch-exercise-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #38bdf8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.deutsch-exercise-desc {
+  font-size: 0.92rem;
+  color: #94a3b8;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+/* Word Puzzle (Gap tuzish) */
+.deutsch-puzzle-slot {
+  min-height: 52px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 2px dashed rgba(56, 189, 248, 0.35);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.deutsch-puzzle-word-btn {
+  background: rgba(56, 189, 248, 0.15);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  user-select: none;
+}
+.deutsch-puzzle-word-btn:hover {
+  background: rgba(56, 189, 248, 0.3);
   transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(0, 245, 155, 0.5);
-  filter: brightness(1.08);
+}
+.deutsch-puzzle-word-btn.used {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Gap Fill Pills */
+.deutsch-gap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.deutsch-gap-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+.deutsch-gap-pill:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  transform: translateY(-1px);
+}
+.deutsch-gap-pill.correct {
+  background: rgba(0, 245, 155, 0.25) !important;
+  border-color: #00f59b !important;
+  color: #00f59b !important;
+  box-shadow: 0 0 14px rgba(0, 245, 155, 0.35);
+}
+.deutsch-gap-pill.wrong {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: #ef4444 !important;
+  color: #fca5a5 !important;
+}
+
+/* Multiple Choice Test Cards */
+.deutsch-test-card {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.deutsch-test-question {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.deutsch-test-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deutsch-test-opt {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 10px 15px;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.18s ease;
+}
+.deutsch-test-opt:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.deutsch-test-opt.correct {
+  background: rgba(0, 245, 155, 0.22) !important;
+  border-color: #00f59b !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+.deutsch-test-opt.wrong {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: #ef4444 !important;
+  color: #fca5a5 !important;
+}
+
+/* Lesson Finish Card */
+.deutsch-complete-card {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  border-radius: 20px;
+  padding: 26px;
+  text-align: center;
+  margin-top: 30px;
+}
+
+.deutsch-complete-btn {
+  background: linear-gradient(135deg, #00f59b 0%, #00d2ff 100%);
+  color: #061226;
+  border: none;
+  border-radius: 14px;
+  padding: 14px 28px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 25px rgba(0, 245, 155, 0.35);
+  transition: all 0.22s ease;
+}
+.deutsch-complete-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 245, 155, 0.5);
 }
 
 .voice-wave-anim {
@@ -5340,34 +5336,24 @@ body.chat-page-active .main {
   100% { height: 18px; opacity: 1; }
 }
 
-.deutsch-subtitle-pill {
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px 16px;
-  font-size: 0.88rem;
-  color: #e2e8f0;
-  line-height: 1.55;
-}
-
-/* 4. Vokabel Trainer Cards */
+/* 5. Vokabel Trainer Cards */
 .deutsch-vokabel-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  margin-top: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
 }
 
 .deutsch-vokabel-card {
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  padding: 18px;
+  border-radius: 16px;
+  padding: 16px;
   transition: all 0.25s ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .deutsch-vokabel-card:hover {

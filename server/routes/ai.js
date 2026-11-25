@@ -434,7 +434,12 @@ function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural') {
         ttsCache.set(cacheKey, audioBuf);
         resolve(audioBuf);
       } else {
-        console.error('[TTS Execution Error]', errOutput);
+        const isNetworkErr = /getaddrinfo|Cannot connect|ETIMEDOUT|ENOTFOUND/i.test(errOutput);
+        if (isNetworkErr) {
+          console.warn('[TTS Warning] Microsoft Edge TTS ga ulanishda vaqtinchalik uzilish (Internet/DNS):', errOutput.trim());
+        } else {
+          console.error('[TTS Execution Error]', errOutput);
+        }
         reject(new Error(errOutput || 'TTS audio generatsiya qilib bo\'lmadi'));
       }
     });
@@ -444,7 +449,7 @@ function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural') {
   });
 }
 
-// Prewarm preset lessons audio cache in background
+// Prewarm preset lessons audio cache in background (with gentle delay and retry)
 setTimeout(async () => {
   const commonTexts = [
     "Assalomu alaykum! Bugun y teng x kvadrat funksiyasining grafigini birgalikda chizamiz.",
@@ -461,7 +466,7 @@ setTimeout(async () => {
       await generateTTSBuffer(t, 'uz-UZ-MadinaNeural');
     } catch(e) {}
   }
-}, 1000);
+}, 3000);
 
 router.get('/tts', async (req, res) => {
   const text = (req.query.text || '').trim();
@@ -474,8 +479,13 @@ router.get('/tts', async (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(audioBuf);
   } catch (err) {
-    console.error('[TTS Route Error]', err.message);
-    res.status(500).json({ error: err.message });
+    const isNetworkErr = /getaddrinfo|Cannot connect|ETIMEDOUT|ENOTFOUND/i.test(err.message);
+    if (isNetworkErr) {
+      console.warn('[TTS Route Notice] Ovoz vaqtincha yuklanmadi (Internet/DNS uzilishi):', err.message);
+    } else {
+      console.error('[TTS Route Error]', err.message);
+    }
+    res.status(503).json({ error: 'TTS ovoz xizmatiga ulanib bo\'lmadi (Internet yoki DNS uzilishi)' });
   }
 });
 

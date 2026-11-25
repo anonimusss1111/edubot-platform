@@ -12,10 +12,26 @@ async def main():
         pitch = params.get("pitch", "+0Hz")
         if not text:
             sys.exit(0)
-        communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                sys.stdout.buffer.write(chunk["data"])
+
+        # Retry loop for resilience against transient DNS / network hiccups
+        last_error = None
+        for attempt in range(3):
+            try:
+                audio_chunks = []
+                communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        audio_chunks.append(chunk["data"])
+                if audio_chunks:
+                    for chunk in audio_chunks:
+                        sys.stdout.buffer.write(chunk)
+                    return
+            except Exception as e:
+                last_error = e
+                if attempt < 2:
+                    await asyncio.sleep(1.0 * (attempt + 1))
+                else:
+                    raise last_error
     except Exception as e:
         sys.stderr.write(str(e))
         sys.exit(1)
