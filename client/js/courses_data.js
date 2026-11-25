@@ -382,7 +382,8 @@ const COURSES = [
 
   // ===== 7. NEMIS TILI =====
   {
-    id: 7, cat: '🇩🇪 NEMIS TILI', title: 'Deutsch Pro', teacher: 'Frau Schmidt', img: 'https://images.unsplash.com/photo-1527866959252-deab85ef7d1b?w=500', xpReward: 520,
+    id: 7, cat: '🇩🇪 NEMIS TILI', title: 'Deutsch AI Lehrer', teacher: 'Frau Schmidt (AI Lehrer)', img: 'https://images.unsplash.com/photo-1527866959252-deab85ef7d1b?w=500', xpReward: 4250,
+    desc: "A1 dan B2 gacha to'liq nemis tili kursi: 85 ta mavzu, ovozli AI ustoz, interaktiv katak doska, lug'atlar va testlar!",
     lessons: [
       {
         id: 1, title: 'Salomlashish va asosiy iboralar', desc: 'Kundalik iboralar • 25 savol', xp: 55, lessonQuiz: [

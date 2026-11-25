@@ -4785,4 +4785,275 @@ body.chat-page-active .main {
   animation: fadeUp 0.3s ease;
 }
 
+/* ==========================================================================
+   DEUTSCH AI LEHRER & KATAK DOSKA (INTERACTIVE GERMAN LEARNING STUDIO)
+   ========================================================================== */
+
+/* 1. Hub Header & Level Cards */
+.deutsch-hub-hero {
+  background: linear-gradient(135deg, rgba(13, 20, 38, 0.95) 0%, rgba(20, 10, 35, 0.9) 100%);
+  border: 1px solid rgba(192, 132, 252, 0.25);
+  border-radius: 24px;
+  padding: 32px 28px;
+  margin-bottom: 28px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4), 0 0 30px rgba(192, 132, 252, 0.1);
+}
+
+.deutsch-hub-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #111827 0%, #ef4444 50%, #facc15 100%); /* Germany Flag colors */
+}
+
+.deutsch-level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.deutsch-level-card {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 24px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.deutsch-level-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  background: rgba(24, 34, 62, 0.9);
+  border-color: rgba(192, 132, 252, 0.45);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45), 0 0 25px rgba(192, 132, 252, 0.18);
+}
+
+/* 2. Katak Doska (Notebook Graph Paper & Chalkboard) */
+.deutsch-notebook-board {
+  background-color: #0b1120;
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 26px 26px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  padding: 32px 28px;
+  color: #f8fafc;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 15px 45px rgba(0, 0, 0, 0.5);
+  position: relative;
+  margin-bottom: 24px;
+}
+
+.deutsch-notebook-board::before {
+  content: '📐 KATAK DAFTAR / DOSKA';
+  position: absolute;
+  top: 10px;
+  right: 18px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.25);
+  letter-spacing: 1px;
+}
+
+.deutsch-chalk-title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  letter-spacing: -0.3px;
+}
+
+.deutsch-formula-box {
+  background: rgba(0, 0, 0, 0.45);
+  border-left: 4px solid #00d2ff;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.95rem;
+  color: #f1f5f9;
+  margin: 10px 0 14px 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.deutsch-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 14px 0 20px 0;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(4, 8, 20, 0.6);
+}
+
+.deutsch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: left;
+}
+
+.deutsch-table th {
+  background: rgba(255, 255, 255, 0.06);
+  color: #38bdf8;
+  font-weight: 800;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.deutsch-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+}
+
+.deutsch-table tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.deutsch-note-box {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 14px;
+  padding: 14px 18px;
+  color: #fef08a;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* 3. Floating AI Voice Dock */
+.deutsch-voice-dock {
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 245, 155, 0.35);
+  border-radius: 20px;
+  padding: 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 25px rgba(0, 245, 155, 0.15);
+  margin-top: 18px;
+}
+
+.voice-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.deutsch-voice-btn {
+  background: linear-gradient(135deg, #00f59b 0%, #00d2ff 100%);
+  color: #061226;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 15px rgba(0, 245, 155, 0.35);
+}
+
+.deutsch-voice-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 245, 155, 0.5);
+  filter: brightness(1.08);
+}
+
+.voice-wave-anim {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+
+.voice-wave-bar {
+  width: 3.5px;
+  background: #00f59b;
+  border-radius: 3px;
+  animation: waveBar 0.9s infinite ease-in-out alternate;
+}
+
+.voice-wave-bar:nth-child(2) { animation-delay: 0.15s; height: 18px; }
+.voice-wave-bar:nth-child(3) { animation-delay: 0.3s; height: 12px; }
+.voice-wave-bar:nth-child(4) { animation-delay: 0.45s; height: 16px; }
+
+@keyframes waveBar {
+  0% { height: 4px; opacity: 0.4; }
+  100% { height: 18px; opacity: 1; }
+}
+
+.deutsch-subtitle-pill {
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+  line-height: 1.55;
+}
+
+/* 4. Vokabel Trainer Cards */
+.deutsch-vokabel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.deutsch-vokabel-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 18px;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.deutsch-vokabel-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 210, 255, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.vokabel-article-tag {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-family: monospace;
+}
+
+.vokabel-article-tag.der { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+.vokabel-article-tag.die { background: rgba(244, 63, 94, 0.18); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.35); }
+.vokabel-article-tag.das { background: rgba(0, 245, 155, 0.18); color: #00f59b; border: 1px solid rgba(0, 245, 155, 0.35); }
+
+
 

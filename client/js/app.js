@@ -968,7 +968,7 @@ const COURSES_LEGACY = [
 
   // ===== 7. NEMIS TILI =====
   {
-    id: 7, cat: '🇩🇪 NEMIS TILI', title: 'Deutsch Pro', teacher: 'Frau Schmidt', img: 'https://images.unsplash.com/photo-1527866959252-deab85ef7d1b?w=500', xpReward: 520,
+    id: 7, cat: '🇩🇪 NEMIS TILI', title: 'Deutsch AI Lehrer', teacher: 'Frau Schmidt (AI Lehrer)', img: 'https://images.unsplash.com/photo-1527866959252-deab85ef7d1b?w=500', xpReward: 4250,
     lessons: [
       {
         id: 1, title: 'Salomlashish va asosiy iboralar', desc: 'Kundalik iboralar • 25 savol', xp: 55, lessonQuiz: [
@@ -2055,7 +2055,7 @@ async function initDashboardCharts() {
     { id: 1, title: 'Matematika (5-11 Sinf)', short: '📐 Matematika', color: '#00d2ff', total: 5, reward: 500 },
     { id: 4, title: 'Organik Kimyo', short: '🧪 Organik Kimyo', color: '#00f59b', total: 5, reward: 480 },
     { id: 5, title: "O'zbekiston Tarixi", short: '🏛️ O\'zbekiston Tarixi', color: '#f59e0b', total: 5, reward: 450 },
-    { id: 7, title: 'Deutsch Pro (Nemis Tili)', short: '🇩🇪 Deutsch Pro', color: '#c084fc', total: 4, reward: 520 }
+    { id: 7, title: 'Deutsch AI Lehrer (Nemis Tili)', short: '🇩🇪 Deutsch AI Lehrer', color: '#c084fc', total: 85, reward: 4250 }
   ];
 
   // 4. Status lentasi: 'courses' rejimida 4 ta fanning interaktiv kartalari, 'daily'/'total' da 7 kunlik lentalar
@@ -2065,7 +2065,11 @@ async function initDashboardCharts() {
       trackEl.className = 'dash-course-track';
       trackEl.innerHTML = courseDefs.map(c => {
         const cp = getCP(c.id);
-        const done = (cp.done || []).length;
+        let done = (cp.done || []).length;
+        if (c.id === 7 && typeof getDeutschProgress === 'function') {
+          const dp = getDeutschProgress();
+          done = Object.values(dp).filter(x => x && x.passed).length;
+        }
         const pct = Math.round((done / c.total) * 100);
         const isComplete = done >= c.total;
         return `
@@ -2764,6 +2768,18 @@ function openCourse(cid) {
     const det = document.getElementById('courseDetail');
     det.style.display = 'block';
     renderMathGrades(det);
+    return;
+  }
+
+  // === DEUTSCH AI LEHRER — Nemis tili (A1 - B2, 85 ta dars, Katak Doska) ===
+  if ((cid === 7 || (clickedC && (clickedC.title.includes('Deutsch') || (clickedC.cat && clickedC.cat.includes('NEMIS'))))) && typeof DEUTSCH_LEVELS !== 'undefined') {
+    document.getElementById('coursesList').style.display = 'none';
+    document.getElementById('quizWrap').style.display = 'none';
+    const det = document.getElementById('courseDetail');
+    det.style.display = 'block';
+    if (typeof renderDeutschHub === 'function') {
+      renderDeutschHub(det);
+    }
     return;
   }
 
