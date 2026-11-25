@@ -1536,7 +1536,7 @@ function renderDash() {
   const xp = totalXP(), lv = calcLevel(xp), dc = doneCourses(), dt = doneTests();
   const nextLvXP = lv * 500, prevLvXP = (lv - 1) * 500;
   const progress = Math.round(((xp - prevLvXP) / (nextLvXP - prevLvXP)) * 100);
-  const curMode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'bar';
+  const curMode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'courses';
 
   // Old canvas instance cleanup
   const oldCanvas = document.getElementById('xpChart');
@@ -1763,19 +1763,19 @@ function renderDash() {
         
         <!-- PRO INTEGRATED HEADER: 3 MODES & LEVEL POD (CLEAN & MINIMAL) -->
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
-          <!-- 3 Mode Segmented Control -->
+          <!-- 3 Mode Segmented Control (Connected directly to subjects & progress) -->
           <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.55);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08)">
-            <button id="chartTabBars" class="dash-mode-pill ${curMode === 'bar' ? 'active' : ''}" onclick="switchChartMode('bar')">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><path d="M3 20h18"/></svg>
-              Ustunli (Bar)
+            <button id="chartTabCourses" class="dash-mode-pill ${curMode === 'courses' ? 'active' : ''}" onclick="switchChartMode('courses')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              🎯 Fanlar Progressi
             </button>
             <button id="chartTabDaily" class="dash-mode-pill ${curMode === 'daily' ? 'active' : ''}" onclick="switchChartMode('daily')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              Chiziqli (Spline)
+              📈 Kunlik Faollik (XP)
             </button>
             <button id="chartTabTotal" class="dash-mode-pill ${curMode === 'total' ? 'active' : ''}" onclick="switchChartMode('total')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-              Jami O'sish
+              🏆 Jami O'sish & Reyting
             </button>
           </div>
 
@@ -1895,20 +1895,20 @@ function renderDash() {
   loadDashboardQuests();
 }
 
-let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'bar';
+let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'courses';
 
 function switchChartMode(mode) {
   currentChartMode = mode;
   localStorage.setItem('edubot_chart_mode', mode);
+  const btnC = document.getElementById('chartTabCourses');
   const btnD = document.getElementById('chartTabDaily');
-  const btnB = document.getElementById('chartTabBars');
   const btnT = document.getElementById('chartTabTotal');
   
-  [btnD, btnB, btnT].forEach(b => {
+  [btnC, btnD, btnT].forEach(b => {
     if (b) b.classList.remove('active');
   });
 
-  if (mode === 'bar' && btnB) btnB.classList.add('active');
+  if (mode === 'courses' && btnC) btnC.classList.add('active');
   else if (mode === 'daily' && btnD) btnD.classList.add('active');
   else if (mode === 'total' && btnT) btnT.classList.add('active');
 
@@ -2048,77 +2048,130 @@ async function initDashboardCharts() {
     }
   });
 
-  // 4. Hafta kunlari status lentasini (7-Day Horizon Track) to'ldirish
+  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'courses';
+
+  // Platformaning 4 ta real fani / kursi
+  const courseDefs = [
+    { id: 1, title: 'Matematika (5-11 Sinf)', short: '📐 Matematika', color: '#00d2ff', total: 5, reward: 500 },
+    { id: 4, title: 'Organik Kimyo', short: '🧪 Organik Kimyo', color: '#00f59b', total: 5, reward: 480 },
+    { id: 5, title: "O'zbekiston Tarixi", short: '🏛️ O\'zbekiston Tarixi', color: '#f59e0b', total: 5, reward: 450 },
+    { id: 7, title: 'Deutsch Pro (Nemis Tili)', short: '🇩🇪 Deutsch Pro', color: '#c084fc', total: 4, reward: 520 }
+  ];
+
+  // 4. Status lentasi: 'courses' rejimida 4 ta fanning interaktiv kartalari, 'daily'/'total' da 7 kunlik lentalar
   const trackEl = document.getElementById('dashWeekTrack');
   if (trackEl) {
-    trackEl.innerHTML = labels.map((lbl, idx) => {
-      const earned = dailyEarned[idx] || 0;
-      const isPast = idx < todayIdx;
-      const isToday = idx === todayIdx;
-      const isTomorrow = idx === todayIdx + 1;
-      const dayName = weekDayNames[idx].short;
-      const dayDate = dayDisplayDates[idx];
-      
-      let cardClass = 'dash-day-card upcoming';
-      let statusBadge = '';
-      let xpText = '';
-      let iconSvg = '';
-      let progressColor = 'rgba(255,255,255,0.06)';
-      let progressWidth = '15%';
+    if (mode === 'courses') {
+      trackEl.className = 'dash-course-track';
+      trackEl.innerHTML = courseDefs.map(c => {
+        const cp = getCP(c.id);
+        const done = (cp.done || []).length;
+        const pct = Math.round((done / c.total) * 100);
+        const isComplete = done >= c.total;
+        return `
+          <div class="dash-course-card" onclick="openCourse(${c.id})" style="border-top:2px solid ${c.color}">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:0.84rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px">
+                ${c.short}
+              </span>
+              <span style="padding:2px 7px;background:rgba(255,255,255,0.06);border-radius:8px;font-size:0.68rem;font-weight:800;color:${c.color};font-family:monospace">
+                +${c.reward} XP
+              </span>
+            </div>
 
-      if (earned > 0) {
-        cardClass = 'dash-day-card active';
-        statusBadge = `<span style="color:#00f59b;font-weight:800;font-size:0.68rem">✅ Bajarildi</span>`;
-        xpText = `<span style="color:#00f59b;font-weight:950;font-size:1.05rem">+${earned} XP</span>`;
-        iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00f59b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-        progressColor = '#00f59b';
-        progressWidth = '100%';
-      } else if (isToday) {
-        cardClass = 'dash-day-card target';
-        statusBadge = `<span style="color:#00d2ff;font-weight:800;font-size:0.68rem">⚡ Bugungi marra</span>`;
-        xpText = `<span style="color:#f8fafc;font-weight:900;font-size:0.95rem">50 XP reja</span>`;
-        iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`;
-        progressColor = '#00d2ff';
-        progressWidth = '50%';
-      } else if (isTomorrow) {
-        cardClass = 'dash-day-card target';
-        statusBadge = `<span style="color:#38bdf8;font-weight:800;font-size:0.68rem">🎯 Ertangi reja</span>`;
-        xpText = `<span style="color:#cbd5e1;font-weight:800;font-size:0.92rem">50 XP reja</span>`;
-        iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-        progressColor = '#38bdf8';
-        progressWidth = '30%';
-      } else {
-        const isSunday = idx === 6;
-        statusBadge = `<span style="color:#64748b;font-weight:700;font-size:0.66rem">${isSunday ? '🏆 Hafta marrasi' : '🔒 Rejada'}</span>`;
-        xpText = `<span style="color:#94a3b8;font-weight:700;font-size:0.88rem">${isSunday ? '250 XP jami' : '50 XP reja'}</span>`;
-        iconSvg = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#64748b" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-      }
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0">
+              <div style="font-size:0.86rem;color:#cbd5e1;font-weight:800">
+                ${done} / ${c.total} <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Dars</span>
+              </div>
+              <div style="font-size:0.78rem;font-weight:900;color:${done > 0 ? c.color : '#64748b'}">
+                ${pct}%
+              </div>
+            </div>
 
-      return `
-        <div class="${cardClass}">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <span style="font-size:0.75rem;font-weight:800;color:${earned > 0 ? '#00f59b' : (isToday ? '#00d2ff' : '#94a3b8')}">${dayName}</span>
-            <span style="font-size:0.7rem;color:#64748b;font-family:monospace">${dayDate}</span>
+            <div style="width:100%;height:5px;background:rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
+              <div style="width:${pct}%;height:100%;background:${c.color};border-radius:10px;box-shadow:0 0 10px ${c.color};transition:width .4s ease"></div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+              <span style="font-size:0.7rem;color:${done > 0 ? '#00f59b' : '#94a3b8'};font-weight:700">
+                ${isComplete ? '✅ Tugallangan' : (done > 0 ? '⚡ Jarayonda' : '🚀 Boshlashga tayyor')}
+              </span>
+              <button class="dash-course-chip-btn" onclick="event.stopPropagation();openCourse(${c.id})">
+                ${done > 0 ? 'Davom etish' : 'Boshlash'} ➔
+              </button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0">
-            <div>${xpText}</div>
-            <div style="opacity:0.9">${iconSvg}</div>
+        `;
+      }).join('');
+    } else {
+      trackEl.className = 'dash-week-track';
+      trackEl.innerHTML = labels.map((lbl, idx) => {
+        const earned = dailyEarned[idx] || 0;
+        const isPast = idx < todayIdx;
+        const isToday = idx === todayIdx;
+        const isTomorrow = idx === todayIdx + 1;
+        const dayName = weekDayNames[idx].short;
+        const dayDate = dayDisplayDates[idx];
+        
+        let cardClass = 'dash-day-card upcoming';
+        let statusBadge = '';
+        let xpText = '';
+        let iconSvg = '';
+        let progressColor = 'rgba(255,255,255,0.06)';
+        let progressWidth = '15%';
+
+        if (earned > 0) {
+          cardClass = 'dash-day-card active';
+          statusBadge = `<span style="color:#00f59b;font-weight:800;font-size:0.68rem">✅ Bajarildi</span>`;
+          xpText = `<span style="color:#00f59b;font-weight:950;font-size:1.05rem">+${earned} XP</span>`;
+          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00f59b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+          progressColor = '#00f59b';
+          progressWidth = '100%';
+        } else if (isToday) {
+          cardClass = 'dash-day-card target';
+          statusBadge = `<span style="color:#00d2ff;font-weight:800;font-size:0.68rem">⚡ Bugungi marra</span>`;
+          xpText = `<span style="color:#f8fafc;font-weight:900;font-size:0.95rem">50 XP reja</span>`;
+          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`;
+          progressColor = '#00d2ff';
+          progressWidth = '50%';
+        } else if (isTomorrow) {
+          cardClass = 'dash-day-card target';
+          statusBadge = `<span style="color:#38bdf8;font-weight:800;font-size:0.68rem">🎯 Ertangi reja</span>`;
+          xpText = `<span style="color:#cbd5e1;font-weight:800;font-size:0.92rem">50 XP reja</span>`;
+          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+          progressColor = '#38bdf8';
+          progressWidth = '30%';
+        } else {
+          const isSunday = idx === 6;
+          statusBadge = `<span style="color:#64748b;font-weight:700;font-size:0.66rem">${isSunday ? '🏆 Hafta marrasi' : '🔒 Rejada'}</span>`;
+          xpText = `<span style="color:#94a3b8;font-weight:700;font-size:0.88rem">${isSunday ? '250 XP jami' : '50 XP reja'}</span>`;
+          iconSvg = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#64748b" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+        }
+
+        return `
+          <div class="${cardClass}">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:0.75rem;font-weight:800;color:${earned > 0 ? '#00f59b' : (isToday ? '#00d2ff' : '#94a3b8')}">${dayName}</span>
+              <span style="font-size:0.7rem;color:#64748b;font-family:monospace">${dayDate}</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0">
+              <div>${xpText}</div>
+              <div style="opacity:0.9">${iconSvg}</div>
+            </div>
+            <div style="width:100%;height:4px;background:rgba(255,255,255,0.06);border-radius:10px;overflow:hidden">
+              <div style="width:${progressWidth};height:100%;background:${progressColor};border-radius:10px;box-shadow:0 0 8px ${progressColor}"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              ${statusBadge}
+            </div>
           </div>
-          <div style="width:100%;height:4px;background:rgba(255,255,255,0.06);border-radius:10px;overflow:hidden">
-            <div style="width:${progressWidth};height:100%;background:${progressColor};border-radius:10px;box-shadow:0 0 8px ${progressColor}"></div>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            ${statusBadge}
-          </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
   }
 
-  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'bar';
   let chartData = [];
-
-  if (mode === 'daily' || mode === 'bar') {
+  if (mode === 'daily') {
     chartData = [...dailyEarned];
   } else {
     const baseXP = Math.max(0, userXP - thisWeekTotal);
@@ -2129,85 +2182,135 @@ async function initDashboardCharts() {
     });
   }
 
-  // Bottom metrics calculation
-  const maxDaily = Math.max(...dailyEarned, 0);
-  const activeDays = dailyEarned.filter(x => x > 0).length;
-  const avgDaily = activeDays > 0 ? Math.round(thisWeekTotal / activeDays) : 0;
-  const goalTarget = 250;
-  const goalPct = Math.min(100, Math.round((thisWeekTotal / goalTarget) * 100));
+  // Insight kartalar ko'rsatkichlari
+  const totalDoneLessons = courseDefs.reduce((s, c) => s + ((getCP(c.id).done || []).length), 0);
+  const overallPct = Math.min(100, Math.round((totalDoneLessons / 19) * 100));
 
   const maxEl = document.getElementById('dashMaxDailyXP');
-  if (maxEl) maxEl.textContent = `${maxDaily} XP`;
   const avgEl = document.getElementById('dashAvgDailyXP');
-  if (avgEl) avgEl.textContent = `${avgDaily} XP / kun`;
   const actEl = document.getElementById('dashActiveDaysXP');
-  if (actEl) actEl.textContent = `${activeDays} kun faol`;
   const goalEl = document.getElementById('dashGoalXP');
-  if (goalEl) goalEl.textContent = `${thisWeekTotal} / ${goalTarget} XP`;
   const goalBar = document.getElementById('dashGoalBar');
-  if (goalBar) goalBar.style.width = `${goalPct}%`;
   const goalPctEl = document.getElementById('dashGoalPct');
-  if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
+
+  if (mode === 'courses') {
+    if (maxEl) maxEl.textContent = '4 ta Fan';
+    if (avgEl) avgEl.textContent = '19 ta Dars';
+    if (actEl) actEl.textContent = `${totalDoneLessons} / 19 yakunlandi`;
+    if (goalEl) goalEl.textContent = `${overallPct}% o'zlashtirish`;
+    if (goalBar) goalBar.style.width = `${overallPct}%`;
+    if (goalPctEl) goalPctEl.textContent = `${overallPct}%`;
+  } else {
+    const maxDaily = Math.max(...dailyEarned, 0);
+    const activeDays = dailyEarned.filter(x => x > 0).length;
+    const avgDaily = activeDays > 0 ? Math.round(thisWeekTotal / activeDays) : 0;
+    const goalTarget = 250;
+    const goalPct = Math.min(100, Math.round((thisWeekTotal / goalTarget) * 100));
+
+    if (maxEl) maxEl.textContent = `${maxDaily} XP`;
+    if (avgEl) avgEl.textContent = `${avgDaily} XP / kun`;
+    if (actEl) actEl.textContent = `${activeDays} kun faol`;
+    if (goalEl) goalEl.textContent = `${thisWeekTotal} / ${goalTarget} XP`;
+    if (goalBar) goalBar.style.width = `${goalPct}%`;
+    if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
+  }
 
   // Dynamic canvas vertical gradients & datasets
-  const chartHeight = canvas.clientHeight || 320;
+  const chartHeight = canvas.clientHeight || 250;
   let chartType = 'bar';
   let datasets = [];
   let isStacked = false;
   let suggestedYMax = 65;
+  let chartLabels = labels;
+  let chartIndexAxis = 'x';
 
-  if (mode === 'daily') {
-    chartType = 'line';
-    const dailyGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    dailyGrad.addColorStop(0, 'rgba(0, 245, 155, 0.45)');
-    dailyGrad.addColorStop(0.5, 'rgba(0, 210, 255, 0.12)');
-    dailyGrad.addColorStop(1, 'rgba(0, 245, 155, 0.00)');
+  if (mode === 'courses') {
+    chartType = 'bar';
+    chartIndexAxis = 'y';
+    isStacked = true;
+    suggestedYMax = 5;
+    chartLabels = courseDefs.map(c => c.short);
 
-    // 1. Haqiqiy to'plangan XP (bo'lajak kunlarga nolga qulamaydi)
-    const lineData = chartData.map((val, idx) => {
-      if (idx > todayIdx && val === 0) return null;
-      return val;
+    const doneData = courseDefs.map(c => {
+      const cp = getCP(c.id);
+      return Math.min(c.total, (cp.done || []).length);
     });
-
-    // 2. Haftalik reja marrasi (Pace Horizon)
-    const targetTrajectory = [50, 85, 120, 160, 200, 230, 250];
-    suggestedYMax = 270;
+    const remData = courseDefs.map((c, i) => Math.max(0, c.total - doneData[i]));
 
     datasets = [
       {
-        label: 'To\'plangan XP (Real)',
-        data: lineData,
-        borderColor: '#00f59b',
-        backgroundColor: dailyGrad,
-        borderWidth: 3.5,
-        tension: 0.38,
-        fill: true,
-        spanGaps: false,
-        pointRadius: chartData.map((val, idx) => (idx <= todayIdx ? (val > 0 ? 8 : 4) : 0)),
-        pointBackgroundColor: chartData.map((val) => (val > 0 ? '#00f59b' : '#1e293b')),
-        pointBorderColor: '#ffffff',
-        pointBorderWidth: 2.5,
-        pointHoverRadius: 10,
-        pointHoverBackgroundColor: '#ffffff',
-        pointHoverBorderColor: '#00f59b',
+        label: "O'zlashtirilgan darslar",
+        data: doneData,
+        backgroundColor: courseDefs.map(c => c.color),
+        borderColor: courseDefs.map(c => c.color),
+        borderWidth: 1.5,
+        borderRadius: 10,
+        borderSkipped: false,
+        maxBarThickness: 24,
         order: 1
       },
       {
-        label: 'Haftalik Reja (250 XP maqsad)',
-        data: targetTrajectory,
-        borderColor: 'rgba(0, 210, 255, 0.45)',
-        borderWidth: 2,
-        borderDash: [6, 6],
-        tension: 0.35,
-        fill: false,
-        pointRadius: 3,
-        pointBackgroundColor: 'rgba(0, 210, 255, 0.6)',
-        pointBorderColor: 'transparent',
+        label: 'Qolgan darslar (Rejada)',
+        data: remData,
+        backgroundColor: courseDefs.map(c => 'rgba(255, 255, 255, 0.04)'),
+        borderColor: courseDefs.map(c => 'rgba(255, 255, 255, 0.12)'),
+        borderWidth: 1.2,
+        borderDash: [4, 4],
+        borderRadius: 10,
+        borderSkipped: false,
+        maxBarThickness: 24,
         order: 2
       }
     ];
-  } else if (mode === 'total') {
+  } else if (mode === 'daily') {
+    chartType = 'bar';
+    chartIndexAxis = 'x';
+    isStacked = true;
+    suggestedYMax = 65;
+    chartLabels = labels;
+
+    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    barGrad.addColorStop(0, '#00f59b');
+    barGrad.addColorStop(0.4, '#00d2ff');
+    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)');
+
+    const todayBarGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+    todayBarGrad.addColorStop(0, 'rgba(0, 210, 255, 0.28)');
+    todayBarGrad.addColorStop(1, 'rgba(0, 210, 255, 0.05)');
+
+    const activeBarData = chartData.map((val) => val);
+    const targetDockData = chartData.map((val) => (val > 0 ? 0 : 50));
+
+    datasets = [
+      {
+        label: 'To\'plangan XP',
+        data: activeBarData,
+        backgroundColor: activeBarData.map(val => val > 0 ? barGrad : 'transparent'),
+        borderColor: activeBarData.map(val => val > 0 ? '#00f59b' : 'transparent'),
+        borderWidth: 1.5,
+        borderRadius: 14,
+        borderSkipped: false,
+        maxBarThickness: 46,
+        order: 1
+      },
+      {
+        label: 'Kunlik Marra Sloti (50 XP)',
+        data: targetDockData,
+        backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : 'rgba(255, 255, 255, 0.025)')),
+        borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.22)')),
+        borderWidth: targetDockData.map((val, idx) => (idx === todayIdx ? 2 : 1.2)),
+        borderDash: targetDockData.map((val, idx) => (idx === todayIdx ? [] : [4, 4])),
+        borderRadius: 14,
+        borderSkipped: false,
+        maxBarThickness: 46,
+        order: 2
+      }
+    ];
+  } else {
+    // 'total' mode
     chartType = 'line';
+    chartIndexAxis = 'x';
+    chartLabels = labels;
     const totalGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
     totalGrad.addColorStop(0, 'rgba(0, 245, 155, 0.45)');
     totalGrad.addColorStop(0.5, 'rgba(0, 210, 255, 0.15)');
@@ -2258,51 +2361,6 @@ async function initDashboardCharts() {
         order: 2
       }
     ];
-  } else {
-    // Default: 'bar' mode
-    chartType = 'bar';
-    isStacked = true;
-    suggestedYMax = 65;
-
-    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    barGrad.addColorStop(0, '#00f59b');
-    barGrad.addColorStop(0.4, '#00d2ff');
-    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)');
-
-    const todayBarGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    todayBarGrad.addColorStop(0, 'rgba(0, 210, 255, 0.28)');
-    todayBarGrad.addColorStop(1, 'rgba(0, 210, 255, 0.05)');
-
-    // Real olingan ballar
-    const activeBarData = chartData.map((val) => val);
-    // Kutilayotgan slotlar (Target docking frames)
-    const targetDockData = chartData.map((val) => (val > 0 ? 0 : 50));
-
-    datasets = [
-      {
-        label: 'To\'plangan XP',
-        data: activeBarData,
-        backgroundColor: activeBarData.map(val => val > 0 ? barGrad : 'transparent'),
-        borderColor: activeBarData.map(val => val > 0 ? '#00f59b' : 'transparent'),
-        borderWidth: 1.5,
-        borderRadius: 14,
-        borderSkipped: false,
-        maxBarThickness: 46,
-        order: 1
-      },
-      {
-        label: 'Kunlik Marra Sloti (50 XP)',
-        data: targetDockData,
-        backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : 'rgba(255, 255, 255, 0.025)')),
-        borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.22)')),
-        borderWidth: targetDockData.map((val, idx) => (idx === todayIdx ? 2 : 1.2)),
-        borderDash: targetDockData.map((val, idx) => (idx === todayIdx ? [] : [4, 4])),
-        borderRadius: 14,
-        borderSkipped: false,
-        maxBarThickness: 46,
-        order: 2
-      }
-    ];
   }
 
   // Floating Badge Plugin directly on Canvas
@@ -2310,6 +2368,59 @@ async function initDashboardCharts() {
     id: 'floatingBadgePlugin',
     afterDatasetsDraw(chart) {
       const pctx = chart.ctx;
+      if (mode === 'courses') {
+        const meta0 = chart.getDatasetMeta(0);
+        const meta1 = chart.getDatasetMeta(1);
+        if (!meta0 || !meta0.data) return;
+
+        courseDefs.forEach((c, index) => {
+          const el0 = meta0.data[index];
+          const el1 = meta1 && meta1.data ? meta1.data[index] : null;
+          if (!el0) return;
+
+          const cp = getCP(c.id);
+          const done = (cp.done || []).length;
+          const pct = Math.round((done / c.total) * 100);
+          const barY = Math.round(el0.y);
+          const barRight = el1 ? Math.max(el0.x || 0, el1.x || 0) : (el0.x || 0);
+
+          pctx.save();
+          const badgeText = done > 0 
+            ? `${done}/${c.total} dars (${pct}%) • +${c.reward} XP ➔` 
+            : `${done}/${c.total} dars • Boshlash ➔ (+${c.reward} XP)`;
+
+          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+          const textWidth = pctx.measureText(badgeText).width;
+          const bWidth = textWidth + 20;
+          const bHeight = 22;
+          const bX = Math.min(chart.width - bWidth - 10, Math.max(70, barRight - bWidth - 8));
+          const bY = Math.round(barY - bHeight / 2);
+
+          pctx.fillStyle = 'rgba(9, 14, 28, 0.90)';
+          pctx.strokeStyle = c.color;
+          pctx.lineWidth = 1.3;
+          pctx.shadowColor = c.color;
+          pctx.shadowBlur = 8;
+          pctx.beginPath();
+          if (typeof pctx.roundRect === 'function') {
+            pctx.roundRect(bX, bY, bWidth, bHeight, 10);
+          } else {
+            pctx.rect(bX, bY, bWidth, bHeight);
+          }
+          pctx.fill();
+          pctx.stroke();
+
+          pctx.shadowBlur = 0;
+          pctx.fillStyle = '#ffffff';
+          pctx.textAlign = 'center';
+          pctx.textBaseline = 'middle';
+          pctx.fillText(badgeText, bX + bWidth / 2, bY + bHeight / 2);
+          pctx.restore();
+        });
+        return;
+      }
+
+      // Daily / Total mode badges
       const meta = chart.getDatasetMeta(0);
       if (!meta || !meta.data) return;
 
@@ -2318,7 +2429,6 @@ async function initDashboardCharts() {
         if (val > 0) {
           const pos = element.tooltipPosition();
           pctx.save();
-
           const badgeText = `+${val} XP • Rekord ⚡`;
           pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
           const textWidth = pctx.measureText(badgeText).width;
@@ -2327,11 +2437,8 @@ async function initDashboardCharts() {
           const bX = Math.round(pos.x - bWidth / 2);
           const bY = Math.round(pos.y - 36);
 
-          // Neon Glow Shadow
           pctx.shadowColor = 'rgba(0, 245, 155, 0.9)';
           pctx.shadowBlur = 18;
-
-          // Pill box
           pctx.fillStyle = 'rgba(9, 14, 28, 0.96)';
           pctx.strokeStyle = '#00f59b';
           pctx.lineWidth = 1.8;
@@ -2344,7 +2451,6 @@ async function initDashboardCharts() {
           pctx.fill();
           pctx.stroke();
 
-          // Pointer triangle
           pctx.beginPath();
           pctx.moveTo(pos.x - 5, bY + bHeight);
           pctx.lineTo(pos.x, bY + bHeight + 5);
@@ -2352,26 +2458,20 @@ async function initDashboardCharts() {
           pctx.fillStyle = '#00f59b';
           pctx.fill();
 
-          // Glowing dot
           pctx.shadowBlur = 0;
           pctx.fillStyle = '#00f59b';
           pctx.beginPath();
           pctx.arc(bX + 12, bY + bHeight / 2, 3.5, 0, Math.PI * 2);
           pctx.fill();
 
-          // Pill text
           pctx.fillStyle = '#ffffff';
           pctx.textAlign = 'left';
           pctx.textBaseline = 'middle';
           pctx.fillText(badgeText, bX + 20, bY + bHeight / 2);
-
           pctx.restore();
-        } else if (index === todayIdx && meta.data[todayIdx]) {
-          // 2. Today's active beacon when 0 XP earned so far
+        } else if (index === todayIdx && meta.data[todayIdx] && mode === 'daily') {
           const pos = meta.data[todayIdx].tooltipPosition();
           pctx.save();
-
-          // Pulsing Beacon on point
           pctx.shadowColor = '#00d2ff';
           pctx.shadowBlur = 14;
           pctx.strokeStyle = '#00d2ff';
@@ -2400,7 +2500,6 @@ async function initDashboardCharts() {
           pctx.fill();
           pctx.stroke();
 
-          // Pointer
           pctx.beginPath();
           pctx.moveTo(pos.x - 4, tbY + tbHeight);
           pctx.lineTo(pos.x, tbY + tbHeight + 4);
@@ -2422,7 +2521,6 @@ async function initDashboardCharts() {
         }
       });
 
-      // 3. In 'total' mode: Draw weekly goal chip on Sunday point
       if (mode === 'total') {
         const meta2 = chart.getDatasetMeta(1);
         if (meta2 && meta2.data && meta2.data[6]) {
@@ -2465,14 +2563,30 @@ async function initDashboardCharts() {
     xpChartInstance = new Chart(ctx, {
       type: chartType,
       data: {
-        labels: labels,
+        labels: chartLabels,
         datasets: datasets
       },
       plugins: [floatingBadgePlugin],
       options: {
+        indexAxis: chartIndexAxis,
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: 650, easing: 'easeOutQuart' },
+        onClick: (evt, elements) => {
+          if (mode === 'courses' && elements && elements.length > 0) {
+            const idx = elements[0].index;
+            const targetC = courseDefs[idx];
+            if (targetC) openCourse(targetC.id);
+          }
+        },
+        onHover: (evt, elements) => {
+          if (mode === 'courses') {
+            const canvasEl = evt.native ? evt.native.target : (evt.chart ? evt.chart.canvas : null);
+            if (canvasEl) {
+              canvasEl.style.cursor = elements && elements.length > 0 ? 'pointer' : 'default';
+            }
+          }
+        },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -2490,52 +2604,88 @@ async function initDashboardCharts() {
             callbacks: {
               title: (items) => {
                 const idx = items[0].dataIndex;
+                if (mode === 'courses') {
+                  const c = courseDefs[idx];
+                  return `${c.title} • Platforma Kursi`;
+                }
                 const d = weekDayNames[idx];
                 const date = dayDisplayDates[idx];
                 const isToday = idx === todayIdx;
                 return `${d.full} (${date})${isToday ? ' • BUGUN' : ''}`;
               },
               label: (item) => {
+                const idx = item.dataIndex;
+                if (mode === 'courses') {
+                  const c = courseDefs[idx];
+                  const cp = getCP(c.id);
+                  const done = (cp.done || []).length;
+                  const pct = Math.round((done / c.total) * 100);
+                  if (item.datasetIndex === 0) {
+                    return ` ✅ O'zlashtirildi: ${done} / ${c.total} dars (${pct}%)`;
+                  }
+                  return ` 🎯 Rejadagi darslar: ${c.total - done} ta • Mukofot: +${c.reward} XP`;
+                }
                 const val = item.raw || 0;
-                if (item.datasetIndex === 1 && mode === 'bar') {
+                if (item.datasetIndex === 1 && mode === 'daily') {
                   return ` 🎯 Kunlik marra sloti: 50 XP (Kutilmoqda)`;
                 }
-                if (item.datasetIndex === 1 && (mode === 'daily' || mode === 'total')) {
+                if (item.datasetIndex === 1 && mode === 'total') {
                   return ` 🏁 Haftalik marra rejasi: ${val} XP`;
                 }
                 return mode === 'total'
                   ? ` 📈 Jami to'plangan: ${val.toLocaleString()} XP`
                   : ` ⚡ To'plangan natija: +${val} XP`;
+              },
+              footer: (items) => {
+                if (mode === 'courses') {
+                  return '👉 Ushbu kursni ochish va o\'rganish uchun bosing!';
+                }
+                return '';
               }
             }
           }
         },
         scales: {
-          y: {
+          x: {
             stacked: isStacked,
             beginAtZero: true,
             suggestedMin: 0,
-            suggestedMax: suggestedYMax,
+            suggestedMax: mode === 'courses' ? 5 : undefined,
             grid: {
               color: 'rgba(255, 255, 255, 0.04)',
               borderDash: [5, 5],
               drawBorder: false
             },
             ticks: {
-              color: '#64748b',
-              font: { size: 10, weight: 600 },
-              callback: (val) => val + ' XP'
-            }
-          },
-          x: {
-            stacked: isStacked,
-            grid: { display: false },
-            ticks: {
-              color: (context) => (context.index === todayIdx ? '#00f59b' : '#94a3b8'),
+              color: (context) => (mode !== 'courses' && context.index === todayIdx ? '#00f59b' : '#94a3b8'),
               font: (context) => ({
                 size: 11,
-                weight: context.index === todayIdx ? '800' : '600'
-              })
+                weight: mode !== 'courses' && context.index === todayIdx ? '800' : '600'
+              }),
+              stepSize: mode === 'courses' ? 1 : undefined,
+              callback: (val) => (mode === 'courses' ? val + ' dars' : val + (chartIndexAxis === 'y' ? ' XP' : ''))
+            }
+          },
+          y: {
+            stacked: isStacked,
+            beginAtZero: true,
+            suggestedMin: 0,
+            suggestedMax: mode === 'courses' ? undefined : suggestedYMax,
+            grid: {
+              color: 'rgba(255, 255, 255, 0.04)',
+              borderDash: [5, 5],
+              drawBorder: false,
+              display: mode !== 'courses'
+            },
+            ticks: {
+              color: mode === 'courses' ? '#f8fafc' : '#64748b',
+              font: { size: mode === 'courses' ? 12 : 10, weight: mode === 'courses' ? '800' : '600' },
+              callback: (val, index) => {
+                if (mode === 'courses') {
+                  return chartLabels[index] || val;
+                }
+                return val + ' XP';
+              }
             }
           }
         }

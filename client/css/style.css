@@ -4193,6 +4193,73 @@ body.chat-page-active .main {
   }
 }
 
+/* 4-COURSE COMMAND STRIP (PLATFORM-CONNECTED COURSE MASTERY) */
+.dash-course-track {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 12px !important;
+  margin-top: 14px !important;
+}
+
+@media (max-width: 1080px) {
+  .dash-course-track {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+@media (max-width: 580px) {
+  .dash-course-track {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.dash-course-card {
+  padding: 12px 14px !important;
+  border-radius: 16px !important;
+  background: rgba(13, 19, 35, 0.78) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  cursor: pointer !important;
+  position: relative !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important;
+  overflow: hidden !important;
+}
+
+.dash-course-card:hover {
+  transform: translateY(-3px) scale(1.01) !important;
+  background: rgba(18, 26, 48, 0.92) !important;
+  border-color: rgba(0, 245, 155, 0.38) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(0, 245, 155, 0.15) !important;
+}
+
+.dash-course-chip-btn {
+  padding: 4px 10px !important;
+  font-size: 0.7rem !important;
+  font-weight: 800 !important;
+  border-radius: 9px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.dash-course-card:hover .dash-course-chip-btn {
+  background: linear-gradient(135deg, #00d2ff, #00f59b) !important;
+  color: #061226 !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 14px rgba(0, 245, 155, 0.45) !important;
+}
+
 .dash-day-card {
   padding: 10px 8px !important;
   border-radius: 13px !important;
