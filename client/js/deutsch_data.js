@@ -20,76 +20,104 @@ const DEUTSCH_LEVELS = {
         "xp": 50,
         "boardData": {
           "headline": "Der einfache Satz",
-          "subtitleUz": "Oddiy gap tuzilishi: Ega, kesim va ikkinchi darajali bo'laklar",
+          "subtitleUz": "Oddiy gap: Ega (Subjekt), Kesim (Prädikat) va Ikkinchi darajali bo'laklar",
           "tableHeaders": [
-            "O'rin (Position)",
-            "Gap bo'lagi",
-            "Misol (Nemischa)",
-            "Tarjimasi"
+            "Gap turi (Satzart)",
+            "Ega (Subjekt - Wer/Was?)",
+            "Kesim (Prädikat - Was tut?)",
+            "Ikkinchi darajali bo'laklar",
+            "O'zbekcha tarjimasi"
           ],
           "tableRows": [
             [
-              "Position 1",
-              "Subjekt (Ega)",
+              "Yoyiqsiz oddiy gap",
+              "Das Kind",
+              "schläft",
+              "— (Faqat ega va kesim)",
+              "Bola uxlamoqda."
+            ],
+            [
+              "Yoyiqsiz oddiy gap",
+              "Die Sonne",
+              "scheint",
+              "— (Faqat ega va kesim)",
+              "Quyosh charoqlamoqda."
+            ],
+            [
+              "Yoyiq oddiy gap",
+              "Der Schüler",
+              "lernt",
+              "fleißig (Hol)",
+              "O'quvchi tirishqoqlik bilan o'rganmoqda."
+            ],
+            [
+              "Yoyiq oddiy gap",
               "Der Lehrer",
-              "O'qituvchi"
-            ],
-            [
-              "Position 2",
-              "Prädikat (Fe'l / Kesim)",
               "erklärt",
-              "tushuntiradi"
+              "die Grammatik (To'ldiruvchi)",
+              "O'qituvchi grammatikani tushuntirmoqda."
             ],
             [
-              "Position 3",
-              "Dativ Objekt",
-              "den Schülern",
-              "o'quvchilarga"
-            ],
-            [
-              "Position 4",
-              "Akkusativ Objekt",
-              "die Grammatik.",
-              "grammatikani."
+              "Yoyiq oddiy gap",
+              "Wir",
+              "lesen",
+              "heute ein Buch (Vaqt holi + To'ldiruvchi)",
+              "Biz bugun kitob o'qiyapmiz."
             ]
           ],
           "ruleSections": [
             {
-              "title": "1. Nemis tilida fe'lning oltin qoidasi",
+              "title": "1. Oddiy gap (Der einfache Satz) nima?",
               "color": "#00d2ff",
-              "formula": "To'g'ri tartib: Subjekt + Verb (2-o'rinda) + Boshqa bo'laklar",
-              "explanation": "Nemis tilida darak gapda tuslanuvchi fe'l HAR DOIM ikkinchi o'rinda (Position 2) turishi shart! Boshqa bo'laklar o'rni o'zgarsa ham, fe'l o'z o'rnini saqlaydi.",
+              "formula": "Oddiy gap = Ega (Subjekt) + Bitta tuslangan Kesim (Prädikat)",
+              "explanation": "Nemis tilida oddiy gap faqat bitta kesimga (fe'l predikativ markaziga) ega bo'lgan va tugal fikr ifodalovchi gapdir. Nemis tilida egani tushirib qoldirish mumkin emas — har qanday oddiy gapda ega (Subjekt) qatnashishi shart!",
               "examples": [
                 {
-                  "de": "Ich lerne heute Deutsch.",
-                  "uz": "Men bugun nemis tilini o'rganyapman."
+                  "de": "Das Kind schläft.",
+                  "uz": "Bola uxlamoqda. (Ega: das Kind, Kesim: schläft)."
                 },
                 {
-                  "de": "Heute lerne ich Deutsch.",
-                  "uz": "Bugun men nemis tilini o'rganyapman (Teskari tartib: fe'l yana 2-o'rinda!)."
+                  "de": "Die Sonne scheint.",
+                  "uz": "Quyosh charoqlamoqda. (Ega: die Sonne, Kesim: scheint)."
                 }
               ]
             },
             {
-              "title": "2. So'roq va Inkor gaplarda o'rni",
+              "title": "2. Asosiy bo'laklar: Ega va Kesim (Hauptsatzglieder)",
               "color": "#00f59b",
-              "formula": "Ja/Nein Savol: Verb (1-o'rin) + Subjekt + ...?",
-              "explanation": "So'roq so'zsiz savollarda fe'l birinchi o'ringa chiqadi: 'Lernst du Deutsch?'",
+              "formula": "Subjekt (Wer? Was? - Nominativ) + Prädikat (Was tut das Subjekt?)",
+              "explanation": "Ega (Subjekt) harakat bajaruvchisi bo'lib, doim Bosh kelishikda (Nominativ) turadi. Kesim (Prädikat) esa eganing shaxs-soniga qarab tuslangan fe'ldir.",
               "examples": [
                 {
-                  "de": "Lernst du jeden Tag?",
-                  "uz": "Sen har kuni o'qiysanmi?"
+                  "de": "Der Schüler lernt.",
+                  "uz": "O'quvchi o'rganmoqda. (Ega: der Schüler, Kesim: lernt)."
                 },
                 {
-                  "de": "Ja, ich lerne jeden Tag.",
-                  "uz": "Ha, men har kuni o'qiyman."
+                  "de": "Wir arbeiten.",
+                  "uz": "Biz ishlayapmiz. (Ega: wir, Kesim: arbeiten)."
+                }
+              ]
+            },
+            {
+              "title": "3. Yoyiqsiz va Yoyiq gaplar (Der un-erweiterte und erweiterte Satz)",
+              "color": "#fbbf24",
+              "formula": "Yoyiqsiz: [Subjekt + Prädikat] | Yoyiq: [Subjekt + Prädikat + Objekt / Adverbiale]",
+              "explanation": "Faqat ega va kesimdan iborat gap yoyiqsiz gap (un-erweiterter Satz) deyiladi. Ikkinchi darajali bo'laklar (to'ldiruvchi, hol) bilan kengaytirilgan gap esa yoyiq gap (erweiterter Satz) deyiladi.",
+              "examples": [
+                {
+                  "de": "Der Zug kommt.",
+                  "uz": "Poyezd kelyapti. (Yoyiqsiz gap: faqat ega va kesim)."
+                },
+                {
+                  "de": "Der Student liest ein interessantes Buch.",
+                  "uz": "Talaba qiziqarli kitob o'qiyapti. (Yoyiq gap: to'ldiruvchi va aniqlovchi mavjud)."
                 }
               ]
             }
           ],
-          "notebookNote": "📖 Daftaringizga ko'chirib oling: Der einfache Satz qoidasi va jadvallarini yozib boring!",
-          "voiceScriptUz": "Nemis tili sintaksisining eng muhim qoidasi: darak gapda fe'l har doim ikkinchi o'rinda keladi. Agar birinchi o'ringa hol yoki vaqt kelsa, ega fe'ldan keyinga o'tadi.",
-          "voiceScriptDe": "Der Lehrer erklärt den Schülern die Grammatik. Heute lerne ich fleißig Deutsch."
+          "notebookNote": "📖 Qoida: Nemis tilida oddiy gapda har doim bitta ega (Subjekt) va bitta kesim (Prädikat) bo'lishi shart!",
+          "voiceScriptUz": "Oddiy gap nemis tilida bitta kesim atrofida quriladi. Har qanday oddiy gapning o'zagi — ega va kesimdir. Faqat ega va kesimdan iborat gap yoyiqsiz gap deyiladi.",
+          "voiceScriptDe": "Der einfache Satz hat ein konjugiertes Verb. Das Subjekt und das Prädikat bilden den Satzkern."
         },
         "vocabulary": [
           {
@@ -100,89 +128,103 @@ const DEUTSCH_LEVELS = {
             "example": "Der Satz ist einfach."
           },
           {
+            "word": "das Subjekt",
+            "article": "das",
+            "plural": "die Subjekte",
+            "uz": "ega (bosh kelishikdagi harakat bajaruvchisi)",
+            "example": "Das Subjekt steht im Nominativ."
+          },
+          {
+            "word": "das Prädikat",
+            "article": "das",
+            "plural": "die Prädikate",
+            "uz": "kesim (harakatni bildiruvchi tuslangan fe'l)",
+            "example": "Das Prädikat ist das Verb."
+          },
+          {
+            "word": "das Objekt",
+            "article": "das",
+            "plural": "die Objekte",
+            "uz": "to'ldiruvchi (harakat yo'nalgan narsa)",
+            "example": "Er liest ein Buch (Objekt)."
+          },
+          {
             "word": "das Verb",
             "article": "das",
             "plural": "die Verben",
             "uz": "fe'l",
-            "example": "Das Verb steht an Position 2."
+            "example": "Jeder Satz braucht ein Verb."
           },
           {
-            "word": "das Subjekt",
-            "article": "das",
-            "plural": "die Subjekte",
-            "uz": "ega",
-            "example": "Das Subjekt steht am Anfang."
-          },
-          {
-            "word": "lernen",
-            "article": "",
-            "plural": "lernte, gelernt",
-            "uz": "o'rganmoq",
-            "example": "Wir lernen Deutsch."
-          },
-          {
-            "word": "die Regel",
+            "word": "die Sonne",
             "article": "die",
-            "plural": "die Regeln",
-            "uz": "qoida",
-            "example": "Die Regel ist sehr wichtig."
+            "plural": "die Sonnen",
+            "uz": "quyosh",
+            "example": "Die Sonne scheint."
+          },
+          {
+            "word": "scheinen",
+            "article": "",
+            "plural": "schien, geschienen",
+            "uz": "nur sochmoq, charoqlamoq",
+            "example": "Die Sonne scheint heute hell."
           }
         ],
         "questions": [
           {
-            "q": "Darak gapda tuslangan fe'l qaysi o'rinda turishi shart?",
+            "q": "Oddiy gapda (Der einfache Satz) nechta tuslangan fe'l (kesim) bo'ladi?",
             "opts": [
-              "1-o'rinda",
-              "2-o'rinda",
-              "Oxirgi o'rinda",
-              "Farqi yo'q"
-            ],
-            "ans": 1,
-            "hint": "Nemis tilida fe'l Position 2 da bo'ladi."
-          },
-          {
-            "q": "'Heute ... ich ein Buch.' nuqtalar o'rniga to'g'ri fe'lni qo'ying:",
-            "opts": [
-              "lese",
-              "lesen",
-              "liest",
-              "gelesen"
+              "Faqat 1 ta",
+              "Kamida 2 ta",
+              "3 ta",
+              "Fe'l bo'lishi shart emas"
             ],
             "ans": 0,
-            "hint": "Ich olmoshiga mos: lese."
+            "hint": "Oddiy gapning eng asosiy belgisi: unda faqat bitta tuslangan fe'l (Prädikat) bo'ladi."
           },
           {
-            "q": "Qaysi gap to'g'ri tuzilgan?",
+            "q": "Yoyiqsiz oddiy gap (Der un-erweiterte Satz) faqat qaysi bo'laklardan iborat bo'ladi?",
             "opts": [
-              "Morgen wir fahren nach Berlin.",
-              "Morgen fahren wir nach Berlin.",
-              "Morgen wir nach Berlin fahren.",
-              "Fahren morgen wir nach Berlin."
-            ],
-            "ans": 1,
-            "hint": "Teskari tartibda fe'l 2-o'rinda bo'lishi kerak."
-          },
-          {
-            "q": "Ja/Nein so'roq gaplarda fe'l qayerda turadi?",
-            "opts": [
-              "1-o'rinda",
-              "2-o'rinda",
-              "Oxirida",
-              "Eganing orqasida"
+              "Ega va Kesim (Subjekt + Prädikat)",
+              "Ega va To'ldiruvchi (Subjekt + Objekt)",
+              "Kesim va Vaqt holi",
+              "Faqat Kesimdan"
             ],
             "ans": 0,
-            "hint": "Masalan: 'Kommst du heute?'"
+            "hint": "Yoyiqsiz oddiy gap faqat 2 ta bosh bo'lakdan — Ega va Kesimdan iborat."
           },
           {
-            "q": "'Wir lernen Deutsch' gapida ega (Subjekt) qaysi so'z?",
+            "q": "«Die Sonne scheint.» jumlasi qanday oddiy gap hisoblanadi?",
             "opts": [
-              "Deutsch",
-              "lernen",
-              "Wir",
-              "gapda ega yo'q"
+              "Yoyiqsiz oddiy gap (faqat ega va kesim)",
+              "Yoyiq oddiy gap (ikkinchi darajali bo'lakli)",
+              "Qo'shma gap",
+              "Egasiz gap"
             ],
-            "ans": 2,
-            "hint": "Wir = biz (ega)."
+            "ans": 0,
+            "hint": "Bu gapda faqat ega (Die Sonne) va kesim (scheint) bor, boshqa bo'lak yo'q."
+          },
+          {
+            "q": "«Der Lehrer erklärt die Regel.» gapida «die Regel» qaysi gap bo'lagi?",
+            "opts": [
+              "To'ldiruvchi (Akkusativ-Objekt)",
+              "Ega (Subjekt)",
+              "Kesim (Prädikat)",
+              "Hol (Adverbiale)"
+            ],
+            "ans": 0,
+            "hint": "O'qituvchi nimani tushuntiryapti? 'Die Regel' — harakat yo'nalgan to'ldiruvchi."
+          },
+          {
+            "q": "Nemis tilida oddiy gapda egani (Subjekt) tushirib qoldirish mumkinmi?",
+            "opts": [
+              "Yo'q, har bir oddiy gapda ega qatnashishi shart",
+              "Ha, o'zbek tilidagi kabi xohlagancha",
+              "Faqat o'tgan zamonda mumkin",
+              "Faqat so'roq gapda mumkin"
+            ],
+            "ans": 0,
+            "hint": "Nemis tilida shaxs ko'rsatkichli ega (Ich, Er, Der Schüler...) doim qatnashishi shart."
           }
         ]
       },

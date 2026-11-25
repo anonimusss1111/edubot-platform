@@ -349,257 +349,213 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
   const exData = getTopicExercises(topic);
 
   det.innerHTML = `
-    <!-- TOP NAVIGATION & BREADCRUMBS -->
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px">
-      <button class="back-btn" style="margin:0" onclick="renderDeutschTopics('${curDeutschLevel}')">
-        ← ${curDeutschLevel} Mavzulariga qaytish
-      </button>
-
-      <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:#94a3b8">
-        <span>${lData.title}</span> ➔ <strong style="color:#f8fafc">${topic.id}. ${topic.title}</strong>
-      </div>
-    </div>
-
-    <!-- LESSON HERO STRIP -->
-    <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:18px 22px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
-      <div>
-        <div style="display:inline-flex;align-items:center;gap:6px;font-size:0.74rem;font-weight:800;color:${topic.color};margin-bottom:4px">
-          <span>${topic.icon}</span> <span>${curDeutschLevel} • ${topic.id}-MAVZU</span>
-        </div>
-        <h1 style="font-size:1.6rem;font-weight:950;color:#f8fafc;margin-bottom:4px;letter-spacing:-0.3px">${topic.title}</h1>
-        <div style="font-size:0.88rem;color:#94a3b8">${topic.titleUz}</div>
-      </div>
-
+    <!-- ULTRA-COMPACT UNIFIED TOP BAR (Under 60px - Zero clutter!) -->
+    <div class="deutsch-compact-topbar">
+      <!-- Left: Back button + Title -->
       <div style="display:flex;align-items:center;gap:10px">
-        <span style="padding:6px 12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:0.78rem;font-weight:800;color:#f59e0b">
+        <button class="deutsch-mini-back-btn" onclick="renderDeutschTopics('${curDeutschLevel}')" title="Mavzularga qaytish">
+          ← ${curDeutschLevel}
+        </button>
+        <div>
+          <div style="font-size:0.7rem;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.5px">
+            ${curDeutschLevel} • ${topic.id}-MAVZU
+          </div>
+          <h1 style="font-size:1.05rem;font-weight:950;color:#f8fafc;margin:0;line-height:1.2">
+            ${topic.id}. ${topic.title}
+          </h1>
+        </div>
+      </div>
+
+      <!-- Center: 3 Compact Stage Tabs -->
+      <div class="deutsch-mini-stepper">
+        <button id="stageBtn_1" class="deutsch-mini-tab ${curDeutschStage === 1 ? 'active' : ''}" onclick="switchDeutschStage(1)">
+          <span>📖 1-Oyna: Qoidalar</span>
+        </button>
+        <button id="stageBtn_2" class="deutsch-mini-tab ${curDeutschStage === 2 ? 'active' : ''}" onclick="switchDeutschStage(2)">
+          <span>📊 2-Oyna: Jadval & Lug'at</span>
+        </button>
+        <button id="stageBtn_3" class="deutsch-mini-tab ${curDeutschStage === 3 ? 'active' : ''}" onclick="switchDeutschStage(3)">
+          <span>✍️ 3-Oyna: Mashqlar</span>
+        </button>
+      </div>
+
+      <!-- Right: Audio + Timer + XP Badge -->
+      <div style="display:flex;align-items:center;gap:8px">
+        <button id="deutschAudioPlayBtn" class="deutsch-mini-audio-btn" onclick="DeutschAudioTutor.togglePlay()" title="Ovozli darsni tinglash">
+          <span id="deutschAudioPlayLabel">▶ Tinglash</span>
+        </button>
+        <div class="deutsch-mini-timer-pill" title="10 daqiqalik dars vaqti">
+          ⏱️ <span id="deutschLessonTimer">10:00</span>
+        </div>
+        <span class="deutsch-mini-xp-pill">
           🏆 +${topic.xp} XP
         </span>
-        <span id="deutschLessonStatusBadge" style="padding:6px 12px;background:${isDone ? 'rgba(0,245,155,0.15)' : 'rgba(255,255,255,0.05)'};border:1px solid ${isDone ? 'rgba(0,245,155,0.4)' : 'rgba(255,255,255,0.1)'};border-radius:10px;font-size:0.78rem;font-weight:800;color:${isDone ? '#00f59b' : '#94a3b8'}">
-          ${isDone ? '✅ O\'zlashtirildi' : '⚡ O\'rganilmoqda'}
-        </span>
-      </div>
-    </div>
-
-    <!-- COMPACT RESPONSIVE AUDIO BANNER (Frau Schmidt) -->
-    <div class="deutsch-audio-banner">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <button id="deutschAudioPlayBtn" class="deutsch-audio-btn" onclick="DeutschAudioTutor.togglePlay()" title="Ovozli darsni tinglash">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-          <span id="deutschAudioPlayLabel">▶ Ovozli Darsni Eshitish</span>
-        </button>
-
-        <div id="deutschAudioWave" class="voice-wave-anim" style="display:none">
-          <span class="voice-wave-bar"></span>
-          <span class="voice-wave-bar"></span>
-          <span class="voice-wave-bar"></span>
-          <span class="voice-wave-bar"></span>
-        </div>
-      </div>
-
-      <!-- Live Subtitle Display -->
-      <div id="deutschAudioSubtitle" class="deutsch-audio-subtitle">
-        🗣️ <strong>Frau Schmidt:</strong> Darsni tinglash uchun chapdagi «▶ Ovozli Dars» tugmasini bosing.
-      </div>
-
-      <div style="display:flex;align-items:center;gap:8px">
-        <button id="deutschSpeedBtn" class="deutsch-speed-pill" onclick="DeutschAudioTutor.cycleSpeed()" title="Ovoz tezligi">1x</button>
-        <span id="deutschAudioStepCounter" style="font-size:0.75rem;font-weight:800;color:#94a3b8;font-family:monospace">1 / 1</span>
       </div>
     </div>
 
     <!-- ======================================================== -->
-    <!-- 3 TA BOSQICHLI OYNA BOSHQARUVI (STAGE STEPPER)           -->
-    <!-- ======================================================== -->
-    <div class="deutsch-stages-nav">
-      <button id="stageBtn_1" class="deutsch-stage-tab ${curDeutschStage === 1 ? 'active' : ''}" onclick="switchDeutschStage(1)">
-        <span class="stage-num">1</span>
-        <div class="stage-text">
-          <div class="stage-title">1-Oyna: Nazariya & Qoidalar</div>
-          <div class="stage-sub">Kitobiy darslik • ⏱️ <span id="deutschLessonTimer">10:00</span></div>
-        </div>
-      </button>
-
-      <div class="stage-divider-arrow">➔</div>
-
-      <button id="stageBtn_2" class="deutsch-stage-tab ${curDeutschStage === 2 ? 'active' : ''}" onclick="switchDeutschStage(2)">
-        <span class="stage-num">2</span>
-        <div class="stage-text">
-          <div class="stage-title">2-Oyna: Jadval & Lug'at</div>
-          <div class="stage-sub">Gap bo'laklari & Yangi so'zlar</div>
-        </div>
-      </button>
-
-      <div class="stage-divider-arrow">➔</div>
-
-      <button id="stageBtn_3" class="deutsch-stage-tab ${curDeutschStage === 3 ? 'active' : ''}" onclick="switchDeutschStage(3)">
-        <span class="stage-num">3</span>
-        <div class="stage-text">
-          <div class="stage-title">3-Oyna: Interaktiv Mashqlar</div>
-          <div class="stage-sub">Puzzle, Gap-fill & 5 Test</div>
-        </div>
-      </button>
-    </div>
-
-    <!-- ======================================================== -->
-    <!-- 📖 1-OYNA: ANIQ KITOBOY GRAMMATIKA NAZARIYASI (STAGE 1)   -->
+    <!-- 📖 1-OYNA: ANIQ KITOBOY GRAMMATIKA QOIDALARI (STAGE 1)    -->
     <!-- ======================================================== -->
     <div id="deutschStage_1" style="display:${curDeutschStage === 1 ? 'block' : 'none'}">
-      <!-- 10-Minute Study Timer Strip -->
-      <div class="deutsch-timer-strip">
-        <div class="timer-display">
-          <span class="timer-icon">⏱️</span>
-          <div>
-            <div class="timer-label">Darsni o'rganish vaqti (10 daqiqa):</div>
-            <div class="timer-digits" id="deutschStage1Timer">10:00</div>
-          </div>
-        </div>
-
-        <div style="flex:1;min-width:240px;font-size:0.86rem;color:#94a3b8;line-height:1.45">
-          📖 Darslik qoidalarini diqqat bilan o'qib chiqing. Har bir qoida, formula va namunalar aniq berilgan.
-        </div>
-
-        <button id="stage1NextBtn" class="deutsch-next-stage-btn" onclick="switchDeutschStage(2)">
-          2-Oyna: Jadval & Lug'atga o'tish ➔
-        </button>
-      </div>
-
-      <!-- Compact High-Grade Textbook Page -->
       <div class="deutsch-textbook-page">
         <!-- Textbook Header -->
-        <div style="border-bottom:1.5px solid rgba(255,255,255,0.1);padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div style="border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
-            <span style="font-size:0.75rem;font-weight:900;color:#38bdf8;letter-spacing:1px;text-transform:uppercase">
-              🇩🇪 DEUTSCH ${curDeutschLevel} • SYNTAX (GAP TUZILISHI METODIKASI)
+            <span style="font-size:0.72rem;font-weight:900;color:#38bdf8;letter-spacing:0.8px;text-transform:uppercase">
+              🇩🇪 DEUTSCH ${curDeutschLevel} • SYNTAX (ODDIY GAP METODIKASI)
             </span>
-            <h2 style="font-size:1.45rem;font-weight:950;color:#f8fafc;margin-top:2px">
+            <h2 style="font-size:1.25rem;font-weight:950;color:#f8fafc;margin-top:2px">
               ${topic.id}. ${topic.title} — ${topic.titleUz}
             </h2>
           </div>
-          <span style="padding:4px 10px;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);border-radius:8px;font-size:0.75rem;font-weight:800;color:#38bdf8">
-            Darslik bobi №${topic.id}
-          </span>
+          <button class="deutsch-next-stage-btn" onclick="switchDeutschStage(2)">
+            2-Oyna: Jadval & Lug'atga o'tish ➔
+          </button>
         </div>
 
-        <!-- Section 1: Definition -->
+        <!-- Section 1: Definition & Essence -->
         <div class="deutsch-book-sec">
           <div class="deutsch-sec-header">
-            <span style="color:#38bdf8">①</span> Oddiy gap (Der einfache Satz) nima?
+            <span style="color:#38bdf8">①</span> Oddiy gap (Der einfache Satz) ta'rifi va minimal grammatik o'zagi
           </div>
-          <p style="font-size:0.94rem;line-height:1.6;color:#cbd5e1;margin-bottom:8px">
-            Nemis tilida <strong>oddiy gap</strong> (Der einfache Satz) bitta tugal fikrni ifodalaydi va tarkibida faqat <strong>bitta tuslangan fe'l (kesim - Prädikat)</strong> hamda unga bog'langan <strong>ega (Subjekt)</strong> va ikkinchi darajali bo'laklardan (to'ldiruvchi, hol) tashkil topadi.
+          <p style="font-size:0.88rem;line-height:1.55;color:#cbd5e1;margin-bottom:6px">
+            Nemis tilida <strong>oddiy gap (Der einfache Satz)</strong> — faqat <strong>bitta tuslangan fe'lga (kesimga - Prädikat)</strong> ega bo'lgan va tugal fikr bildiruvchi mustaqil sintaktik butunlikdir. Qo'shma gaplardan farqli ravishda, oddiy gapda ikkinchi fe'l-kesim bo'lmaydi.
           </p>
           <div class="deutsch-rule-pill">
-            Oltin qolip: [ Ega (Subjekt) ] + [ Tuslangan Fe'l (Prädikat) ] + [ Ikkinchi darajali bo'laklar ]
+            Minimal grammatik o'zak: [ Ega (Das Subjekt) ] + [ Kesim (Das Prädikat) ]
           </div>
-        </div>
-
-        <!-- Section 2: Darak gapda so'z tartibi -->
-        <div class="deutsch-book-sec">
-          <div class="deutsch-sec-header">
-            <span style="color:#fbbf24">②</span> 1-Qoida: Darak gapda so'z tartibi (Aussagesatz — Fe'lning II-o'rni!)
-          </div>
-          <p style="font-size:0.93rem;line-height:1.6;color:#cbd5e1;margin-bottom:10px">
-            Nemis tilining eng qat'iy va buzilmas qonuni: <strong>Darak gapda tuslangan fe'l HAR DOIM 2-o'rinda (Position II)</strong> turishi shart!
+          <p style="font-size:0.84rem;color:#94a3b8;margin:0">
+            ⚡ <em>O'zbek tili bilan farqi:</em> O'zbek tilida egani tushirib qoldirish mumkin («Kitob o'qiyapman»), nemis tilida esa oddiy gapda <strong>Ega (Subjekt)</strong> albatta qatnashishi shart: <code>Ich lese ein Buch.</code> (Egasiz gap tuzib bo'lmaydi!).
           </p>
-
-          <div style="margin-bottom:12px">
-            <div style="font-size:0.88rem;font-weight:800;color:#38bdf8;margin-bottom:6px">A) To'g'ri tartib (Gerade Wortfolge):</div>
-            <div class="deutsch-rule-pill">
-              Formula: Subjekt (Position I) + FE'L (Position II) + Hol / To'ldiruvchi (Position III...)
-            </div>
-            <div class="deutsch-example-row">
-              <span class="de-text">Ich lerne heute fleißig Deutsch.</span>
-              <span class="uz-text">— Men bugun tirishqoqlik bilan nemis tilini o'rganyapman.</span>
-              <button class="sound-btn" onclick="speakGermanWord('Ich lerne heute fleißig Deutsch.')" title="Talaffuz">🔊</button>
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size:0.88rem;font-weight:800;color:#fbbf24;margin-bottom:6px">B) Teskari tartib (Inversion / Umgekehrte Wortfolge):</div>
-            <div class="deutsch-rule-pill gold">
-              Formula: Vaqt / O'rin holi (Position I) + FE'L (Position II) + Subjekt (Position III) + ...
-            </div>
-            <p style="font-size:0.88rem;line-height:1.55;color:#94a3b8;margin-bottom:8px">
-              Nemis tilida gap boshiga vaqt (<em>Heute, Morgen, Jetzt</em>) yoki o'rin holi chiqsa ham, <strong>fe'l hech qachon 2-o'rnini o'zgartirmaydi</strong>! Ega esa darhol fe'ldan keyinga (3-o'ringa) suriladi:
-            </p>
-            <div class="deutsch-example-row">
-              <span class="de-text">Heute lerne ich fleißig Deutsch.</span>
-              <span class="uz-text">— Bugun men tirishqoqlik bilan nemis tilini o'rganyapman (fe'l yana 2-o'rinda!).</span>
-              <button class="sound-btn" onclick="speakGermanWord('Heute lerne ich fleißig Deutsch.')" title="Talaffuz">🔊</button>
-            </div>
-            <div class="deutsch-example-row">
-              <span class="de-text">Morgen fahren wir nach Berlin.</span>
-              <span class="uz-text">— Ertaga biz Berlinga boramiz (fe'l: fahren doim 2-o'rinda).</span>
-              <button class="sound-btn" onclick="speakGermanWord('Morgen fahren wir nach Berlin.')" title="Talaffuz">🔊</button>
-            </div>
-          </div>
         </div>
 
-        <!-- Section 3: So'roq gaplarda so'z tartibi -->
+        <!-- Section 2: Hauptsatzglieder (Ega va Kesim) -->
         <div class="deutsch-book-sec">
           <div class="deutsch-sec-header">
-            <span style="color:#00f59b">③</span> 2-Qoida: So'roq gaplarda so'z tartibi (Fragesätze)
+            <span style="color:#00f59b">②</span> Oddiy gapning bosh bo'laklari (Die Hauptsatzglieder)
           </div>
           
-          <div style="margin-bottom:12px">
-            <div style="font-size:0.88rem;font-weight:800;color:#38bdf8;margin-bottom:6px">A) Maxsus so'roq gap (W-Frage):</div>
-            <div class="deutsch-rule-pill">
-              Formula: W-So'z (Wer, Was, Wo, Wann, Wie...) + FE'L (Pos II) + Subjekt (Pos III) + ...?
+          <div style="margin-bottom:10px">
+            <div style="font-size:0.86rem;font-weight:800;color:#38bdf8;margin-bottom:4px">A) Ega (Das Subjekt):</div>
+            <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;margin-bottom:6px">
+              Harakatni bajaruvchi shaxs yoki narsa. <code>Wer?</code> (Kim?) — shaxslar uchun, <code>Was?</code> (Nima?) — jonsiz narsalar uchun so'rog'iga javob beradi va doimo <strong>Bosh kelishikda (Nominativ)</strong> turadi:
+            </p>
+            <div class="deutsch-example-row">
+              <span class="de-text">Der Schüler lernt.</span>
+              <span class="uz-text">— O'quvchi o'rganmoqda. (Ega: der Schüler [Wer?])</span>
+              <button class="sound-btn" onclick="speakGermanWord('Der Schüler lernt.')" title="Talaffuz">🔊</button>
             </div>
             <div class="deutsch-example-row">
-              <span class="de-text">Was lernst du heute?</span>
-              <span class="uz-text">— Bugun nima o'rganyapsan?</span>
-              <button class="sound-btn" onclick="speakGermanWord('Was lernst du heute?')" title="Talaffuz">🔊</button>
+              <span class="de-text">Das Buch liegt auf dem Tisch.</span>
+              <span class="uz-text">— Kitob stol ustida yotibdi. (Ega: das Buch [Was?])</span>
+              <button class="sound-btn" onclick="speakGermanWord('Das Buch liegt auf dem Tisch.')" title="Talaffuz">🔊</button>
             </div>
           </div>
 
           <div>
-            <div style="font-size:0.88rem;font-weight:800;color:#00f59b;margin-bottom:6px">B) Umumiy so'roq gap (Ja/Nein-Frage — Qaror savoli):</div>
-            <div class="deutsch-rule-pill emerald">
-              Formula: FE'L (Position I) + Subjekt (Position II) + ...?
-            </div>
-            <p style="font-size:0.88rem;color:#94a3b8;margin-bottom:8px">
-              So'roq olmoshi bo'lmaganda, <strong>fe'l birinchi o'ringa (Position I)</strong> chiqadi:
+            <div style="font-size:0.86rem;font-weight:800;color:#00f59b;margin-bottom:4px">B) Kesim (Das Prädikat):</div>
+            <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;margin-bottom:6px">
+              Eganing harakati yoki holatini bildiruvchi gapning asosiy harakat o'zagi. <code>Was tut das Subjekt?</code> (Ega nima qilyapti?) so'rog'iga javob beradi va shaxs-sonda ega bilan moslashadi:
             </p>
             <div class="deutsch-example-row">
-              <span class="de-text">Lernst du heute Deutsch?</span>
-              <span class="uz-text">— Bugun nemis tili o'rganyapsanmi?</span>
-              <button class="sound-btn" onclick="speakGermanWord('Lernst du heute Deutsch?')" title="Talaffuz">🔊</button>
+              <span class="de-text">Der Lehrer erklärt.</span>
+              <span class="uz-text">— O'qituvchi tushuntirmoqda. (Kesim: erklärt)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Der Lehrer erklärt.')" title="Talaffuz">🔊</button>
+            </div>
+            <div class="deutsch-example-row">
+              <span class="de-text">Wir arbeiten fleißig.</span>
+              <span class="uz-text">— Biz tirishqoqlik bilan ishlayapmiz. (Kesim: arbeiten)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Wir arbeiten fleißig.')" title="Talaffuz">🔊</button>
             </div>
           </div>
         </div>
 
-        <!-- Section 4: Buyruq gap -->
+        <!-- Section 3: Un-erweiterter vs Erweiterter Satz -->
         <div class="deutsch-book-sec">
           <div class="deutsch-sec-header">
-            <span style="color:#f43f5e">④</span> 3-Qoida: Buyruq gaplarda so'z tartibi (Imperativsatz)
+            <span style="color:#fbbf24">③</span> Oddiy gap turlari: Yoyiqsiz va Yoyiq gaplar
           </div>
-          <div class="deutsch-rule-pill" style="border-left-color:#f43f5e;color:#f43f5e">
-            Formula: FE'L (Position I) + ... !
+          
+          <div style="margin-bottom:10px">
+            <div style="font-size:0.86rem;font-weight:800;color:#fbbf24;margin-bottom:4px">A) Yoyiqsiz oddiy gap (Der un-erweiterte Satz):</div>
+            <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;margin-bottom:6px">
+              Faqat 2 ta bosh bo'lakdan — <strong>Ega (Subjekt)</strong> va <strong>Kesim (Prädikat)</strong> dan iborat bo'lgan, ikkinchi darajali bo'laklari bo'lmagan eng ixcham gap:
+            </p>
+            <div class="deutsch-rule-pill gold">
+              Qolip: [ Subjekt ] + [ Prädikat ]
+            </div>
+            <div class="deutsch-example-row">
+              <span class="de-text">Die Sonne scheint.</span>
+              <span class="uz-text">— Quyosh charoqlamoqda. (Ega: die Sonne, Kesim: scheint)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Die Sonne scheint.')" title="Talaffuz">🔊</button>
+            </div>
+            <div class="deutsch-example-row">
+              <span class="de-text">Das Kind schläft.</span>
+              <span class="uz-text">— Bola uxlamoqda. (Ega: das Kind, Kesim: schläft)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Das Kind schläft.')" title="Talaffuz">🔊</button>
+            </div>
+            <div class="deutsch-example-row">
+              <span class="de-text">Der Zug kommt.</span>
+              <span class="uz-text">— Poyezd kelyapti. (Ega: der Zug, Kesim: kommt)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Der Zug kommt.')" title="Talaffuz">🔊</button>
+            </div>
           </div>
-          <p style="font-size:0.88rem;color:#94a3b8;margin-bottom:8px">
-            Buyruq yoki iltimos gaplarida fe'l har doim gap boshida (Position I) turadi:
-          </p>
-          <div class="deutsch-example-row">
-            <span class="de-text">Lerne fleißig Deutsch!</span>
-            <span class="uz-text">— Nemis tilini qunt bilan o'rgan!</span>
-            <button class="sound-btn" onclick="speakGermanWord('Lerne fleißig Deutsch!')" title="Talaffuz">🔊</button>
+
+          <div>
+            <div style="font-size:0.86rem;font-weight:800;color:#38bdf8;margin-bottom:4px">B) Yoyiq oddiy gap (Der erweiterte Satz):</div>
+            <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;margin-bottom:6px">
+              Ega va kesimdan tashqari ikkinchi darajali bo'laklar (to'ldiruvchi, hol, aniqlovchi) bilan to'ldirilgan va kengaytirilgan gap:
+            </p>
+            <div class="deutsch-example-row">
+              <span class="de-text">Der Student liest ein interessantes Buch.</span>
+              <span class="uz-text">— Talaba qiziqarli kitob o'qiyapti. (Ega + Kesim + To'ldiruvchi + Aniqlovchi)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Der Student liest ein interessantes Buch.')" title="Talaffuz">🔊</button>
+            </div>
+            <div class="deutsch-example-row">
+              <span class="de-text">Die Kinder spielen heute im Garten.</span>
+              <span class="uz-text">— Bolalar bugun bog'da o'ynayapti. (Ega + Kesim + Vaqt holi + O'rin holi)</span>
+              <button class="sound-btn" onclick="speakGermanWord('Die Kinder spielen heute im Garten.')" title="Talaffuz">🔊</button>
+            </div>
           </div>
         </div>
 
-        <!-- Section 5: Golden Rule Comparison -->
-        <div style="background:rgba(245,158,11,0.08);border:1.5px solid rgba(245,158,11,0.3);border-radius:14px;padding:16px 20px;margin-bottom:20px">
-          <div style="font-size:1.05rem;font-weight:900;color:#fbbf24;display:flex;align-items:center;gap:8px;margin-bottom:6px">
-            <span>⚡</span> Oltin Qoida: O'zbek tili va Nemis tili farqi!
+        <!-- Section 4: Zweitsatzglieder (Ikkinchi darajali bo'laklar) -->
+        <div class="deutsch-book-sec">
+          <div class="deutsch-sec-header">
+            <span style="color:#f472b6">④</span> Oddiy gapdagi ikkinchi darajali bo'laklar (Die Zweitsatzglieder)
           </div>
-          <p style="font-size:0.92rem;line-height:1.6;color:#e2e8f0;margin:0">
-            O'zbek tilida fe'l odatda gapning oxirida keladi (<em>«Men bugun nemis tilini <strong>o'rganyapman</strong>»</em>). Nemis tilida esa darak gapda tuslangan fe'l hech qachon oxiriga surilmaydi — <strong>HAR DOIM 2-O'RINDA (Position 2)</strong> turishi shart! Ushbu qoida nemis tili sintaksisining asosiy poydevoridir.
+          <p style="font-size:0.86rem;line-height:1.5;color:#cbd5e1;margin-bottom:6px">
+            Oddiy gapni to'ldirib, fikrni boyituvchi asosiy ikkinchi darajali bo'laklar turlari:
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px">
+            <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06)">
+              <strong style="color:#38bdf8;font-size:0.84rem">1. To'ldiruvchi (Das Objekt)</strong>
+              <div style="font-size:0.78rem;color:#94a3b8;margin-top:2px">Harakat yo'nalgan narsa/shaxs: <code>Wen? Was?</code> (Akkusativ), <code>Wem?</code> (Dativ). Masalan: <em>Er liest einen Text.</em></div>
+            </div>
+            <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06)">
+              <strong style="color:#fbbf24;font-size:0.84rem">2. Hol (Die adverbiale Bestimmung)</strong>
+              <div style="font-size:0.78rem;color:#94a3b8;margin-top:2px">Vaqt (<code>Wann? heute</code>), o'rin (<code>Wo? hier</code>), ravish (<code>Wie? fleißig</code>). Masalan: <em>Wir lernen heute fleißig.</em></div>
+            </div>
+            <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06)">
+              <strong style="color:#00f59b;font-size:0.84rem">3. Aniqlovchi (Das Attribut)</strong>
+              <div style="font-size:0.78rem;color:#94a3b8;margin-top:2px">Otning belgisini ko'rsatuvchi so'z: <code>Was für ein?</code> Masalan: <em>Ein neues Buch.</em></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5: Golden Rule Summary -->
+        <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:12px;padding:12px 16px;margin-bottom:14px">
+          <div style="font-size:0.95rem;font-weight:900;color:#fbbf24;display:flex;align-items:center;gap:6px;margin-bottom:4px">
+            <span>⚡</span> Muhim Xulosa: Der einfache Satz
+          </div>
+          <p style="font-size:0.86rem;line-height:1.55;color:#e2e8f0;margin:0">
+            Oddiy gap bitta tuslangan fe'l atrofida birlashadi. Unda kamida bitta Ega (Subjekt) va bitta Kesim (Prädikat) bo'lishi shart. Agar faqat ega va kesim bo'lsa — bu <strong>yoyiqsiz oddiy gap</strong>, ikkinchi darajali bo'laklar qo'shilsa — bu <strong>yoyiq oddiy gap</strong> hisoblanadi.
           </p>
         </div>
 
         <!-- Bottom Action Button for Stage 1 -->
-        <div style="text-align:center;padding-top:10px">
-          <button class="deutsch-next-stage-btn" style="padding:14px 32px;font-size:1rem" onclick="switchDeutschStage(2)">
+        <div style="text-align:center">
+          <button class="deutsch-next-stage-btn" style="padding:11px 26px;font-size:0.92rem" onclick="switchDeutschStage(2)">
             <span>👉 1-Oynani o'qib bo'ldim, 2-Oynaga o'tish (Jadval & Lug'at) ➔</span>
           </button>
         </div>
@@ -607,22 +563,22 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
     </div>
 
     <!-- ======================================================== -->
-    <!-- 📊 2-OYNA: SINTAKTIK MATRITSA VA LUG'AT (STAGE 2)        -->
+    <!-- 📊 2-OYNA: GAP BO'LAKLARI JADVALI VA LUG'AT (STAGE 2)     -->
     <!-- ======================================================== -->
     <div id="deutschStage_2" style="display:${curDeutschStage === 2 ? 'block' : 'none'}">
-      <div class="deutsch-matrix-stage">
+      <div class="deutsch-matrix-stage" style="padding:20px 24px">
         <!-- Section Header -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px">
           <div>
-            <span style="font-size:0.75rem;font-weight:900;color:#38bdf8;letter-spacing:1px;text-transform:uppercase">
-              📊 2-OYNA: SINTAKTIK JOYLAShUV LABORATORIYASI
+            <span style="font-size:0.72rem;font-weight:900;color:#38bdf8;letter-spacing:0.8px;text-transform:uppercase">
+              📊 2-OYNA: ODDIY GAP BO'LAKLARI TAHLILI
             </span>
-            <h2 style="font-size:1.45rem;font-weight:950;color:#f8fafc;margin-top:2px">
-              Nemis Tili Gap Bo'laklari Matritsasi (Satzbau-Matrix)
+            <h2 style="font-size:1.25rem;font-weight:950;color:#f8fafc;margin-top:2px">
+              Yoyiqsiz va Yoyiq Gaplar Qiyosiy Jadvali (Satzglieder-Tabelle)
             </h2>
           </div>
 
-          <div style="display:flex;gap:10px">
+          <div style="display:flex;gap:8px">
             <button class="deutsch-prev-stage-btn" onclick="switchDeutschStage(1)">
               ← 1-Oynaga qaytish
             </button>
@@ -632,109 +588,116 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
           </div>
         </div>
 
-        <p style="font-size:0.92rem;color:#94a3b8;line-height:1.55;margin-bottom:16px">
-          Quyidagi matritsada darak va so'roq gaplarda fe'lning <strong>Position 2 (Oltin ustun)</strong> dagi o'zgarmas o'rnini taqqoslang:
+        <p style="font-size:0.88rem;color:#94a3b8;line-height:1.5;margin-bottom:12px">
+          Quyidagi jadvalda oddiy gapning bosh bo'laklari (Ega va Kesim) hamda ikkinchi darajali bo'laklarning sintaktik joylashuvini qiyoslang:
         </p>
 
-        <!-- Satzbau Matrix Table -->
+        <!-- Satzglieder Table -->
         <div class="deutsch-matrix-table-wrap">
           <table class="deutsch-matrix-table">
             <thead>
               <tr>
-                <th class="col-pos1">Position I (Vorfeld / Ega yoki Hol)</th>
-                <th class="col-pos2">Position II (Linke Satzklammer / FE'L ⭐)</th>
-                <th class="col-pos3">Position III (Mittelfeld / Dativ yoki Ega)</th>
-                <th class="col-pos4">Position IV (Nachfeld / Akkusativ yoki Hol)</th>
+                <th class="col-pos1" style="width:20%">Gap turi (Satzart)</th>
+                <th class="col-pos2" style="width:22%">Ega (Subjekt - Wer/Was?)</th>
+                <th class="col-pos3" style="width:22%">Kesim (Prädikat - Was tut?)</th>
+                <th class="col-pos4" style="width:36%">Ikkinchi darajali bo'laklar</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td style="font-weight:800;color:#38bdf8">
+                  Yoyiqsiz gap
+                  <div style="font-size:0.72rem;color:#64748b">Un-erweiterter Satz</div>
+                </td>
+                <td style="color:#ffffff;font-weight:700">
+                  Das Kind <button onclick="speakGermanWord('Das Kind')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td class="col-pos2">
+                  schläft <button onclick="speakGermanWord('schläft')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td style="color:#64748b;font-style:italic">
+                  — (Faqat ega va kesim)
+                </td>
+              </tr>
+
+              <tr>
+                <td style="font-weight:800;color:#38bdf8">
+                  Yoyiqsiz gap
+                  <div style="font-size:0.72rem;color:#64748b">Un-erweiterter Satz</div>
+                </td>
+                <td style="color:#ffffff;font-weight:700">
+                  Die Sonne <button onclick="speakGermanWord('Die Sonne')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td class="col-pos2">
+                  scheint <button onclick="speakGermanWord('scheint')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td style="color:#64748b;font-style:italic">
+                  — (Faqat ega va kesim)
+                </td>
+              </tr>
+
+              <tr>
+                <td style="font-weight:800;color:#00f59b">
+                  Yoyiq gap
+                  <div style="font-size:0.72rem;color:#64748b">Erweiterter Satz</div>
+                </td>
+                <td style="color:#ffffff;font-weight:700">
+                  Der Schüler <button onclick="speakGermanWord('Der Schüler')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td class="col-pos2">
+                  lernt <button onclick="speakGermanWord('lernt')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                </td>
+                <td style="color:#f472b6">
+                  fleißig <button onclick="speakGermanWord('fleißig')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                  <span style="font-size:0.75rem;color:#64748b">(Ravish holi - Wie?)</span>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="font-weight:800;color:#00f59b">
+                  Yoyiq gap
+                  <div style="font-size:0.72rem;color:#64748b">Erweiterter Satz</div>
+                </td>
+                <td style="color:#ffffff;font-weight:700">
                   Der Lehrer <button onclick="speakGermanWord('Der Lehrer')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b;font-weight:500">Subjekt (Ega)</div>
                 </td>
                 <td class="col-pos2">
                   erklärt <button onclick="speakGermanWord('erklärt')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#fbbf24;font-weight:700">Prädikat (Fe'l)</div>
-                </td>
-                <td style="color:#c084fc">
-                  den Schülern <button onclick="speakGermanWord('den Schülern')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Dativ-Objekt</div>
                 </td>
                 <td style="color:#f472b6">
-                  die Grammatik. <button onclick="speakGermanWord('die Grammatik')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Akkusativ-Objekt</div>
+                  die Grammatik <button onclick="speakGermanWord('die Grammatik')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                  <span style="font-size:0.75rem;color:#64748b">(To'ldiruvchi - Was?)</span>
                 </td>
               </tr>
 
               <tr>
-                <td style="font-weight:800;color:#38bdf8">
-                  Heute <button onclick="speakGermanWord('Heute')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b;font-weight:500">Temporal (Vaqt holi)</div>
+                <td style="font-weight:800;color:#00f59b">
+                  Yoyiq gap
+                  <div style="font-size:0.72rem;color:#64748b">Erweiterter Satz</div>
                 </td>
-                <td class="col-pos2">
-                  lerne <button onclick="speakGermanWord('lerne')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#fbbf24;font-weight:700">Prädikat (Fe'l)</div>
-                </td>
-                <td style="color:#c084fc">
-                  ich <button onclick="speakGermanWord('ich')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Subjekt (Ega)</div>
-                </td>
-                <td style="color:#f472b6">
-                  fleißig Deutsch. <button onclick="speakGermanWord('fleißig Deutsch')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Modal / Objekt</div>
-                </td>
-              </tr>
-
-              <tr>
-                <td style="font-weight:800;color:#38bdf8">
+                <td style="color:#ffffff;font-weight:700">
                   Wir <button onclick="speakGermanWord('Wir')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b;font-weight:500">Subjekt (Ega)</div>
                 </td>
                 <td class="col-pos2">
-                  schreiben <button onclick="speakGermanWord('schreiben')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#fbbf24;font-weight:700">Prädikat (Fe'l)</div>
-                </td>
-                <td style="color:#c084fc">
-                  heute <button onclick="speakGermanWord('heute')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Temporal (Vaqt)</div>
+                  lesen <button onclick="speakGermanWord('lesen')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
                 </td>
                 <td style="color:#f472b6">
-                  einen Text. <button onclick="speakGermanWord('einen Text')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Akkusativ-Objekt</div>
-                </td>
-              </tr>
-
-              <tr>
-                <td style="font-weight:800;color:#38bdf8">
-                  Was <button onclick="speakGermanWord('Was')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b;font-weight:500">W-Fragewort</div>
-                </td>
-                <td class="col-pos2">
-                  lernst <button onclick="speakGermanWord('lernst')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#fbbf24;font-weight:700">Prädikat (Fe'l)</div>
-                </td>
-                <td style="color:#c084fc">
-                  du <button onclick="speakGermanWord('du')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Subjekt (Ega)</div>
-                </td>
-                <td style="color:#f472b6">
-                  am Abend? <button onclick="speakGermanWord('am Abend')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
-                  <div style="font-size:0.75rem;color:#64748b">Temporal (Vaqt)</div>
+                  heute ein Buch <button onclick="speakGermanWord('heute ein Buch')" style="background:transparent;border:none;cursor:pointer;font-size:0.85rem">🔊</button>
+                  <span style="font-size:0.75rem;color:#64748b">(Vaqt holi + To'ldiruvchi)</span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Part B: Wortschatz (Yangi Lug'at) -->
-        <div style="margin-top:28px">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-            <span style="font-size:1.3rem">🧠</span>
-            <h3 style="font-size:1.25rem;font-weight:950;color:#f8fafc;margin:0">
-              Mavzuning Yangi Lug'ati (Wortschatz-Karten)
+        <!-- Part B: Wortschatz (Mavzuning Yangi Lug'ati) -->
+        <div style="margin-top:20px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+            <span style="font-size:1.15rem">🧠</span>
+            <h3 style="font-size:1.1rem;font-weight:950;color:#f8fafc;margin:0">
+              Oddiy Gap Mavzusining Muhim So'zlari (Wortschatz)
             </h3>
-            <span style="font-size:0.78rem;color:#94a3b8">Nemischa artikllari va talaffuzi bilan:</span>
+            <span style="font-size:0.76rem;color:#94a3b8">— Nemischa artikllari va talaffuzi bilan:</span>
           </div>
 
           <div class="deutsch-vokabel-neon-grid">
@@ -745,15 +708,15 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
                 <div class="deutsch-vokabel-neon-card ${tagClass}">
                   <div style="display:flex;justify-content:space-between;align-items:center">
                     <span class="vokabel-article-tag ${tagClass}">${art.toUpperCase() || 'FE\'L'}</span>
-                    <button onclick="speakGermanWord('${(v.word || '').replace(/'/g, "\\'")}')" style="background:transparent;border:none;cursor:pointer;font-size:1.1rem" title="Talaffuzni eshitish">🔊</button>
+                    <button onclick="speakGermanWord('${(v.word || '').replace(/'/g, "\\'")}')" style="background:transparent;border:none;cursor:pointer;font-size:1.05rem" title="Talaffuz">🔊</button>
                   </div>
                   <div>
-                    <div style="font-size:1.15rem;font-weight:950;color:#ffffff;letter-spacing:-0.2px">${v.word}</div>
-                    <div style="font-size:0.76rem;color:#94a3b8;font-family:monospace;margin-top:2px">Ko'pligi: ${v.plural || '-'}</div>
+                    <div style="font-size:1.05rem;font-weight:950;color:#ffffff">${v.word}</div>
+                    <div style="font-size:0.74rem;color:#94a3b8;font-family:monospace">Ko'pligi: ${v.plural || '-'}</div>
                   </div>
-                  <div style="font-size:0.92rem;color:#00f59b;font-weight:800">➔ ${v.uz}</div>
+                  <div style="font-size:0.88rem;color:#00f59b;font-weight:800">➔ ${v.uz}</div>
                   ${v.example ? `
-                    <div style="font-size:0.78rem;color:#64748b;border-top:1px dashed rgba(255,255,255,0.08);padding-top:6px;font-style:italic">
+                    <div style="font-size:0.76rem;color:#64748b;border-top:1px dashed rgba(255,255,255,0.08);padding-top:4px;font-style:italic">
                       «${v.example}»
                     </div>
                   ` : ''}
@@ -764,12 +727,12 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
         </div>
 
         <!-- Bottom Navigation for Stage 2 -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:30px;padding-top:18px;border-top:1px solid rgba(255,255,255,0.08)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:24px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08)">
           <button class="deutsch-prev-stage-btn" onclick="switchDeutschStage(1)">
-            ← 1-Oyna: Nazariyaga qaytish
+            ← 1-Oyna: Qoidalarga qaytish
           </button>
-          <button class="deutsch-next-stage-btn" style="padding:14px 28px;font-size:1rem" onclick="switchDeutschStage(3)">
-            👉 3-Oyna: Interaktiv Mashqlarga o'tish (10/10 Amaliyot) ➔
+          <button class="deutsch-next-stage-btn" onclick="switchDeutschStage(3)">
+            👉 3-Oyna: Interaktiv Mashqlarga o'tish ➔
           </button>
         </div>
       </div>
@@ -781,43 +744,41 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
     <div id="deutschStage_3" style="display:${curDeutschStage === 3 ? 'block' : 'none'}">
       <div class="deutsch-arena-stage">
         <!-- Section Header -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:18px 22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px 18px">
           <div>
-            <span style="font-size:0.75rem;font-weight:900;color:#00f59b;letter-spacing:1px;text-transform:uppercase">
-              🎯 3-OYNA: AMALIYOT VA BILIMNI SINASH (10/10 DARAJASI)
+            <span style="font-size:0.72rem;font-weight:900;color:#00f59b;letter-spacing:0.8px;text-transform:uppercase">
+              🎯 3-OYNA: ODDIY GAP BO'YICHA AMALIYOT (10/10)
             </span>
-            <h2 style="font-size:1.45rem;font-weight:950;color:#f8fafc;margin-top:2px">
+            <h2 style="font-size:1.25rem;font-weight:950;color:#f8fafc;margin-top:2px">
               Interaktiv Mashqlar va Goethe Testlari
             </h2>
-            <div style="font-size:0.86rem;color:#94a3b8">Barcha mashqlarni shu joyning o'zida yechib, ball to'plang!</div>
+            <div style="font-size:0.84rem;color:#94a3b8">Barcha mashqlarni shu joyning o'zida yechib, ball to'plang!</div>
           </div>
 
-          <div style="display:flex;gap:10px">
-            <button class="deutsch-prev-stage-btn" onclick="switchDeutschStage(2)">
-              ← 2-Oynaga (Jadvalga) qaytish
-            </button>
-          </div>
+          <button class="deutsch-prev-stage-btn" onclick="switchDeutschStage(2)">
+            ← 2-Oynaga (Jadvalga) qaytish
+          </button>
         </div>
 
-        <!-- 🧩 1-MASHQ: SATZBAU-ARENA (SO'Z TARTIBI BOShQOTIRMASI) -->
+        <!-- 🧩 1-MASHQ: SATZBAU-ARENA (YOYIQSIZ GAP TUZISH) -->
         ${exData.puzzle ? `
           <div class="deutsch-exercise-card" id="deutschPuzzleCard">
             <div class="deutsch-exercise-title">
-              <span>🧩</span> 1-Mashq: Satzbau-Arena — So'zlardan to'g'ri gap tuzing
+              <span>🧩</span> 1-Mashq: Satzbau-Arena — So'zlardan oddiy gap tuzing
             </div>
             <div class="deutsch-exercise-desc">
-              Quyidagi so'zlarni bosib, <em>«${exData.puzzle.uz}»</em> ma'nosidagi to'g'ri nemischa gapni 4 ta pozitsiyaga joylashtiring. (Darak gapda tuslangan fe'l <strong>2-o'rinda</strong> bo'lishi shart!).
+              Quyidagi so'zlarni bosib, <em>«${exData.puzzle.uz}»</em> ma'nosidagi to'g'ri yoyiqsiz oddiy gapni tuzing (Ega + Kesim):
             </div>
 
             <!-- Numbered Satzbau Target Position Slots -->
-            <div style="font-size:0.78rem;font-weight:800;color:#38bdf8;margin-bottom:8px">Gap bo'laklari pozitsiyalari:</div>
+            <div style="font-size:0.78rem;font-weight:800;color:#38bdf8;margin-bottom:6px">Gap bo'laklari pozitsiyalari:</div>
             <div class="deutsch-arena-slots" id="deutschPuzzleArenaSlots">
               <!-- Rendered dynamically -->
             </div>
 
             <!-- Available Words Pool -->
-            <div style="font-size:0.78rem;font-weight:800;color:#94a3b8;margin-bottom:8px">Mavjud so'zlar (bosib tanlang):</div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px" id="deutschPuzzlePool">
+            <div style="font-size:0.78rem;font-weight:800;color:#94a3b8;margin-bottom:6px">Mavjud so'zlar:</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" id="deutschPuzzlePool">
               ${exData.puzzle.words.map((w, wIdx) => `
                 <button class="deutsch-word-chip" id="puzzleWordBtn_${wIdx}" onclick="handlePuzzleWordClick('${w.replace(/'/g, "\\'")}', ${wIdx})">
                   ${w}
@@ -825,14 +786,14 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
               `).join('')}
             </div>
 
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <button class="deutsch-complete-btn" style="padding:11px 24px;font-size:0.92rem" onclick="checkPuzzleAnswer()">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <button class="deutsch-complete-btn" style="padding:10px 20px;font-size:0.88rem" onclick="checkPuzzleAnswer()">
                 Tekshirish ✓
               </button>
-              <button class="dash-mode-pill" style="padding:11px 18px;border-radius:12px;font-size:0.86rem" onclick="resetPuzzle()">
+              <button class="dash-mode-pill" style="padding:10px 16px;border-radius:10px;font-size:0.84rem" onclick="resetPuzzle()">
                 Tozalash ↺
               </button>
-              <div id="deutschPuzzleFeedback" style="font-size:0.92rem;font-weight:800"></div>
+              <div id="deutschPuzzleFeedback" style="font-size:0.9rem;font-weight:800"></div>
             </div>
           </div>
         ` : ''}
@@ -841,14 +802,14 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
         ${exData.gapFill ? `
           <div class="deutsch-exercise-card" id="deutschGapCard">
             <div class="deutsch-exercise-title">
-              <span>📝</span> 2-Mashq: Lückentext-Master — Bo'sh joyni to'ldiring
+              <span>📝</span> 2-Mashq: Lückentext — Oddiy gapning egani aniqlang
             </div>
             <div class="deutsch-exercise-desc">
-              Quyidagi gapdagi fe'l o'rniga mos keluvchi to'g'ri grammatik shaklni tanlang:
+              Oddiy gapda harakat bajaruvchi Ega (Subjekt) doimo Bosh kelishikda (Nominativ) turadi. To'g'ri variantni tanlang:
             </div>
 
-            <div style="font-size:1.25rem;font-weight:950;color:#f8fafc;background:rgba(0,0,0,0.5);padding:18px 22px;border-radius:14px;border:1.5px solid rgba(56,189,248,0.25);margin-bottom:16px;letter-spacing:0.3px">
-              ${exData.gapFill.sentence.replace('______', '<span id="deutschGapPlaceholder" style="display:inline-block;min-width:85px;border-bottom:3px dashed #38bdf8;color:#38bdf8;text-align:center;padding:0 6px">______</span>')}
+            <div style="font-size:1.15rem;font-weight:950;color:#f8fafc;background:rgba(0,0,0,0.5);padding:14px 18px;border-radius:12px;border:1.5px solid rgba(56,189,248,0.25);margin-bottom:14px">
+              ${exData.gapFill.sentence.replace('______', '<span id="deutschGapPlaceholder" style="display:inline-block;min-width:85px;border-bottom:2px dashed #38bdf8;color:#38bdf8;text-align:center;padding:0 6px">______</span>')}
             </div>
 
             <div class="deutsch-gap-grid">
@@ -859,27 +820,27 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
               `).join('')}
             </div>
 
-            <div id="deutschGapFeedback" style="font-size:0.94rem;font-weight:800;margin-top:10px"></div>
+            <div id="deutschGapFeedback" style="font-size:0.92rem;font-weight:800;margin-top:8px"></div>
           </div>
         ` : ''}
 
-        <!-- 🎯 3-MASHQ: 5 TA GOETHE-ZERTIFIKAT SAVOLLARI -->
+        <!-- 🎯 3-MASHQ: 5 TA TEST SAVOLLARI -->
         ${topic.questions && topic.questions.length > 0 ? `
           <div class="deutsch-exercise-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
               <div class="deutsch-exercise-title" style="margin:0">
-                <span>🎯</span> 3-Mashq: Goethe-Zertifikat A1 Test Savollari (${topic.questions.length} ta savol)
+                <span>🎯</span> 3-Mashq: Der einfache Satz Test Savollari (${topic.questions.length} ta savol)
               </div>
-              <span id="deutschQuizScoreBadge" style="padding:4px 12px;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);border-radius:10px;font-size:0.8rem;font-weight:800;color:#38bdf8">
+              <span id="deutschQuizScoreBadge" style="padding:4px 10px;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);border-radius:8px;font-size:0.78rem;font-weight:800;color:#38bdf8">
                 To'g'ri javoblar: 0 / ${topic.questions.length}
               </span>
             </div>
 
             <div class="deutsch-exercise-desc">
-              Har bir savolning to'g'ri javobini bosing. Natija va tushuntirish shu zahoti ko'rsatiladi:
+              Har bir savolning to'g'ri javobini tanlang. Izoh shu zahoti ko'rsatiladi:
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:12px">
               ${topic.questions.map((q, qIdx) => `
                 <div class="deutsch-test-card" id="inlineQ_${qIdx}">
                   <div class="deutsch-test-question">
@@ -890,7 +851,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
                   <div class="deutsch-test-answers">
                     ${(q.opts || []).map((opt, oIdx) => `
                       <div class="deutsch-test-opt" id="inlineOpt_${qIdx}_${oIdx}" onclick="selectInlineQuizAnswer(${qIdx}, ${oIdx}, ${q.ans})">
-                        <span style="width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.08);display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#94a3b8;font-size:0.8rem">
+                        <span style="width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,0.08);display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#94a3b8;font-size:0.76rem">
                           ${String.fromCharCode(65 + oIdx)}
                         </span>
                         <span>${opt}</span>
@@ -898,59 +859,59 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
                     `).join('')}
                   </div>
 
-                  <div id="inlineExpl_${qIdx}" style="display:none;margin-top:10px;padding:10px 14px;border-radius:10px;font-size:0.88rem;line-height:1.5"></div>
+                  <div id="inlineExpl_${qIdx}" style="display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:0.86rem;line-height:1.45"></div>
                 </div>
               `).join('')}
             </div>
           </div>
         ` : ''}
 
-        <!-- 💬 4-BO'LIM: AI LEHRER (FRAU SCHMIDT) BILAN KONSULTATSIYA -->
+        <!-- 💬 4-BO'LIM: AI LEHRER KONSULTATSIYASI -->
         <div class="deutsch-exercise-card">
           <div class="deutsch-exercise-title">
             <span>💬</span> 4-Bo'lim: Frau Schmidt dan Tushunmagan Joyingizni So'rang
           </div>
           <div class="deutsch-exercise-desc">
-            Ushbu dars yoki mashqlar yuzasidan istalgan savolingizni bering, AI Lehrer sizga aniq va sodda qilib tushuntirib beradi:
+            Oddiy gap (Der einfache Satz) mavzusida istalgan savolingizni bering:
           </div>
 
-          <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
             <input type="text" id="deutschLessonAskInput" 
-                   placeholder="Savolingizni yozing (masalan: «Nega nemis tilida fe'l 2-o'rinda turadi?»)..."
-                   style="flex:1;min-width:250px;padding:12px 16px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);border-radius:12px;color:#fff;font-size:0.9rem;outline:none"
+                   placeholder="Savolingizni yozing (masalan: «Yoyiqsiz va yoyiq gap farqi nimada?»)..."
+                   style="flex:1;min-width:220px;padding:10px 14px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:0.88rem;outline:none"
                    onkeydown="if(event.key==='Enter') submitLessonAsk()" />
-            <button class="deutsch-complete-btn" style="padding:10px 22px;font-size:0.9rem" onclick="submitLessonAsk()">
+            <button class="deutsch-complete-btn" style="padding:10px 18px;font-size:0.88rem" onclick="submitLessonAsk()">
               So'rash 🚀
             </button>
           </div>
 
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <span style="font-size:0.75rem;color:#64748b;font-weight:700">Tezkor savollar:</span>
-            <button class="deutsch-dock-chip" onclick="quickAskLesson('Mavzu bo\\'yicha yana 3 ta yangi nemischa misol keltirib, o\\'zbekcha tarjimasi bilan tushuntir.')">💡 Yana misol bering</button>
-            <button class="deutsch-dock-chip" onclick="quickAskLesson('Fe\\'lning darak gapda 2-o\\'rinda kelishini sodda misolda tushuntirib ber.')">🗣️ Fe'l o'rni qoidasi</button>
-            <button class="deutsch-dock-chip" onclick="quickAskLesson('Menga ushbu mavzu yuzasidan 1 ta qiziqarli sinov savoli ber.')">❓ Mendan so'ra</button>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+            <span style="font-size:0.74rem;color:#64748b;font-weight:700">Tezkor savollar:</span>
+            <button class="deutsch-dock-chip" onclick="quickAskLesson('Oddiy gapning minimal grammatik o\\'zagi haqida tushuntir.')">💡 Minimal o'zak nima?</button>
+            <button class="deutsch-dock-chip" onclick="quickAskLesson('Yoyiqsiz oddiy gapga 3 ta nemischa misol keltir.')">🗣️ Yoyiqsiz gap misollari</button>
+            <button class="deutsch-dock-chip" onclick="quickAskLesson('Menga Der einfache Satz bo\\'yicha 1 ta sinov savoli ber.')">❓ Sinov savoli</button>
           </div>
 
-          <div id="deutschLessonAskReply" style="display:none;background:rgba(0,0,0,0.4);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:14px 16px;font-size:0.92rem;line-height:1.6;color:#f8fafc"></div>
+          <div id="deutschLessonAskReply" style="display:none;background:rgba(0,0,0,0.4);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:12px 14px;font-size:0.88rem;line-height:1.5;color:#f8fafc"></div>
         </div>
 
-        <!-- 🏆 5-BO'LIM: MAVZUNI MUVAFFAQIYATLI YAKUNLASH -->
-        <div class="deutsch-complete-card">
-          <div style="font-size:2.2rem;margin-bottom:6px">🏆</div>
-          <h3 style="font-size:1.4rem;font-weight:950;color:#f8fafc;margin-bottom:6px">Mavzuni to'liq o'rganib bo'ldingizmi?</h3>
-          <p style="color:#94a3b8;font-size:0.92rem;max-width:520px;margin:0 auto 20px auto">
-            Nazariya, sintaktik jadval va mashqlarni yakunlagan bo'lsangiz, tugmani bosib <strong>+${topic.xp} XP</strong> oling va natijangizni saqlang!
+        <!-- 🏆 5-BO'LIM: MAVZUNI YAKUNLASH -->
+        <div class="deutsch-complete-card" style="padding:20px;margin-top:20px">
+          <div style="font-size:1.8rem;margin-bottom:4px">🏆</div>
+          <h3 style="font-size:1.25rem;font-weight:950;color:#f8fafc;margin-bottom:4px">Mavzuni to'liq o'rganib bo'ldingizmi?</h3>
+          <p style="color:#94a3b8;font-size:0.86rem;max-width:500px;margin:0 auto 16px auto">
+            Oddiy gap qoidalari, jadval va mashqlarni yakunlagan bo'lsangiz, tugmani bosib <strong>+${topic.xp} XP</strong> oling!
           </p>
 
           <button class="deutsch-complete-btn" onclick="completeDeutschLesson(${topic.id}, ${topic.xp})">
             <span>🏆 MAVZUNI TUGATISH VA +${topic.xp} XP OLISH</span>
           </button>
 
-          <div id="deutschCompleteSuccessBanner" style="display:none;margin-top:16px;color:#00f59b;font-weight:800;font-size:1.15rem">
-            ✅ Tabriklaymiz! Ushbu mavzu muvaffaqiyatli o'zlashtirildi!
-            <div style="margin-top:14px">
-              <button class="dash-course-chip-btn" style="padding:11px 22px;font-size:0.92rem" onclick="goToNextDeutschTopic(${topic.id})">
-                Keyingi mavzuga o'tish ➔
+          <div id="deutschCompleteSuccessBanner" style="display:none;margin-top:14px;color:#00f59b;font-weight:800;font-size:1.05rem">
+            ✅ Tabriklaymiz! 1-Mavzu (Der einfache Satz) muvaffaqiyatli o'zlashtirildi!
+            <div style="margin-top:10px">
+              <button class="dash-course-chip-btn" style="padding:10px 20px;font-size:0.88rem" onclick="goToNextDeutschTopic(${topic.id})">
+                Keyingi mavzuga o'tish (2. Die Wortfolge) ➔
               </button>
             </div>
           </div>
@@ -977,21 +938,20 @@ function getTopicExercises(topic) {
   if (!topic) return {};
   const b = topic.boardData || {};
 
-  // Handcrafted for Topic 1
+  // Handcrafted for Topic 1: Der einfache Satz
   if (topic.id === 1 && topic.level === 'A1') {
     return {
       puzzle: {
-        uz: "Men bugun nemis tilini o'rganaman",
-        target: "Ich lerne heute Deutsch.",
-        altTarget: "Heute lerne ich Deutsch.",
-        words: ["lerne", "Deutsch.", "Ich", "heute"],
-        explanation: "To'g'ri! Nemis tilida darak gapda tuslangan fe'l (lerne) har doim 2-o'rinda (Position 2) turadi!"
+        uz: "Quyosh charoqlamoqda (Yoyiqsiz oddiy gap: Ega + Kesim)",
+        target: "Die Sonne scheint.",
+        words: ["scheint.", "Die", "Sonne"],
+        explanation: "To'g'ri! «Die Sonne» — Ega (Subjekt), «scheint» — Kesim (Prädikat). Bu yoyiqsiz oddiy gapdir!"
       },
       gapFill: {
-        sentence: "Heute ______ ich fleißig Deutsch.",
-        options: ["lerne", "lernst", "lernen", "gelernt"],
+        sentence: "______ liest ein Buch.",
+        options: ["Der Schüler", "Den Schüler", "Dem Schüler", "Des Schülers"],
         correct: 0,
-        explanation: "To'g'ri! 'Heute' gap boshida kelsa ham fe'l 2-o'rinda qoladi va 'ich' egasiga mos ravishda 'lerne' qo'yiladi."
+        explanation: "To'g'ri! Oddiy gapda harakat bajaruvchi Ega (Subjekt) doimo Bosh kelishikda (Nominativ: Der Schüler) turishi shart."
       }
     };
   }
@@ -1062,13 +1022,18 @@ function handlePuzzleWordClick(word, wIdx) {
 function renderPuzzleSlot() {
   const arenaEl = document.getElementById('deutschPuzzleArenaSlots');
   const oldSlot = document.getElementById('deutschPuzzleSlot');
+  const lData = DEUTSCH_LEVELS[curDeutschLevel];
+  const topic = (lData && lData.topics || []).find(t => t.id === curDeutschTopicId);
+  const exData = getTopicExercises(topic);
+  const wordsCount = (exData && exData.puzzle && exData.puzzle.words) ? exData.puzzle.words.length : 3;
 
-  const positions = [
-    { num: 'Pos I', label: 'Ega / Hol', badge: '' },
-    { num: 'Pos II', label: "Fe'l (2-o'rin)", badge: '⭐', isPos2: true },
-    { num: 'Pos III', label: 'Qo\'shimcha', badge: '' },
-    { num: 'Pos IV', label: 'To\'ldiruvchi', badge: '' }
+  const allPositions = [
+    { num: '1-Bo\'lak', label: 'Ega (Subjekt)', badge: '' },
+    { num: '2-Bo\'lak', label: 'Kesim (Prädikat)', badge: '⭐', isPos2: true },
+    { num: '3-Bo\'lak', label: 'Qo\'shimcha', badge: '' },
+    { num: '4-Bo\'lak', label: 'To\'ldiruvchi', badge: '' }
   ];
+  const positions = allPositions.slice(0, wordsCount);
 
   if (arenaEl) {
     arenaEl.innerHTML = positions.map((pos, pIdx) => {
