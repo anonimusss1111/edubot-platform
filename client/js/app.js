@@ -4,7 +4,7 @@ let currentUser = null, token = null, chatHistory = [];
 let pendingVerifyEmail = '', pendingForgotEmail = '';
 
 // ===== BARCHA FOYDALANUVCHILAR VA EMAILLAR UCHUN 0 XP TOZALASH (BOSHQATDAN YECHISH TIZIMI) =====
-const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v10_streak_zero';
+const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v12_brand_new_zero';
 if (localStorage.getItem('edubot_reset_version') !== APP_ZERO_RESET_KEY) {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -14,8 +14,10 @@ if (localStorage.getItem('edubot_reset_version') !== APP_ZERO_RESET_KEY) {
         k.startsWith('math_progress_') || 
         k.startsWith('edubot_badges_') || 
         k.startsWith('edubot_math_progress') ||
+        k === 'edubot_deutsch_prog' ||
         k === 'edubot_chart_cache' ||
-        k === 'edubot_recent_xp_awards'
+        k === 'edubot_recent_xp_awards' ||
+        k === 'german1v1Questions'
       )) {
         localStorage.removeItem(k);
       }
@@ -26,6 +28,8 @@ if (localStorage.getItem('edubot_reset_version') !== APP_ZERO_RESET_KEY) {
       u.xp = 0;
       u.xpHistory = [];
       u.streak = 0;
+      u.coursesCompleted = 0;
+      u.testsCompleted = 0;
       localStorage.setItem('edubot_user', JSON.stringify(u));
     }
   } catch (e) {}

@@ -5980,6 +5980,234 @@ body.chat-page-active .main {
   transform: none;
 }
 
+/* ========================================================================= */
+/* 🎨 VIDEO USLUBIDAGI KATAKLI DOSKA & OVOZLI AI USTOZ (FRAU SCHMIDT)         */
+/* ========================================================================= */
+
+.deutsch-katak-board {
+  position: relative;
+  background-color: #070d18;
+  background-image: 
+    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  border-radius: 20px;
+  padding: 22px 24px 28px 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), inset 0 0 50px rgba(56, 189, 248, 0.03);
+  margin-bottom: 24px;
+  transition: all 0.3s ease;
+}
+
+/* Kunduzgi Daftar Rejimi (Authentic School Math Notebook Grid) */
+.deutsch-katak-board.light-mode {
+  background-color: #fdfdfe !important;
+  background-image: 
+    linear-gradient(rgba(99, 102, 241, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 102, 241, 0.12) 1px, transparent 1px) !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+  border-left: 5px solid #ef4444 !important; /* Qizil daftar hoshiyasi */
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15) !important;
+}
+
+.deutsch-katak-board.light-mode h2,
+.deutsch-katak-board.light-mode h3,
+.deutsch-katak-board.light-mode .deutsch-sec-header {
+  color: #0f172a !important;
+}
+
+.deutsch-katak-board.light-mode p,
+.deutsch-katak-board.light-mode .uz-text {
+  color: #334155 !important;
+}
+
+.deutsch-katak-board.light-mode .deutsch-book-sec {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(99, 102, 241, 0.2) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.deutsch-katak-board.light-mode .deutsch-example-row {
+  background: #f1f5f9 !important;
+  border-color: rgba(99, 102, 241, 0.15) !important;
+}
+
+.deutsch-katak-board.light-mode .de-text {
+  color: #0369a1 !important;
+}
+
+.deutsch-katak-board.light-mode .deutsch-rule-pill {
+  background: rgba(2, 132, 199, 0.1) !important;
+  color: #0284c7 !important;
+}
+
+/* Whiteboard Sections */
+.deutsch-board-sec {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  transition: all 0.25s ease;
+  position: relative;
+}
+
+.deutsch-board-sec:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+}
+
+/* Moving AI Avatar Pointer */
+.deutsch-ai-pointer-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+  color: #061226;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  margin-left: 10px;
+  vertical-align: middle;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+  animation: avatarPulse 2s infinite ease-in-out;
+}
+
+@keyframes avatarPulse {
+  0% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.deutsch-active-step {
+  outline: 2px solid #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border-radius: 12px;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.35) !important;
+  transition: all 0.3s ease;
+}
+
+/* Video Style Floating Bottom Audio Dock */
+.deutsch-video-dock {
+  position: sticky;
+  bottom: 12px;
+  z-index: 100;
+  margin-top: 24px;
+  background: rgba(10, 16, 30, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  border-radius: 18px;
+  padding: 14px 20px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.75), 0 0 25px rgba(56, 189, 248, 0.22);
+}
+
+.deutsch-dock-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.deutsch-sound-wave-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 16px;
+}
+
+.deutsch-sound-wave-bars span {
+  width: 3px;
+  background: #38bdf8;
+  border-radius: 2px;
+  animation: waveAnim 1s infinite ease-in-out;
+}
+.deutsch-sound-wave-bars span:nth-child(1) { height: 6px; animation-delay: 0.1s; }
+.deutsch-sound-wave-bars span:nth-child(2) { height: 14px; animation-delay: 0.3s; }
+.deutsch-sound-wave-bars span:nth-child(3) { height: 10px; animation-delay: 0.2s; }
+.deutsch-sound-wave-bars span:nth-child(4) { height: 16px; animation-delay: 0.4s; }
+
+@keyframes waveAnim {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+
+.deutsch-dock-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.deutsch-dock-ctrl-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.deutsch-dock-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.deutsch-dock-play-master {
+  background: linear-gradient(135deg, #0284c7 0%, #00f59b 100%);
+  color: #061226;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 22px;
+  font-size: 0.92rem;
+  font-weight: 950;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 18px rgba(0, 245, 155, 0.4);
+  transition: all 0.22s ease;
+}
+
+.deutsch-dock-play-master:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(0, 245, 155, 0.6);
+  filter: brightness(1.08);
+}
+
+.deutsch-scrubber-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0;
+  cursor: pointer;
+}
+
+.deutsch-scrubber-progress {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #00f59b);
+  border-radius: 10px;
+  transition: width 0.25s linear;
+  box-shadow: 0 0 10px rgba(0, 245, 155, 0.6);
+}
+
+
 
 
 

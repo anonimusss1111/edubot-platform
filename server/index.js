@@ -140,8 +140,10 @@ app.use((err, req, res, next) => {
 // Local server uchun
 if (!process.env.VERCEL && require.main === module) {
   const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => {
-    console.log(`\n🎓 EduBot ishga tushdi!\n🌐 http://localhost:${PORT}\n`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n🎓 EduBot ishga tushdi!`);
+    console.log(`💻 Kompyuterda: http://localhost:${PORT}`);
+    console.log(`📱 Telefonda:   http://10.47.65.16:${PORT}\n`);
   });
 }
 
