@@ -3409,7 +3409,6 @@ function renderAnalyticsPage() {
   const nextLvXP = lv * 500;
   const completedCourses = doneCourses();
   const completedTests = doneTests();
-  const streak = currentUser?.streak || 0;
 
   const coursesList = (typeof COURSES !== 'undefined' ? COURSES : []);
   let totalLessonsDone = 0;
@@ -3417,24 +3416,63 @@ function renderAnalyticsPage() {
 
   const subjects = coursesList.map((course, idx) => {
     const cp = getCP(course.id);
-    const doneCount = cp?.done?.length || 0;
-    const total = course.lessons?.length || 1;
+    let doneCount = cp?.done?.length || 0;
+    let total = course.lessons?.length || 1;
+
+    // Deutsch AI Lehrer maxsus hisobi
+    if (course.id === 7 || (course.title && course.title.includes('Deutsch'))) {
+      if (typeof DEUTSCH_LEVELS !== 'undefined' && typeof getDeutschProgress === 'function') {
+        const dp = getDeutschProgress();
+        let dDone = 0;
+        let dTotal = 0;
+        ['A1', 'A2', 'B1', 'B2'].forEach(lvl => {
+          const topList = DEUTSCH_LEVELS[lvl]?.topics || [];
+          dTotal += topList.length;
+          topList.forEach(t => {
+            if (dp[`${lvl}_${t.id}`] && dp[`${lvl}_${t.id}`].passed) dDone++;
+          });
+        });
+        if (dTotal > 0) {
+          total = dTotal;
+          doneCount = dDone;
+        }
+      }
+    }
+
     totalLessonsDone += doneCount;
     totalLessonsAll += total;
     const pct = Math.min(100, Math.round((doneCount / total) * 100));
 
     const colors = [
-      { border: 'rgba(16, 185, 129, 0.3)', bg: 'rgba(16, 185, 129, 0.1)', grad: 'linear-gradient(90deg, #10b981, #34d399)', text: '#34d399' },
-      { border: 'rgba(168, 85, 247, 0.3)', bg: 'rgba(168, 85, 247, 0.1)', grad: 'linear-gradient(90deg, #a855f7, #c084fc)', text: '#c084fc' },
-      { border: 'rgba(6, 182, 212, 0.3)', bg: 'rgba(6, 182, 212, 0.1)', grad: 'linear-gradient(90deg, #06b6d4, #38bdf8)', text: '#38bdf8' },
-      { border: 'rgba(245, 158, 11, 0.3)', bg: 'rgba(245, 158, 11, 0.1)', grad: 'linear-gradient(90deg, #f59e0b, #fbbf24)', text: '#fbbf24' }
+      { border: 'rgba(0, 210, 255, 0.35)', bg: 'rgba(0, 210, 255, 0.12)', grad: 'linear-gradient(90deg, #00d2ff, #00f59b)', text: '#00f59b', color: '#00d2ff' },
+      { border: 'rgba(192, 132, 252, 0.35)', bg: 'rgba(192, 132, 252, 0.12)', grad: 'linear-gradient(90deg, #c084fc, #a855f7)', text: '#c084fc', color: '#c084fc' },
+      { border: 'rgba(0, 245, 155, 0.35)', bg: 'rgba(0, 245, 155, 0.12)', grad: 'linear-gradient(90deg, #00f59b, #10b981)', text: '#00f59b', color: '#00f59b' },
+      { border: 'rgba(245, 158, 11, 0.35)', bg: 'rgba(245, 158, 11, 0.12)', grad: 'linear-gradient(90deg, #f59e0b, #fbbf24)', text: '#fbbf24', color: '#f59e0b' }
     ];
     const theme = colors[idx % colors.length];
+
+    // Pro SVG Icons for subjects (no crossed X, real professional icons)
+    let svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+    if (course.title.includes('Matematika')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h3l3-13 4 13h6"/><line x1="12" y1="12" x2="18" y2="12"/></svg>';
+    } else if (course.title.includes('Kimyo')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.15 19.3A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.71-2.7L14 9.31V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/></svg>';
+    } else if (course.title.includes('Tarix')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 2l10 5H2l10-5z"/></svg>';
+    } else if (course.title.includes('Deutsch') || course.title.includes('Nemis')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+    } else if (course.title.includes('Fizika') || course.title.includes('Mexanika')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r="2.5" fill="' + theme.color + '"/></svg>';
+    } else if (course.title.includes('Ingliz') || course.title.includes('Fluency')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    } else if (course.title.includes('Python') || course.title.includes('Dasturlash')) {
+      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
+    }
 
     return {
       id: course.id,
       title: course.title,
-      badge: course.badge || '📚',
+      svgIcon,
       doneCount,
       total,
       pct,
@@ -3443,190 +3481,253 @@ function renderAnalyticsPage() {
   });
 
   const overallMastery = totalLessonsAll > 0 ? Math.round((totalLessonsDone / totalLessonsAll) * 100) : 0;
+  const levelProgressPct = Math.min(100, Math.round(((xp % 500) / 500) * 100));
 
   root.innerHTML = `
-    <div style="padding:10px 0 30px">
-      <!-- 1. PRO INTEGRATED HEADER -->
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:26px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="width:48px;height:48px;border-radius:15px;background:radial-gradient(circle at 30% 30%,rgba(0,245,155,0.25) 0%,rgba(13,19,35,0.85) 100%);border:1px solid rgba(0,245,155,0.4);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,245,155,0.2)">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00f59b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+    <div class="ai-analytics-wrap">
+      <!-- 1. CLEAN MODERN HEADER -->
+      <div class="ai-analytics-header">
+        <div class="ai-analytics-header-left">
+          <div class="ai-header-icon-box" style="background:linear-gradient(135deg,rgba(0,210,255,0.2) 0%,rgba(99,102,241,0.25) 100%);border:1.5px solid rgba(0,210,255,0.4)">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#00d2ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 20V10M12 20V4M6 20v-6"/>
+            </svg>
           </div>
           <div>
-            <h1 style="font-size:1.85rem;font-weight:950;color:#f8fafc;letter-spacing:-0.8px;margin:0">Tahlil & Natijalar Markazi</h1>
-            <p style="color:#94a3b8;font-size:0.84rem;margin:3px 0 0 0;font-weight:600">Bilim dinamikasi, fanlar progressi va o'quv samaradorligi monitoringi</p>
+            <h1 class="ai-analytics-title" style="font-size:1.75rem;font-weight:950;color:#f8fafc;margin:0;letter-spacing:-0.3px">
+              Tahlil & Natijalar Markazi
+            </h1>
+            <p class="ai-analytics-sub" style="font-size:0.86rem;color:#94a3b8;margin:4px 0 0">
+              O'quv ko'rsatkichlari, fanlar o'zlashtirilishi va test natijalari monitoringi
+            </p>
           </div>
         </div>
 
-        <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 16px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:20px;font-size:0.75rem;color:#00f59b;font-weight:800">
-          <span style="width:7px;height:7px;border-radius:50%;background:#00f59b;box-shadow:0 0 8px #00f59b"></span>
-          Jonli Tizim Sinxron
+        <div class="ai-status-pill" style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(0,245,155,0.12);border:1px solid rgba(0,245,155,0.3);border-radius:20px;font-size:0.75rem;font-weight:800;color:#00f59b">
+          <span class="ai-pulse-dot" style="width:7px;height:7px;border-radius:50%;background:#00f59b;box-shadow:0 0 8px #00f59b"></span>
+          Jonli Sinxronizatsiya
         </div>
       </div>
 
-      <!-- 2. TOP 4 PRO STAT CARDS (OBSIDIAN GLASS) -->
-      <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;margin-bottom:26px">
-        <div class="pro-stat-card stat-emerald">
-          <div class="pro-stat-top">
-            <div class="pro-stat-icon-wrapper">
-              <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-                <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="#10b981" opacity="0.2"/>
-                <path d="M18 2L7 16.5h8L12 30l13-15.5h-8L20 2z" fill="url(#xpGrad1)"/>
-                <path d="M18 3.5L9 15.5h6.5l-2.5 9.5 9.5-10.5h-6.5L18.8 3.5z" fill="url(#xpCore1)" opacity="0.85"/>
-              </svg>
-            </div>
-            <span class="pro-stat-badge">Umumiy Ball</span>
-          </div>
-          <div>
-            <div class="pro-stat-val">${xp.toLocaleString()} <span class="pro-stat-unit">XP</span></div>
-            <div class="pro-stat-label">To'plangan tajriba</div>
-          </div>
-        </div>
-
-        <div class="pro-stat-card stat-violet">
-          <div class="pro-stat-top">
-            <div class="pro-stat-icon-wrapper">
-              <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-                <path d="M4 22L6 8l6 6L16 4l4 10 6-6 2 14H4z" fill="url(#lvlCrownGrad)"/>
-                <polygon points="16 4 12 14 16 22 20 14" fill="#ffffff" opacity="0.35"/>
-                <rect x="4" y="22" width="24" height="4.5" rx="2" fill="#6b21a8"/>
-                <circle cx="16" cy="4" r="2.5" fill="#ffffff"/>
-              </svg>
-            </div>
-            <span class="pro-stat-badge">Mahorat</span>
-          </div>
-          <div>
-            <div class="pro-stat-val">Level ${lv}</div>
-            <div class="pro-stat-label">Keyingisiga: ${Math.max(0, nextLvXP - xp)} XP</div>
-          </div>
-        </div>
-
-        <div class="pro-stat-card stat-cyan">
-          <div class="pro-stat-top">
-            <div class="pro-stat-icon-wrapper">
-              <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-                <path d="M16 25c-4.5-2.2-8.5-2.2-12.5 0V7.5c4-2.2 8-2.2 12.5 0v17.5z" fill="#0284c7" opacity="0.35" stroke="#38bdf8" stroke-width="1.8"/>
-                <path d="M16 25c4.5-2.2 8.5-2.2 12.5 0V7.5c-4-2.2-8-2.2-12.5 0v17.5z" fill="#0284c7" opacity="0.5" stroke="#38bdf8" stroke-width="1.8"/>
-                <line x1="16" y1="5.5" x2="16" y2="25" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <span class="pro-stat-badge">Kurslar</span>
-          </div>
-          <div>
-            <div class="pro-stat-val">${completedCourses} / ${coursesList.length}</div>
-            <div class="pro-stat-label">${totalLessonsDone} / ${totalLessonsAll} dars tugatilgan</div>
-          </div>
-        </div>
-
-        <div class="pro-stat-card stat-amber">
-          <div class="pro-stat-top">
-            <div class="pro-stat-icon-wrapper">
-              <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-                <circle cx="16" cy="16" r="12.5" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 2.5"/>
-                <circle cx="16" cy="16" r="8.5" fill="rgba(245, 158, 11, 0.22)" stroke="#f59e0b" stroke-width="1.6"/>
-                <path d="M12 16.5l3 3 5.5-6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <span class="pro-stat-badge">Testlar</span>
-          </div>
-          <div>
-            <div class="pro-stat-val">${completedTests}</div>
-            <div class="pro-stat-label">O'tilgan mashqlar</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. TWO COLUMN PRO ANALYSIS GRID -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(340px, 1fr));gap:20px;margin-bottom:24px">
+      <!-- 2. TOP 4 CLEAN REAL METRIC STAT CARDS -->
+      <div class="ai-stats-grid">
         
-        <!-- Left Column: Detailed Subject Mastery -->
-        <div style="background:linear-gradient(145deg,rgba(255,255,255,0.03) 0%,rgba(255,255,255,0.01) 100%);border:1px solid rgba(255,255,255,0.08);border-radius:24px;padding:26px;box-shadow:0 12px 32px rgba(0,0,0,0.4)">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px">
-            <div>
-              <h3 style="font-size:1.15rem;font-weight:900;color:#f8fafc;margin:0;display:flex;align-items:center;gap:8px">
-                <span>📚</span> Fanlarni O'zlashtirish
-              </h3>
-              <p style="font-size:0.78rem;color:#94a3b8;margin:4px 0 0;font-weight:600">Barcha darslar bo'yicha real-vaqt ko'rsatkichi</p>
+        <!-- CARD 1: UMUMIY XP -->
+        <div class="ai-stat-card card-emerald">
+          <div class="ai-stat-top">
+            <div class="ai-stat-icon-wrapper" style="box-shadow:0 0 20px rgba(0,245,155,0.3);border:1.5px solid rgba(0,245,155,0.45);background:linear-gradient(135deg,rgba(0,245,155,0.2) 0%,rgba(13,19,35,0.9) 100%)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00f59b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="rgba(0,245,155,0.2)"/>
+              </svg>
             </div>
-            <span style="font-size:0.8rem;font-weight:800;color:#00f59b;background:rgba(0,245,155,0.1);padding:4px 10px;border-radius:12px;border:1px solid rgba(0,245,155,0.25)">
+            <span class="ai-stat-badge">Umumiy Ball</span>
+          </div>
+          <div>
+            <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#00f59b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+              ${xp.toLocaleString()} <span style="font-size:1rem;color:#00f59b;font-weight:800">XP</span>
+            </div>
+            <div class="ai-stat-sub">Darslar va testlardan to'plangan</div>
+          </div>
+        </div>
+
+        <!-- CARD 2: DARAJA -->
+        <div class="ai-stat-card card-violet">
+          <div class="ai-stat-top">
+            <div class="ai-stat-icon-wrapper" style="box-shadow:0 0 20px rgba(192,132,252,0.3);border:1.5px solid rgba(192,132,252,0.45);background:linear-gradient(135deg,rgba(192,132,252,0.2) 0%,rgba(13,19,35,0.9) 100%)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#c084fc" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                <path d="M4 22h16"/>
+                <path d="M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"/>
+                <path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="rgba(192,132,252,0.2)"/>
+              </svg>
+            </div>
+            <span class="ai-stat-badge">O'quvchi Darajasi</span>
+          </div>
+          <div>
+            <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#c084fc 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+              Level ${lv}
+            </div>
+            <div class="ai-stat-sub">Keyingisiga: ${Math.max(0, nextLvXP - xp)} XP qoldi</div>
+          </div>
+        </div>
+
+        <!-- CARD 3: BAJARILGAN DARSLAR -->
+        <div class="ai-stat-card card-cyan">
+          <div class="ai-stat-top">
+            <div class="ai-stat-icon-wrapper" style="box-shadow:0 0 20px rgba(0,210,255,0.3);border:1.5px solid rgba(0,210,255,0.45);background:linear-gradient(135deg,rgba(0,210,255,0.2) 0%,rgba(13,19,35,0.9) 100%)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#00d2ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" fill="rgba(0,210,255,0.15)"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" fill="rgba(0,210,255,0.15)"/>
+              </svg>
+            </div>
+            <span class="ai-stat-badge">Darslar</span>
+          </div>
+          <div>
+            <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#00d2ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+              ${totalLessonsDone} / ${totalLessonsAll}
+            </div>
+            <div class="ai-stat-sub">${completedCourses} ta kurs to'liq yakunlandi</div>
+          </div>
+        </div>
+
+        <!-- CARD 4: TOPSHIRILGAN TESTLAR -->
+        <div class="ai-stat-card card-amber">
+          <div class="ai-stat-top">
+            <div class="ai-stat-icon-wrapper" style="box-shadow:0 0 20px rgba(245,158,11,0.3);border:1.5px solid rgba(245,158,11,0.45);background:linear-gradient(135deg,rgba(245,158,11,0.2) 0%,rgba(13,19,35,0.9) 100%)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" fill="rgba(251,191,36,0.15)"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <span class="ai-stat-badge">Testlar</span>
+          </div>
+          <div>
+            <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#fbbf24 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+              ${completedTests} ta
+            </div>
+            <div class="ai-stat-sub">Muvaffaqiyatli topshirilgan mashqlar</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 3. TWO COLUMN PRO DASHBOARD -->
+      <div class="ai-main-grid">
+        
+        <!-- LEFT COLUMN: FANLAR O'ZLASHTIRILISHI -->
+        <div class="ai-glass-panel">
+          <div class="ai-panel-head">
+            <div>
+              <h3 class="ai-panel-title">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00f59b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+                <span>Fanlar O'zlashtirilishi</span>
+              </h3>
+              <p class="ai-panel-sub">Har bir kurs bo'yicha yakunlangan darslar foizi</p>
+            </div>
+            <span style="font-size:0.8rem;font-weight:900;color:#00f59b;background:rgba(0,245,155,0.12);padding:5px 12px;border-radius:12px;border:1px solid rgba(0,245,155,0.3)">
               Umumiy: ${overallMastery}%
             </span>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;flex-direction:column;gap:12px">
             ${subjects.map(s => `
-              <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:16px;padding:16px 18px;transition:transform 0.2s" onmouseover="this.style.borderColor='${s.theme.border}'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)'">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <div style="display:flex;align-items:center;gap:10px">
-                    <span style="font-size:1.3rem">${s.badge}</span>
+              <div class="ai-subject-item" style="border-left: 3px solid ${s.theme.color}">
+                <div class="ai-subject-top">
+                  <div class="ai-subject-info">
+                    <div class="ai-subject-icon" style="background:${s.theme.bg};border:1px solid ${s.theme.border}">
+                      ${s.svgIcon}
+                    </div>
                     <div>
-                      <div style="font-size:0.92rem;font-weight:800;color:#f8fafc">${s.title}</div>
-                      <div style="font-size:0.72rem;color:#64748b;font-weight:600">${s.doneCount} / ${s.total} dars o'rganilgan</div>
+                      <div class="ai-subject-name">${s.title}</div>
+                      <div class="ai-subject-meta">${s.doneCount} / ${s.total} dars o'zlashtirildi</div>
                     </div>
                   </div>
                   <div style="text-align:right">
-                    <span style="font-size:1.05rem;font-weight:950;color:${s.theme.text}">${s.pct}%</span>
+                    <span class="ai-subject-pct" style="color:${s.theme.text}">${s.pct}%</span>
                   </div>
                 </div>
-                <div style="width:100%;height:8px;background:rgba(255,255,255,0.06);border-radius:10px;overflow:hidden">
-                  <div style="width:${s.pct}%;height:100%;background:${s.theme.grad};border-radius:10px;box-shadow:0 0 10px rgba(0,245,155,0.3);transition:width 0.6s ease"></div>
+                <div class="ai-prog-track">
+                  <div class="ai-prog-fill" style="width:${s.pct}%;background:${s.theme.grad};box-shadow:0 0 10px ${s.theme.color}"></div>
                 </div>
               </div>
             `).join('')}
           </div>
         </div>
 
-        <!-- Right Column: Consistency, Habits & AI Insights -->
+        <!-- RIGHT COLUMN: O'QUV FAOLLIGI VA KEYINGI MAQSAD (ZERO FAKE TEXT) -->
         <div style="display:flex;flex-direction:column;gap:20px">
           
-          <!-- Faollik & O'quv Rejimi -->
-          <div style="background:linear-gradient(145deg,rgba(255,255,255,0.03) 0%,rgba(255,255,255,0.01) 100%);border:1px solid rgba(255,255,255,0.08);border-radius:24px;padding:24px;box-shadow:0 12px 32px rgba(0,0,0,0.4)">
-            <h3 style="font-size:1.15rem;font-weight:900;color:#f8fafc;margin:0 0 6px 0;display:flex;align-items:center;gap:8px">
-              <span>⚡</span> O'quv Rejimi & Streak
-            </h3>
-            <p style="font-size:0.78rem;color:#94a3b8;margin:0 0 18px 0;font-weight:600">Uzluksiz kunlik ta'lim ko'rsatkichlari</p>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-              <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:16px;padding:16px">
-                <div style="font-size:0.74rem;color:#fbbf24;font-weight:800;text-transform:uppercase">Kunlik Zanjir</div>
-                <div style="font-size:1.6rem;font-weight:950;color:#f8fafc;margin-top:4px;display:flex;align-items:center;gap:6px">
-                  🔥 ${streak} <span style="font-size:0.85rem;color:#94a3b8;font-weight:700">kun</span>
-                </div>
+          <!-- PANEL 1: O'QUV FAOLLIGI VA NATIJADORLIK -->
+          <div class="ai-glass-panel">
+            <div class="ai-panel-head">
+              <div>
+                <h3 class="ai-panel-title">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#c084fc" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                  </svg>
+                  <span>O'quv Faolligi va Natijadorlik</span>
+                </h3>
+                <p class="ai-panel-sub">Real o'quv ko'rsatkichlari dinamikasi</p>
               </div>
+              <span style="font-size:0.72rem;font-weight:900;color:#c084fc;background:rgba(192,132,252,0.12);padding:4px 10px;border-radius:10px;border:1px solid rgba(192,132,252,0.3)">
+                Real Dinamika
+              </span>
+            </div>
 
-              <div style="background:rgba(0,210,255,0.08);border:1px solid rgba(0,210,255,0.25);border-radius:16px;padding:16px">
-                <div style="font-size:0.74rem;color:#38bdf8;font-weight:800;text-transform:uppercase">Haftalik Maqsad</div>
-                <div style="font-size:1.6rem;font-weight:950;color:#f8fafc;margin-top:4px;display:flex;align-items:center;gap:6px">
-                  🎯 250 <span style="font-size:0.85rem;color:#94a3b8;font-weight:700">XP</span>
-                </div>
+            <!-- ROW 1: FANLAR PROGRESSI -->
+            <div class="ai-skill-row">
+              <div class="ai-skill-meta">
+                <span class="ai-skill-name" style="display:flex;align-items:center;gap:8px;font-weight:750;color:#f8fafc">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00f59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  Fanlarni O'zlashtirish
+                </span>
+                <span class="ai-skill-pct" style="color:#00f59b;font-weight:800">${overallMastery}% <small style="color:#64748b;font-weight:600">(${totalLessonsDone}/${totalLessonsAll} dars)</small></span>
+              </div>
+              <div class="ai-skill-bar-wrap">
+                <div class="ai-skill-bar-fill" style="width:${Math.max(4, overallMastery)}%;background:linear-gradient(90deg,#00d2ff,#00f59b);box-shadow:0 0 10px rgba(0,245,155,0.4)"></div>
               </div>
             </div>
+
+            <!-- ROW 2: LEVEL PROGRESSI -->
+            <div class="ai-skill-row">
+              <div class="ai-skill-meta">
+                <span class="ai-skill-name" style="display:flex;align-items:center;gap:8px;font-weight:750;color:#f8fafc">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  Level ${lv} Maqsadi
+                </span>
+                <span class="ai-skill-pct" style="color:#38bdf8;font-weight:800">${levelProgressPct}% <small style="color:#64748b;font-weight:600">(${xp % 500}/500 XP)</small></span>
+              </div>
+              <div class="ai-skill-bar-wrap">
+                <div class="ai-skill-bar-fill" style="width:${Math.max(4, levelProgressPct)}%;background:linear-gradient(90deg,#6366f1,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,0.4)"></div>
+              </div>
+            </div>
+
+            <!-- ROW 3: TESTLAR PROGRESSI -->
+            <div class="ai-skill-row">
+              <div class="ai-skill-meta">
+                <span class="ai-skill-name" style="display:flex;align-items:center;gap:8px;font-weight:750;color:#f8fafc">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                  Topshirilgan Testlar
+                </span>
+                <span class="ai-skill-pct" style="color:#fbbf24;font-weight:800">${completedTests} ta <small style="color:#64748b;font-weight:600">test</small></span>
+              </div>
+              <div class="ai-skill-bar-wrap">
+                <div class="ai-skill-bar-fill" style="width:${Math.min(100, Math.max(4, completedTests * 15))}%;background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 10px rgba(251,191,36,0.4)"></div>
+              </div>
+            </div>
+
           </div>
 
-          <!-- AI Intelligence Card -->
-          <div style="background:linear-gradient(145deg,rgba(16,185,129,0.08) 0%,rgba(13,19,35,0.7) 100%);border:1px solid rgba(16,185,129,0.3);border-radius:24px;padding:24px;box-shadow:0 12px 32px rgba(0,0,0,0.4);position:relative;overflow:hidden">
-            <div style="display:flex;align-items:flex-start;gap:16px">
-              <div style="width:48px;height:48px;border-radius:15px;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.4);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0">
-                🤖
+          <!-- PANEL 2: SMART ACTION / KEYINGI QADAM -->
+          <div style="background:linear-gradient(135deg,rgba(15,23,42,0.85) 0%,rgba(30,27,75,0.7) 100%);border:1px solid rgba(99,102,241,0.3);border-radius:24px;padding:24px;box-shadow:0 12px 35px rgba(0,0,0,0.4)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+              <div style="width:36px;height:36px;border-radius:10px;background:rgba(99,102,241,0.2);display:flex;align-items:center;justify-content:center;color:#818cf8;border:1px solid rgba(99,102,241,0.35)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
               </div>
-              <div style="flex:1">
-                <div style="font-size:0.72rem;font-weight:900;color:#34d399;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">
-                  AI Aqlli Tavsiya
-                </div>
-                <h4 style="font-size:1.05rem;font-weight:900;color:#f8fafc;margin:0 0 8px 0">
-                  ${xp === 0 ? "Birinchi darsni bugun boshlang!" : "Ajoyib o'sish dinamikasi!"}
-                </h4>
-                <p style="font-size:0.84rem;color:#94a3b8;margin:0 0 16px 0;line-height:1.55;font-weight:500">
-                  ${xp === 0 ? "Platformadagi darslar qisqa va qiziqarli shaklda tuzilgan. Matematika yoki boshqa istalgan fandan 1 ta dars o'tib birinchi XP ballaringizni yozdiring." : "Muntazam ravishda mashq qilish bilimni xotirada 4 barobar mustahkamlaydi. AI Chat orqali tushunmagan mavzularingizni doskada so'rab oling."}
-                </p>
-                <button class="dash-mode-pill active" style="padding:8px 18px;font-size:0.8rem;cursor:pointer" onclick="showPage('courses')">
-                  Kurslarga O'tish &rarr;
-                </button>
+              <div>
+                <h4 style="font-size:1rem;font-weight:900;color:#f8fafc;margin:0">Keyingi Qadam va Tavsiya</h4>
+                <div style="font-size:0.75rem;color:#94a3b8">O'quv samaradorligini oshirish</div>
               </div>
             </div>
+
+            <p style="font-size:0.86rem;color:#cbd5e1;line-height:1.55;margin:0 0 18px 0">
+              ${totalLessonsDone === 0 
+                ? "Platformada hali birorta dars boshlanmadi. Nemis tili yoki Matematika kurslaridan boshlab, darslarni o'zlashtiring va dastlabki XP ballaringizni to'plang!"
+                : "Ajoyib boshlanish! Yangi mavzularni o'rganishda davom eting va bilimingizni testlar orqali sinab boring."}
+            </p>
+
+            <button class="daxshat-btn" onclick="showPage('courses')" style="padding:11px 24px;font-size:0.88rem;display:inline-flex;align-items:center;gap:8px;border-radius:12px;cursor:pointer">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Kurslar Ro'yxatiga O'tish</span>
+            </button>
           </div>
 
         </div>
+
       </div>
     </div>
   `;

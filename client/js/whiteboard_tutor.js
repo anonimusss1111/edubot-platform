@@ -109,6 +109,55 @@
 
   // ===== PRESET LESSONS (High-Quality Interactive Animations) =====
   const PRESET_LESSONS = {
+    der_einfache_satz: {
+      id: 'der_einfache_satz',
+      topic: 'Der einfache Satz',
+      title: 'Nemis tili: Der einfache Satz (Oddiy gap tuzilishi)',
+      subject: 'Nemis tili (A1)',
+      boardType: 'concept',
+      steps: [
+        {
+          step: 1,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Oddiy gap (Der einfache Satz) nima?",
+          speech: "Salom! Bugun nemis tilida oddiy gap — ya'ni Der einfache Satz mavzusini darslik bo'yicha o'rganamiz. Nemis tilida oddiy gap faqat bitta kesimga ega bo'lgan va tugal fikr ifodalovchi gapdir. Uning minimal o'zagi Ega — ya'ni Subjekt va Kesim — ya'ni Prädikatdan iborat!",
+          subtitle: "Oddiy gap (Der einfache Satz) = Ega (Subjekt) + Bitta tuslangan Kesim (Prädikat).",
+          boardType: 'concept',
+          conceptCards: [
+            { title: "Qoida va Formula:", text: "Oddiy gap = Ega (Subjekt) + Bitta tuslangan Kesim (Prädikat)" },
+            { title: "Darslikdagi 1-misol:", text: "«Das Kind schläft.» — Bola uxlamoqda. (Ega: das Kind, Kesim: schläft)" },
+            { title: "Darslikdagi 2-misol:", text: "«Die Sonne scheint.» — Quyosh charoqlamoqda. (Ega: die Sonne, Kesim: scheint)" }
+          ]
+        },
+        {
+          step: 2,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Asosiy bo'laklar — Ega va Kesim (Hauptsatzglieder)",
+          speech: "Oddiy gapning asosiy bosh bo'laklari Ega va Kesimdir. Ega — ish-harakat bajaruvchisi bo'lib, kim yoki nima so'rog'iga javob beradi va doim Bosh kelishikda, ya'ni Nominativda turadi. Kesim esa shu ish-harakatni ifodalovchi tuslangan fe'ldir!",
+          subtitle: "Bosh bo'laklar: Subjekt (Wer? Was? - Nominativ) + Prädikat (Was tut das Subjekt?)",
+          boardType: 'concept',
+          conceptCards: [
+            { title: "Ega (Subjekt) — Wer? / Was?:", text: "Harakat bajaruvchisi bo'lib, doim Bosh kelishikda (Nominativ) turadi." },
+            { title: "Kesim (Prädikat) — Was tut?:", text: "Eganing shaxs-soniga qarab tuslangan fe'ldir." },
+            { title: "Darslikdagi misollar:", text: "«Der Schüler lernt.» (O'quvchi o'rganmoqda) | «Wir arbeiten.» (Biz ishlayapmiz)" }
+          ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Yoyiqsiz va Yoyiq gaplar (Un-erweiterter und erweiterter Satz)",
+          speech: "Oddiy gaplar darslikda ikki xil bo'ladi: yoyiqsiz va yoyiq. Faqat ega va kesimdan iborat gap — yoyiqsiz gap deyiladi. Agar unga ikkinchi darajali bo'laklar, ya'ni to'ldiruvchi yoki hol qo'shilsa — bu yoyiq oddiy gap bo'ladi!",
+          subtitle: "Yoyiqsiz: [Subjekt + Prädikat] | Yoyiq: [Subjekt + Prädikat + Ikkinchi darajali bo'laklar]",
+          boardType: 'concept',
+          conceptCards: [
+            { title: "Yoyiqsiz oddiy gap:", text: "«Der Zug kommt.» — Poyezd kelyapti. (Faqat ega va kesim)" },
+            { title: "Yoyiq oddiy gap:", text: "«Der Student liest ein interessantes Buch.» — Talaba kitob o'qiyapti. (To'ldiruvchi mavjud)" },
+            { title: "Mavzu xulosasi ✅", text: "Oddiy gap — faqat bitta kesimga ega bo'ladi va tugal fikr ifodalaydi!" }
+          ]
+        }
+      ]
+    },
+
     parabola: {
       id: 'parabola',
       topic: 'y = x^2 grafigi',
@@ -388,9 +437,107 @@
   };
 
   // Match topic to preset or create custom
+  
+  // ===== DYNAMIC GERMAN TOPIC LESSON BUILDER (100% TEXTBOOK STRICT) =====
+  function getGermanTopicLesson(query) {
+    if (!query) return null;
+    const cleanQ = query.toLowerCase().trim();
+
+    // Check DEUTSCH_LEVELS from global/window
+    const levels = (typeof window !== 'undefined' && window.DEUTSCH_LEVELS) ? window.DEUTSCH_LEVELS : (typeof DEUTSCH_LEVELS !== 'undefined' ? DEUTSCH_LEVELS : null);
+    if (!levels) return null;
+
+    let matched = null;
+    let matchedLvl = 'A1';
+
+    for (const lvl of ['A1', 'A2', 'B1', 'B2']) {
+      if (!levels[lvl] || !levels[lvl].topics) continue;
+      for (const t of levels[lvl].topics) {
+        const tTitle = (t.title || '').toLowerCase();
+        const tUz = (t.titleUz || '').toLowerCase();
+        if (cleanQ === tTitle || cleanQ.includes(tTitle) || tTitle.includes(cleanQ) || (tUz && (cleanQ.includes(tUz) || tUz.includes(cleanQ)))) {
+          matched = t;
+          matchedLvl = lvl;
+          break;
+        }
+      }
+      if (matched) break;
+    }
+
+    if (!matched) return null;
+
+    // If it's Der einfache Satz, return preset directly
+    if (matched.id === 1 && matchedLvl === 'A1') {
+      return PRESET_LESSONS.der_einfache_satz;
+    }
+
+    const b = matched.boardData || {};
+    const rules = b.ruleSections || [];
+    const steps = [];
+
+    if (rules.length > 0) {
+      rules.forEach((r, i) => {
+        const cards = [];
+        if (r.formula) {
+          cards.push({ title: "Qoida va Formula:", text: r.formula });
+        } else if (r.explanation) {
+          cards.push({ title: "Asosiy Qoida:", text: r.explanation });
+        }
+        if (r.examples && r.examples.length > 0) {
+          r.examples.forEach((ex, exI) => {
+            cards.push({
+              title: `Darslikdagi misol ${exI + 1}:`,
+              text: `«${ex.de}» — ${ex.uz}`
+            });
+          });
+        }
+        let sp = `Salom! ${matched.title} mavzusi bo'yicha ${r.title} qoidasi bilan tanishamiz. `;
+        if (r.explanation) sp += r.explanation + ' ';
+        if (r.examples && r.examples[0]) {
+          sp += `Darslikdagi misol: ${r.examples[0].de}. O'zbekcha ma'nosi: ${r.examples[0].uz}.`;
+        }
+        steps.push({
+          step: i + 1,
+          totalSteps: rules.length,
+          stepTitle: `${i + 1}-qadam: ${r.title.replace(/^[0-9]+\.\s*/, '')}`,
+          speech: sp,
+          subtitle: r.formula || r.explanation || matched.titleUz,
+          boardType: 'concept',
+          conceptCards: cards
+        });
+      });
+    } else if (b.tableRows && b.tableRows.length > 0) {
+      const cards = b.tableRows.slice(0, 3).map((row, idx) => ({
+        title: `Darslikdagi misol ${idx + 1}:`,
+        text: `«${row[1] || row[0]}» — ${row[row.length - 1]}`
+      }));
+      steps.push({
+        step: 1,
+        totalSteps: 1,
+        stepTitle: `1-qadam: ${matched.title} qoidalari va misollari`,
+        speech: `${matched.title} mavzusi bo'yicha darslikdagi asosiy qoidalar va misollar bilan tanishamiz.`,
+        subtitle: matched.titleUz || matched.title,
+        boardType: 'concept',
+        conceptCards: cards
+      });
+    }
+
+    if (steps.length === 0) return null;
+
+    return {
+      id: `deutsch_${matchedLvl}_${matched.id}`,
+      topic: matched.title,
+      title: `Nemis tili: ${matched.title} (${matched.titleUz})`,
+      subject: `Nemis tili (${matchedLvl})`,
+      boardType: 'concept',
+      steps: steps.map((s, idx) => ({ ...s, step: idx + 1, totalSteps: steps.length }))
+    };
+  }
+
   function findPreset(topic) {
     if (!topic) return null;
     const t = topic.toLowerCase();
+    if (t.includes('der einfache satz') || t.includes('einfache satz') || t.includes('der einfach satz') || t.includes('oddiy gap') || t.includes('gap tuzilishi') || t.includes('einfacher satz') || t.includes('nemis tili 1') || t.includes('a1_1')) return PRESET_LESSONS.der_einfache_satz;
     if (t.includes('parabola') || t.includes('y = x^2') || t.includes('y=x^2') || t.includes('x kvadrat grafigi')) return PRESET_LESSONS.parabola;
     if (t.includes('pifagor') || t.includes('katet') || t.includes('gipotenuza')) return PRESET_LESSONS.pythagoras;
     if (t.includes('chiziqli funksiya') || t.includes('y = 2x') || t.includes('to‘g‘ri chiziq grafigi')) return PRESET_LESSONS.linear;
@@ -3326,6 +3473,13 @@
       return;
     }
 
+    // 2.5 Check if this is a German topic (100% textbook strict)
+    const germanLesson = getGermanTopicLesson(cleanTopic);
+    if (germanLesson) {
+      loadLesson(germanLesson);
+      return;
+    }
+
     // 3. Check if we have a direct visual simulation preset
     const preset = findPreset(cleanTopic);
     if (preset) {
@@ -3415,6 +3569,11 @@
       if (typeof showPage === 'function') {
         showPage('mistakes');
       }
+    } else if (window.whiteboardOriginPage === 'courses') {
+      window.whiteboardOriginPage = null;
+      if (typeof showPage === 'function') {
+        showPage('courses');
+      }
     } else {
       window.setChatMode('chat');
     }
@@ -3435,7 +3594,7 @@
 
       const backBtnText = document.getElementById('whiteboardBackBtnText');
       if (backBtnText) {
-        backBtnText.innerText = window.whiteboardOriginPage === 'mistakes' ? "← Xatolarga Qaytish" : "Chatga qaytish";
+        backBtnText.innerText = window.whiteboardOriginPage === 'mistakes' ? "← Xatolarga Qaytish" : window.whiteboardOriginPage === 'courses' ? "← Kurslarga Qaytish" : "Chatga qaytish";
       }
 
       // Resize canvas after showing

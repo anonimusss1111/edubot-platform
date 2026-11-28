@@ -15,7 +15,7 @@
 
 <body>
   <canvas id="particleCanvas"></canvas>
-  <button class="hamburger" onclick="toggleSidebar()">☰</button>
+  <button class="hamburger" onclick="toggleSidebar()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
 
   <div id="particles"></div>
   <div class="levelup-overlay" id="lvlOverlay"></div>
@@ -1458,10 +1458,10 @@
           <div class="chat-mode-tabs-bar">
             <div class="chat-mode-pills">
               <button class="chat-tab-pill active" id="btnModeChat" onclick="setChatMode('chat')">
-                <span>💬</span> AI Suhbat
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> AI Suhbat
               </button>
               <button class="chat-tab-pill" id="btnModeWhiteboard" onclick="setChatMode('whiteboard')">
-                <span>🎨</span> Interaktiv Doska (Ovozli AI Ustoz)
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Interaktiv Doska (Ovozli AI Ustoz)
                 <span class="hot-badge">DAXSHAT</span>
               </button>
             </div>
@@ -1482,10 +1482,10 @@
 
             <!-- Input Area -->
             <div class="daxshat-input-wrapper">
-              <button class="daxshat-board-btn" onclick="openWhiteboardFromInput()" title="Interaktiv Doskada ochish">🎨 Doska</button>
-              <button class="daxshat-voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Ovozli xabar">🎤</button>
+              <button class="daxshat-board-btn" onclick="openWhiteboardFromInput()" title="Interaktiv Doskada ochish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:5px"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Doska</button>
+              <button class="daxshat-voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Ovozli xabar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
               <input class="daxshat-chat-input" id="chatInput" placeholder="Savolingizni yozing yoki 🎤 bosing..." onkeydown="if(event.key==='Enter')sendMsg()">
-              <button class="daxshat-send-btn" onclick="sendMsg()">➤</button>
+              <button class="daxshat-send-btn" onclick="sendMsg()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
             </div>
             <div id="voiceStatus" style="text-align: center; color: #ff3366; font-size: 0.85rem; margin-top: 8px; height: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;"></div>
           </div>
@@ -1500,16 +1500,16 @@
               </button>
 
               <div class="wb-header-center">
-                <h2 id="whiteboardLessonTitle" class="wb-title-text" style="color: #ffffff !important; text-shadow: 0 2px 10px rgba(0,0,0,0.5);">y = x² grafigi: Parabola</h2>
+                <h2 id="whiteboardLessonTitle" class="wb-title-text" style="color: #ffffff !important; text-shadow: 0 2px 10px rgba(0,0,0,0.5);">Nemis tili: Der einfache Satz (Oddiy gap tuzilishi)</h2>
                 <span id="whiteboardStepCount" class="wb-step-pill">1-qadam / 2</span>
               </div>
 
               <div class="wb-header-actions">
-                <button class="wb-voice-selector-btn" id="wbVoiceToggleBtn" onclick="toggleWbVoice()" title="Ovozni almashtirish (Madina / Sardor)">👩‍🏫 Madina</button>
-                <button class="wb-tool-btn" id="wbPrevStepBtn" title="Oldingi qadam">◀</button>
-                <button class="wb-tool-btn" id="wbNextStepBtn" title="Keyingi qadam">▶</button>
-                <button class="wb-tool-btn" id="wbMuteBtn" title="Ovozni yoqish/o'chirish">🔊</button>
-                <button class="wb-tool-btn" onclick="toggleWbFullscreen()" title="To'liq ekran">⛶</button>
+                <button class="wb-voice-selector-btn" id="wbVoiceToggleBtn" onclick="toggleWbVoice()" title="Ovozni almashtirish (Madina / Sardor)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Madina</button>
+                <button class="wb-tool-btn" id="wbPrevStepBtn" title="Oldingi qadam"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+                <button class="wb-tool-btn" id="wbNextStepBtn" title="Keyingi qadam"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+                <button class="wb-tool-btn" id="wbMuteBtn" title="Ovozni yoqish/o'chirish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+                <button class="wb-tool-btn" onclick="toggleWbFullscreen()" title="To'liq ekran"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
               </div>
             </div>
 
@@ -1521,7 +1521,7 @@
             <!-- Subtitle & Controls Bar (Videodagi kabi) -->
             <div class="wb-controls-card">
               <div class="wb-subtitle-container">
-                <div id="whiteboardSubtitleText" class="wb-subtitle-text">Salom! Bugun y teng x kvadrat funksiyasining grafigini birgalikda chizamiz.</div>
+                <div id="whiteboardSubtitleText" class="wb-subtitle-text">Nemis tilida oddiy gap (Der einfache Satz) = Ega (Subjekt) + Kesim (Prädikat).</div>
               </div>
               <div class="wb-player-toolbar">
                 <div class="wb-player-left">
@@ -1542,7 +1542,7 @@
                   <button class="wb-ctrl-play-btn" id="wbPlayPauseBtn" title="Play / Pause">⏸</button>
                 </div>
                 <div class="wb-player-right">
-                  <button class="wb-ctrl-btn" onclick="openWhiteboardWithTopic('y = x^2 grafigi')" title="Parabolani boshidan ko'rish">
+                  <button class="wb-ctrl-btn" onclick="openWhiteboardWithTopic('Der einfache Satz')" title="Parabolani boshidan ko'rish">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                   </button>
                 </div>
@@ -1552,8 +1552,8 @@
             <!-- Whiteboard Ask Input Bar -->
             <div class="wb-input-bar">
               <input id="whiteboardAskInput" class="wb-ask-field" placeholder="Istalgan savol yoki misolni yozing (masalan: 1+1, 2x+5=15, Pifagor, Fotosintez)..." />
-              <button class="wb-ask-voice-btn" onclick="toggleVoiceForWhiteboard()" title="Ovoz bilan kiritish">🎤</button>
-              <button id="whiteboardAskSendBtn" class="wb-ask-submit-btn">➤</button>
+              <button class="wb-ask-voice-btn" onclick="toggleVoiceForWhiteboard()" title="Ovoz bilan kiritish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+              <button id="whiteboardAskSendBtn" class="wb-ask-submit-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
             </div>
           </div>
         </div>

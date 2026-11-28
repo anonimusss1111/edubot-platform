@@ -3,11 +3,11 @@
 
 const DEUTSCH_LEVELS = {
   "A1": {
-    "title": "A1 — ANFÄNGER (Boshlang'ich)",
-    "desc": "Nemis tili poydevori: Oddiy gaplar, artikllar, hozirgi zamon, Dativ/Akkusativ va asosiy lug'at.",
+    "title": "A1 — Boshlang'ich daraja",
+    "desc": "Nemis tilini 0 dan boshlash: alifbo, to'g'ri talaffuz, tanishuv va eng kerakli kundalik iboralar.",
     "icon": "🌱",
     "color": "#00d2ff",
-    "badge": "A1 Sertifikatiga tayyorgarlik",
+    "badge": "0 dan Boshlash",
     "topics": [
       {
         "id": 1,
@@ -231,11 +231,11 @@ const DEUTSCH_LEVELS = {
     ]
   },
   "A2": {
-    "title": "A2 — GRUNDLEGENDE KENNTNISSE (Asosiy)",
-    "desc": "Murakkabroq mavzular: O'zlik fe'llari, Präteritum va Perfekt zamonlari, sifatlar turlanishi va qo'shma gaplar.",
+    "title": "A2 — So'zlashuv va Muloqot",
+    "desc": "Do'konda, ko'chada, sayohatda va hayotiy vaziyatlarda erkin gapirish hamda tushunish.",
     "icon": "🌿",
     "color": "#00f59b",
-    "badge": "A2 Sertifikatiga tayyorgarlik",
+    "badge": "Kundalik Muloqot",
     "topics": [
       {
         "id": 1,
@@ -4103,11 +4103,11 @@ const DEUTSCH_LEVELS = {
     ]
   },
   "B1": {
-    "title": "B1 — MITTELSTUFE I (Mustaqil muloqot)",
-    "desc": "O'rta bosqich: Passiv (majhul nisbat), Konjunktiv II (orzular), Genitiv, Infinitiv guruhlar va ergash gaplar.",
+    "title": "B1 — Mustaqil Erkin Muloqot",
+    "desc": "Germaniyada ishlash yoki o'qish uchun: mustaqil muloqot, rasmiy xatlar va erkin suhbat.",
     "icon": "🌳",
     "color": "#f59e0b",
-    "badge": "B1 Gyote Sertifikati",
+    "badge": "Gyote B1 & Ish / Viza",
     "topics": [
       {
         "id": 1,
@@ -8216,11 +8216,11 @@ const DEUTSCH_LEVELS = {
     ]
   },
   "B2": {
-    "title": "B2 — MITTELSTUFE II (Professional nemis tili)",
-    "desc": "Yuqori daraja: Kengaytirilgan aniqlovchilar, Zustandspassiv, Konjunktiv I va murakkab ilmiy grammatika.",
+    "title": "B2 — Professional Nemis tili",
+    "desc": "Universitetda o'qish, tibbiyot, muhandislik va yuqori darajadagi kasbiy muloqot uchun.",
     "icon": "🎓",
     "color": "#c084fc",
-    "badge": "B2 Nemis tili mutaxassisi",
+    "badge": "Kasbiy & Mutaxassis",
     "topics": [
       {
         "id": 1,
