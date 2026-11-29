@@ -27,6 +27,8 @@ app.use(cors({
     // Vercel preview/production URLs - always allow
     if (
       origin.includes('.vercel.app') ||
+      origin.includes('.agent.cvm.dev') ||
+      origin.includes('127.0.0.1') ||
       origin.includes('localhost') ||
       allowedOrigins.includes(origin)
     ) {

@@ -9,6 +9,30 @@ const auth    = require('../middleware/auth');
 const fallbackStore = require('../utils/fallbackStore');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'edubot2024daxshatsecret';
+const verificationCodes = new Map();
+const passwordResetCodes = new Map();
+
+function normalizeEmail(email) {
+  return String(email || '').toLowerCase().trim();
+}
+
+function generateSixDigitCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+async function findUserByEmailAny(email) {
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) return null;
+
+  if (mongoose.connection.readyState === 1) {
+    try {
+      const dbUser = await User.findOne({ email: cleanEmail });
+      if (dbUser) return dbUser;
+    } catch (e) {}
+  }
+
+  return fallbackStore.findUserByEmail(cleanEmail);
+}
 
 function createToken(user) {
   return jwt.sign(
@@ -205,6 +229,112 @@ router.post('/login', async (req, res) => {
   } catch (err) {
     console.error('Login xato:', err.message);
     res.status(500).json({ message: 'Kirishda server xatosi: ' + err.message });
+  }
+});
+
+router.post('/resend-code', async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    if (!email) return res.status(400).json({ message: 'Email kiriting' });
+
+    const user = await findUserByEmailAny(email);
+    if (!user) return res.status(404).json({ message: 'Bu email topilmadi' });
+
+    const code = generateSixDigitCode();
+    verificationCodes.set(email, code);
+    res.json({
+      message: 'Tasdiqlash kodi tayyorlandi',
+      devCode: code
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Kod yuborishda xato: ' + err.message });
+  }
+});
+
+router.post('/verify-email', async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const code = String(req.body.code || '').trim();
+    if (!email || !code) return res.status(400).json({ message: 'Email va kod kiriting' });
+
+    const user = await findUserByEmailAny(email);
+    if (!user) return res.status(404).json({ message: 'Bu email topilmadi' });
+
+    const expectedCode = verificationCodes.get(email);
+    if (expectedCode && expectedCode !== code) {
+      return res.status(400).json({ message: 'Kod noto\'g\'ri' });
+    }
+
+    verificationCodes.delete(email);
+    const token = createToken(user);
+    res.json({
+      message: 'Email muvaffaqiyatli tasdiqlandi',
+      token,
+      user: formatUserResponse(user)
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Tasdiqlashda xato: ' + err.message });
+  }
+});
+
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    if (!email) return res.status(400).json({ message: 'Email kiriting' });
+
+    const user = await findUserByEmailAny(email);
+    if (!user) return res.status(404).json({ message: 'Bu email topilmadi' });
+
+    const code = generateSixDigitCode();
+    passwordResetCodes.set(email, code);
+    res.json({
+      message: 'Tiklash kodi tayyorlandi',
+      devCode: code
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Tiklash kodini tayyorlashda xato: ' + err.message });
+  }
+});
+
+router.post('/reset-password', async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const code = String(req.body.code || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+
+    if (!email || !code || !newPassword) {
+      return res.status(400).json({ message: 'Email, kod va yangi parolni kiriting' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Yangi parol kamida 6 ta belgi bo\'lsin' });
+    }
+
+    const expectedCode = passwordResetCodes.get(email);
+    if (!expectedCode) return res.status(400).json({ message: 'Avval tiklash kodi oling' });
+    if (expectedCode !== code) return res.status(400).json({ message: 'Kod noto\'g\'ri' });
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const dbUser = await User.findOne({ email }).select('+password');
+        if (dbUser) {
+          dbUser.password = newPassword;
+          await dbUser.save();
+        }
+      } catch (e) {}
+    }
+
+    const fallbackUser = fallbackStore.findUserByEmail(email);
+    if (fallbackUser) {
+      fallbackStore.saveUser({
+        ...fallbackUser,
+        passwordHash: bcrypt.hashSync(newPassword, 10)
+      });
+    }
+
+    passwordResetCodes.delete(email);
+    res.json({ message: 'Parol muvaffaqiyatli yangilandi' });
+  } catch (err) {
+    res.status(500).json({ message: 'Parolni yangilashda xato: ' + err.message });
   }
 });
 

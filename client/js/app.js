@@ -1261,7 +1261,7 @@ async function resendCode() {
   try {
     const r = await fetch(`${API}/auth/resend-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingVerifyEmail }) });
     const d = await r.json();
-    if (r.ok) showSuccess('Yangi kod yuborildi! 📧');
+    if (r.ok) showSuccess(`Yangi kod tayyorlandi! 📧 ${d.devCode ? `Kod: ${d.devCode}` : ''}`.trim());
     else showErr(d.message || 'Xato');
   } catch (e) { showErr('Server xatosi'); }
 }
@@ -1274,8 +1274,10 @@ async function forgotPassword() {
     const d = await r.json();
     if (!r.ok) { showErr(d.message || 'Xato'); return; }
     pendingForgotEmail = email;
-    showSuccess('Tiklash kodi emailingizga yuborildi! 📧');
-    setTimeout(() => switchTab('reset'), 800);
+    const resetCodeInput = document.getElementById('resetCode');
+    if (resetCodeInput && d.devCode) resetCodeInput.value = d.devCode;
+    showSuccess(`Tiklash kodi tayyorlandi! 📧 ${d.devCode ? `Kod: ${d.devCode}` : ''}`.trim());
+    setTimeout(() => switchTab('reset'), 500);
   } catch (e) { showErr('Server xatosi'); }
 }
 
@@ -1307,6 +1309,16 @@ function switchTab(t) {
     else if (t === 'register') { tr.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tr.style.color = '#fff'; tr.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tl.style.background = 'transparent'; tl.style.color = '#94a3b8'; tl.style.boxShadow = 'none'; }
   }
   showErr(''); showSuccess('');
+}
+
+function continueWithGoogle() {
+  const clientId = document.querySelector('meta[name="google-client-id"]')?.content?.trim();
+  if (!clientId) {
+    showErr("Google orqali kirish hozir sozlanmagan. Demo hisobidan foydalaning yoki oddiy ro'yxatdan o'ting.");
+    return;
+  }
+
+  showErr("Google orqali kirish bu local versiyada hali ulanmagan.");
 }
 function showErr(m) { const e = document.getElementById('authError'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 function showSuccess(m) { const e = document.getElementById('authSuccess'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
