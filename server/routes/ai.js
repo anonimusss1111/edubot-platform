@@ -417,7 +417,8 @@ function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural') {
     }
 
     const pyScript = path.join(__dirname, '../services/tts.py');
-    const py = spawn('python', [pyScript]);
+    // Cloud/Linux muhitlarida `python` bo'lmasligi mumkin, shuning uchun python3 ga fallback qilamiz.
+    const py = spawn(process.env.PYTHON_BIN || 'python3', [pyScript]);
     const chunks = [];
     let errOutput = '';
 
