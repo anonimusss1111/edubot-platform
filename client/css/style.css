@@ -963,7 +963,10 @@
     .theme-btn:hover { display: none }
 
     .lang-selector {
-      display: none !important
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: max-content;
     }
 
     .lang-selector button {

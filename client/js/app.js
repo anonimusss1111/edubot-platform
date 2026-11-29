@@ -1969,7 +1969,9 @@ function renderAll() {
 // renderAll moved to top
 
 let xpChartInstance = null;
+let dashboardChartRenderId = 0;
 async function initDashboardCharts() {
+  const renderId = ++dashboardChartRenderId;
   const canvas = document.getElementById('xpChart');
   if (!canvas) return;
   if (typeof Chart !== 'undefined' && Chart.getChart) {
@@ -2013,6 +2015,7 @@ async function initDashboardCharts() {
     try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
     updateUI();
   }
+  if (renderId !== dashboardChartRenderId) return;
   const userXP = totalXP();
 
   // 2. Real kunlarni aniqlash (Dushanbadan Yakshanbagacha)
@@ -6370,7 +6373,7 @@ function setLang(lang) {
     const id = activePage.id;
     if (id === 'goals') loadGoals();
     if (id === 'notes') loadNotes();
-    if (id === 'analytics') loadAnalytics();
+    if (id === 'analytics') renderAnalyticsPage();
     if (id === 'leaderboard') loadLB();
     if (id === 'admin') loadAdmin();
     if (id === 'badges') loadBadges();
@@ -6637,11 +6640,11 @@ function toggleTheme() {
 (function () {
   const themeVersion = localStorage.getItem('edubot_theme_version');
   if (themeVersion !== '2') {
-    localStorage.setItem('edubot_theme', 'light');
+    localStorage.setItem('edubot_theme', 'dark');
     localStorage.setItem('edubot_theme_version', '2');
   }
   const savedTheme = localStorage.getItem('edubot_theme');
-  if (savedTheme !== 'dark') {
+  if (savedTheme === 'light') {
     document.body.classList.add('light-mode');
     const btn = document.getElementById('themeTopBtn');
     if (btn) btn.textContent = '☀️';

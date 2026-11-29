@@ -1956,36 +1956,6 @@
 <script src="js/whiteboard_tutor.js?v=20261123_responsive_pro"></script>
 
 
-<!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->
-<script>
-(function(){
-  function loadScript(src, cb) {
-    var s = document.createElement('script');
-    s.src = src;
-    s.crossOrigin = 'anonymous';
-    s.onload = cb || function(){};
-    s.onerror = function(){ console.warn('CDN yuklash xato:', src); };
-    document.body.appendChild(s);
-  }
-  loadScript('https://unpkg.com/react@18/umd/react.production.min.js', function(){
-    loadScript('https://unpkg.com/react-dom@18/umd/react-dom.production.min.js', function(){
-      loadScript('https://unpkg.com/@babel/standalone/babel.min.js', function(){
-        // Babel yuklangandan keyin JSX fayllarni yuklash
-        ['js/AdminApp.jsx','js/AnalyticsApp.jsx'].forEach(function(src){
-          var s = document.createElement('script');
-          s.type = 'text/babel';
-          s.src = src;
-          s.setAttribute('data-presets', 'react');
-          document.body.appendChild(s);
-        });
-        // Transform all babel scripts
-        setTimeout(function(){ try { Babel.transformScriptTags(); } catch(e){ console.warn('Babel xato:', e); } }, 500);
-      });
-    });
-  });
-})();
-</script>
-
   <script>
     (function () {
       const premiumIcons = {

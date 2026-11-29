@@ -5,6 +5,14 @@ const User = require('../models/User');
 const auth = require('../middleware/auth');
 const fallbackStore = require('../utils/fallbackStore');
 
+function publicUser(user) {
+  if (!user) return user;
+  const clean = { ...user };
+  delete clean.password;
+  delete clean.passwordHash;
+  return clean;
+}
+
 router.get('/leaderboard', auth, async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1) {
@@ -52,7 +60,7 @@ router.put('/xp', auth, async (req, res) => {
       xp: newXP,
       xpHistory: newHistory
     });
-    res.json({ user: updated });
+    res.json({ user: publicUser(updated) });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
@@ -101,7 +109,7 @@ router.post('/subscription', auth, async (req, res) => {
       ...req.user,
       subscription: { plan, expiresAt, badgeGranted: true }
     });
-    res.json({ message: `${plan} rejasi 1 oyga faollashtirildi`, user: updated });
+    res.json({ message: `${plan} rejasi 1 oyga faollashtirildi`, user: publicUser(updated) });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
@@ -131,7 +139,7 @@ router.put('/profile', auth, async (req, res) => {
       avatar: avatar || '',
       interests: Array.isArray(interests) ? interests.slice(0, 12) : []
     });
-    res.json({ user: updated });
+    res.json({ user: publicUser(updated) });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
