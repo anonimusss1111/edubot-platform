@@ -334,19 +334,34 @@ function attachDeviceChangeListener() {
   });
 }
 
+const LOOPBACK_MIC_RE = /stereo mix|стерео микшер|what u hear|wave out|loopback|monitor/i;
+const HEADSET_MIC_RE = /head|ear|airpod|bud|bluetooth|hands-free|hfp|jabra|sony|usb|logi|plantronics|naushnik|гарнитур/i;
+
 async function refreshMicDevices(autoSelectHeadset = false) {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
     const devs = await navigator.mediaDevices.enumerateDevices();
-    const mics = devs.filter((d) => d.kind === 'audioinput');
+    const rawMics = devs.filter((d) => d.kind === 'audioinput');
+    const mics = rawMics.slice().sort((a, b) => {
+      const aLbl = a.label || '';
+      const bLbl = b.label || '';
+      const aScore = LOOPBACK_MIC_RE.test(aLbl) ? 2 : (HEADSET_MIC_RE.test(aLbl) ? 0 : 1);
+      const bScore = LOOPBACK_MIC_RE.test(bLbl) ? 2 : (HEADSET_MIC_RE.test(bLbl) ? 0 : 1);
+      return aScore - bScore;
+    });
     telcState.micDevices = mics;
-    const headsetRegex = /head|ear|airpod|bud|bluetooth|hands-free|hfp|jabra|sony|usb|logi|plantronics|naushnik|гарнитур/i;
-    const detectedHeadset = mics.find((m) => headsetRegex.test(m.label || ''));
+    const detectedHeadset = mics.find((m) => !LOOPBACK_MIC_RE.test(m.label || '') && HEADSET_MIC_RE.test(m.label || ''));
+    const firstRealMic = detectedHeadset || mics.find((m) => m.deviceId && !LOOPBACK_MIC_RE.test(m.label || ''));
     if (detectedHeadset && localStorage.getItem('edubot_headphone_mode') === null) {
       telcState.headphoneMode = true;
     }
-    if (autoSelectHeadset && detectedHeadset && !telcState.selectedDeviceId) {
-      telcState.selectedDeviceId = detectedHeadset.deviceId || '';
+    if (!telcState.selectedDeviceId && mics.length) {
+      if (autoSelectHeadset && detectedHeadset) {
+        telcState.selectedDeviceId = detectedHeadset.deviceId || '';
+      } else if (LOOPBACK_MIC_RE.test((rawMics[0] && rawMics[0].label) || '') && firstRealMic) {
+        // Avoid Windows Stereo Mix when a real physical microphone is available
+        telcState.selectedDeviceId = firstRealMic.deviceId || '';
+      }
     }
     if (telcState.selectedDeviceId && !mics.some((m) => m.deviceId === telcState.selectedDeviceId)) {
       telcState.selectedDeviceId = '';
@@ -367,11 +382,13 @@ function renderMicDeviceSelect() {
     sel.innerHTML = `<option value="">🎙️ Default Mic</option>`;
     return;
   }
-  sel.innerHTML = `<option value="">🎙️ Auto (${telcEsc((mics[0] && mics[0].label) || 'Default')})</option>` +
+  const preferredDefault = mics.find((m) => !LOOPBACK_MIC_RE.test(m.label || '')) || mics[0];
+  sel.innerHTML = `<option value="">🎙️ Auto (${telcEsc((preferredDefault && preferredDefault.label) || 'Default')})</option>` +
     mics.map((m, idx) => {
       const lbl = m.label || `Microphone ${idx + 1}`;
+      const isLoop = LOOPBACK_MIC_RE.test(lbl);
       const selected = telcState.selectedDeviceId === m.deviceId ? 'selected' : '';
-      return `<option value="${telcEsc(m.deviceId)}" ${selected}>🎙️ ${telcEsc(lbl.slice(0, 34))}</option>`;
+      return `<option value="${telcEsc(m.deviceId)}" ${selected}>${isLoop ? '🔇 ' : '🎙️ '}${telcEsc(lbl.slice(0, 34))}</option>`;
     }).join('');
 }
 

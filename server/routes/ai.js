@@ -68,75 +68,87 @@ async function consumeAIUsage(userId, kind) {
 // Reusable HTTPS agent for keep-alive connections (avoid TCP handshake per request)
 const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10, timeout: 10000 });
 
+let groqAuthFailedAt = 0;
+
 async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferredModel = null, jsonMode = false, reasoningEffort = 'medium', schemaCheck = 'whiteboard') {
-  const apiKey = process.env.GROQ_API_KEY || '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';
+  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+  const groqAuthCool = !apiKey || (groqAuthFailedAt && Date.now() - groqAuthFailedAt < 600000);
   const candidateModels = preferredModel
     ? [...new Set([preferredModel, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'])]
     : ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 
   let lastError = null;
-  for (const model of candidateModels) {
-    try {
-      const result = await new Promise((resolve, reject) => {
-        const payload = { model, messages, max_tokens: maxTokens, temperature, stream: false };
-        if (jsonMode) payload.response_format = { type: 'json_object' };
-        if (model.includes('gpt-oss')) payload.reasoning_effort = reasoningEffort;
-        const requestBody = JSON.stringify(payload);
-        const options = {
-          hostname: 'api.groq.com',
-          path: '/openai/v1/chat/completions',
-          method: 'POST',
-          agent: keepAliveAgent,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-            'Content-Length': Buffer.byteLength(requestBody)
-          }
-        };
-        const req = https.request(options, (res) => {
-          let data = '';
-          res.on('data', c => data += c);
-          res.on('end', () => {
-            try {
-              const p = JSON.parse(data);
-              if (res.statusCode < 200 || res.statusCode >= 300) {
-                return reject(new Error(p.error?.message || `Groq HTTP ${res.statusCode}`));
-              }
-              if (p.error) return reject(new Error(p.error.message));
-              const content = p.choices?.[0]?.message?.content;
-              if (!content) return reject(new Error('AI bo\'sh javob qaytardi'));
-              if (jsonMode) {
-                const jsonText = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-                const s = jsonText.indexOf('{');
-                const e = jsonText.lastIndexOf('}') + 1;
-                if (s === -1 || e <= s) return reject(new Error('AI yaroqli JSON qaytarmadi'));
-                const parsed = JSON.parse(jsonText.slice(s, e));
-                if (schemaCheck === 'whiteboard') {
-                  if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) {
-                    return reject(new Error('AI yetarli qadam qaytarmadi'));
-                  }
-                  const badPlaceholder = parsed.steps.some(st => {
-                    const sp = String(st.speech || '').trim().toLowerCase();
-                    return !sp || sp.length < 20 || /^o'zbek tilida/.test(sp) || sp === 'davomi' || sp === 'qisqa izoh';
-                  });
-                  if (badPlaceholder) {
-                    return reject(new Error('AI shablon matn qaytardi'));
+  if (!groqAuthCool) {
+    for (const model of candidateModels) {
+      try {
+        const result = await new Promise((resolve, reject) => {
+          const payload = { model, messages, max_tokens: maxTokens, temperature, stream: false };
+          if (jsonMode) payload.response_format = { type: 'json_object' };
+          if (model.includes('gpt-oss')) payload.reasoning_effort = reasoningEffort;
+          const requestBody = JSON.stringify(payload);
+          const options = {
+            hostname: 'api.groq.com',
+            path: '/openai/v1/chat/completions',
+            method: 'POST',
+            agent: keepAliveAgent,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`,
+              'Content-Length': Buffer.byteLength(requestBody)
+            }
+          };
+          const req = https.request(options, (res) => {
+            let data = '';
+            res.on('data', c => data += c);
+            res.on('end', () => {
+              try {
+                const p = JSON.parse(data);
+                if (res.statusCode === 401 || /invalid api key/i.test(p.error?.message || '')) {
+                  groqAuthFailedAt = Date.now();
+                  const e = new Error(p.error?.message || 'Groq Invalid API Key');
+                  e.isAuthError = true;
+                  return reject(e);
+                }
+                if (res.statusCode < 200 || res.statusCode >= 300) {
+                  return reject(new Error(p.error?.message || `Groq HTTP ${res.statusCode}`));
+                }
+                if (p.error) return reject(new Error(p.error.message));
+                const content = p.choices?.[0]?.message?.content;
+                if (!content) return reject(new Error('AI bo\'sh javob qaytardi'));
+                if (jsonMode) {
+                  const jsonText = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+                  const s = jsonText.indexOf('{');
+                  const e = jsonText.lastIndexOf('}') + 1;
+                  if (s === -1 || e <= s) return reject(new Error('AI yaroqli JSON qaytardi emas'));
+                  const parsed = JSON.parse(jsonText.slice(s, e));
+                  if (schemaCheck === 'whiteboard') {
+                    if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) {
+                      return reject(new Error('AI yetarli qadam qaytarmadi'));
+                    }
+                    const badPlaceholder = parsed.steps.some(st => {
+                      const sp = String(st.speech || '').trim().toLowerCase();
+                      return !sp || sp.length < 20 || /^o'zbek tilida/.test(sp) || sp === 'davomi' || sp === 'qisqa izoh';
+                    });
+                    if (badPlaceholder) {
+                      return reject(new Error('AI shablon matn qaytardi'));
+                    }
                   }
                 }
-              }
-              resolve(content);
-            } catch(e) { reject(e); }
+                resolve(content);
+              } catch(e) { reject(e); }
+            });
           });
+          req.setTimeout(15000, () => req.destroy(new Error('AI server javobi kechikdi')));
+          req.on('error', reject);
+          req.write(requestBody);
+          req.end();
         });
-        req.setTimeout(20000, () => req.destroy(new Error('AI server javobi kechikdi')));
-        req.on('error', reject);
-        req.write(requestBody);
-        req.end();
-      });
-      return result;
-    } catch (err) {
-      lastError = err;
-      console.warn(`[AI Groq] Model '${model}' xato: ${err.message}. Keyingisiga...`);
+        return result;
+      } catch (err) {
+        lastError = err;
+        console.warn(`[AI Groq] Model '${model}' xato: ${err.message}. Keyingisiga...`);
+        if (err.isAuthError) break;
+      }
     }
   }
   if (process.env.GEMINI_API_KEY) {
@@ -151,7 +163,7 @@ async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferred
 }
 
 async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jsonMode = false, schemaCheck = 'whiteboard') {
-  const gemKey = process.env.GEMINI_API_KEY;
+  const gemKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!gemKey) throw new Error('GEMINI_API_KEY mavjud emas');
 
   const sysParts = [];
@@ -163,7 +175,7 @@ async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jso
   }
   if (!contents.length) contents.push({ role: 'user', parts: [{ text: 'Hallo!' }] });
 
-  const gemModels = ['gemini-3-flash-preview', 'gemini-3.5-flash'];
+  const gemModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   let lastErr = null;
   for (const gModel of gemModels) {
     try {
@@ -178,7 +190,7 @@ async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jso
       const txt = await new Promise((resolve, reject) => {
         const gReq = https.request({
           hostname: 'generativelanguage.googleapis.com',
-          path: `/v1beta/models/${gModel}:generateContent?key=${gemKey}`,
+          path: `/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(gemKey)}`,
           method: 'POST',
           agent: keepAliveAgent,
           headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) }
@@ -193,10 +205,13 @@ async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jso
               }
               const out = p.candidates?.[0]?.content?.parts?.map(pt => pt.text || '').join('') || '';
               if (!out) return reject(new Error('Gemini bo\'sh javob qaytardi'));
-              if (jsonMode && schemaCheck === 'whiteboard') {
+              if (jsonMode) {
                 const s = out.indexOf('{'), e = out.lastIndexOf('}') + 1;
+                if (s === -1 || e <= s) return reject(new Error('Gemini yaroqli JSON qaytarmadi'));
                 const parsed = JSON.parse(out.slice(s, e));
-                if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) return reject(new Error('Gemini yetarli qadam qaytarmadi'));
+                if (schemaCheck === 'whiteboard' && (!Array.isArray(parsed.steps) || parsed.steps.length < 3)) {
+                  return reject(new Error('Gemini yetarli qadam qaytarmadi'));
+                }
               }
               resolve(out);
             } catch (e) { reject(e); }
@@ -443,35 +458,106 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
   }
 });
 
-// ===== GERMAN / ENGLISH SPEECH-TO-TEXT VIA GROQ WHISPER (WORKS ON ALL BROWSERS) =====
-router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
-  try {
-    const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
-    if (!audioBuf || audioBuf.length < 400) {
-      return res.json({ success: true, text: '' });
+// ===== UNIFIED VERBATIM AUDIO TRANSCRIPTION (GROQ WHISPER -> GEMINI AUDIO FALLBACK) =====
+const PHANTOM_STT_REGEX = /^(?:vielen dank(?:\s+f(?:ü|u)r.*)?\.?|danke\s+sch(?:ö|o)n\.?|untertitel.*|subtitles?.*|amara\.org.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|mbc.*|\[?(?:silence|music|musik|applause|noise|no speech)\]?|\((?:silence|noise|music)\)|[♪\s.,!?-]+)$/i;
+
+async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
+  const gemKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!gemKey) throw new Error('GEMINI_API_KEY mavjud emas');
+
+  const baseMime = String(contentType || 'audio/webm').split(';')[0].trim().toLowerCase();
+  const mimeType = baseMime.includes('mp4') || baseMime.includes('m4a')
+    ? 'audio/mp4'
+    : baseMime.includes('mpeg') || baseMime.includes('mp3')
+    ? 'audio/mp3'
+    : baseMime.includes('ogg')
+    ? 'audio/ogg'
+    : baseMime.includes('wav')
+    ? 'audio/wav'
+    : 'audio/webm';
+
+  const langHint = sttLang === 'en'
+    ? 'The speaker is speaking English.'
+    : sttLang === 'de'
+    ? 'The speaker is speaking German.'
+    : sttLang === 'uz'
+    ? 'The speaker is speaking Uzbek.'
+    : 'Transcribe in the exact language spoken (Uzbek, English, German, or Russian).';
+
+  const promptTxt = `Listen carefully. ${langHint} Transcribe ONLY the exact spoken human words in this audio VERBATIM. Do NOT translate, fix grammar, rephrase, guess, or invent words. Return ONLY the clean spoken text with no quotes or explanation. If there is only silence or background noise and no human speech, reply strictly with: [SILENCE]`;
+
+  const bodyStr = JSON.stringify({
+    contents: [{
+      role: 'user',
+      parts: [
+        { text: promptTxt },
+        { inlineData: { mimeType, data: audioBuf.toString('base64') } }
+      ]
+    }],
+    generationConfig: { temperature: 0, maxOutputTokens: 280 }
+  });
+
+  let lastErr = null;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.5-transcribe', 'gemini-3.1-flash-lite']) {
+    try {
+      const text = await new Promise((resolve, reject) => {
+        const gReq = https.request({
+          hostname: 'generativelanguage.googleapis.com',
+          path: `/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gemKey)}`,
+          method: 'POST',
+          agent: keepAliveAgent,
+          headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) }
+        }, (gRes) => {
+          let out = '';
+          gRes.on('data', c => out += c);
+          gRes.on('end', () => {
+            try {
+              const p = JSON.parse(out);
+              if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
+                return reject(new Error(p.error?.message || `Gemini STT HTTP ${gRes.statusCode}`));
+              }
+              const txt = p.candidates?.[0]?.content?.parts?.map(pt => pt.text || '').join('').trim() || '';
+              resolve(txt);
+            } catch (e) { reject(e); }
+          });
+        });
+        gReq.setTimeout(18000, () => gReq.destroy(new Error('Gemini STT javobi kechikdi')));
+        gReq.on('error', reject);
+        gReq.write(bodyStr);
+        gReq.end();
+      });
+      const cleaned = String(text || '').replace(/^["'«»]+|["'«»]+$/g, '').trim();
+      if (!cleaned || PHANTOM_STT_REGEX.test(cleaned)) {
+        return { text: '', noSpeechProb: 1, provider: model };
+      }
+      return { text: cleaned, noSpeechProb: 0, provider: model };
+    } catch (e) {
+      lastErr = e;
     }
+  }
+  throw lastErr || new Error('Gemini STT javob bermadi');
+}
 
-    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
-    const ext = contentType.includes('mp4') || contentType.includes('m4a')
-      ? 'm4a'
-      : contentType.includes('mpeg') || contentType.includes('mp3')
-      ? 'mp3'
-      : contentType.includes('ogg')
-      ? 'ogg'
-      : contentType.includes('wav')
-      ? 'wav'
-      : 'webm';
+async function transcribeAudioBuffer(audioBuf, contentType, sttLang = 'auto', literalHint = '') {
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const groqAuthCool = !groqKey || (groqAuthFailedAt && Date.now() - groqAuthFailedAt < 600000);
+  const cleanMime = String(contentType || 'audio/webm').split(';')[0].trim().toLowerCase();
+  const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+    ? 'm4a'
+    : cleanMime.includes('mpeg') || cleanMime.includes('mp3')
+    ? 'mp3'
+    : cleanMime.includes('ogg')
+    ? 'ogg'
+    : cleanMime.includes('wav')
+    ? 'wav'
+    : 'webm';
 
-    const apiKey = process.env.GROQ_API_KEY || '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';
-    const rawLang = String(req.query.lang || 'de').toLowerCase();
-    const sttLang = (rawLang === 'en' || rawLang === 'de') ? rawLang : 'auto';
-    // Omit misleading preset prompts so Whisper writes strictly what the speaker actually said
-    const promptHint = String(req.query.literalHint || '').slice(0, 120);
-
-    const transcribeWithModel = (modelName) => new Promise((resolve, reject) => {
+  if (!groqAuthCool) {
+    const promptHint = String(literalHint || '').slice(0, 120);
+    const transcribeWithGroq = (modelName) => new Promise((resolve, reject) => {
       const boundary = '----EduBotWhisper' + Date.now() + Math.random().toString(16).slice(2);
       const head = Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.${ext}"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.${ext}"\r\nContent-Type: ${cleanMime || 'audio/webm'}\r\n\r\n`,
         'utf8'
       );
       const langPart = sttLang !== 'auto'
@@ -496,7 +582,7 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
         method: 'POST',
         agent: keepAliveAgent,
         headers: {
-          'Authorization': `Bearer ${apiKey}`,
+          'Authorization': `Bearer ${groqKey}`,
           'Content-Type': `multipart/form-data; boundary=${boundary}`,
           'Content-Length': body.length
         }
@@ -506,49 +592,73 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
         gRes.on('end', () => {
           try {
             const p = JSON.parse(out);
+            if (gRes.statusCode === 401 || /invalid api key/i.test(p.error?.message || '')) {
+              groqAuthFailedAt = Date.now();
+              const e = new Error(p.error?.message || 'Groq Invalid API Key');
+              e.isAuthError = true;
+              return reject(e);
+            }
             if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
               return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
             }
             resolve(p);
-          } catch (e) {
-            reject(e);
-          }
+          } catch (e) { reject(e); }
         });
       });
-      gReq.setTimeout(18000, () => gReq.destroy(new Error('Whisper javobi kechikdi')));
+      gReq.setTimeout(15000, () => gReq.destroy(new Error('Whisper javobi kechikdi')));
       gReq.on('error', reject);
       gReq.write(body);
       gReq.end();
     });
 
-    let result;
     try {
-      result = await transcribeWithModel('whisper-large-v3-turbo');
-    } catch (e) {
-      if (/could not process file|invalid media/i.test(e.message || '')) {
-        return res.json({ success: true, text: '', noSpeechProb: 1 });
+      let result;
+      try {
+        result = await transcribeWithGroq('whisper-large-v3-turbo');
+      } catch (e) {
+        if (e.isAuthError) throw e;
+        if (/could not process file|invalid media/i.test(e.message || '')) {
+          return { text: '', noSpeechProb: 1, provider: 'groq-empty' };
+        }
+        result = await transcribeWithGroq('whisper-large-v3');
       }
-      result = await transcribeWithModel('whisper-large-v3');
+      const segs = Array.isArray(result && result.segments) ? result.segments : [];
+      const avgNoSpeech = segs.length
+        ? segs.reduce((acc, s) => acc + (Number(s.no_speech_prob) || 0), 0) / segs.length
+        : 0;
+      const avgLogprob = segs.length
+        ? segs.reduce((acc, s) => acc + (Number(s.avg_logprob) || 0), 0) / segs.length
+        : 0;
+      const maxCompression = segs.length
+        ? Math.max(...segs.map((s) => Number(s.compression_ratio) || 0))
+        : 0;
+      const rawText = String((result && result.text) || '').trim();
+      const isPhantom = avgNoSpeech > 0.68 || (segs.length && avgLogprob < -1.35 && avgNoSpeech > 0.45) || maxCompression > 2.6 || PHANTOM_STT_REGEX.test(rawText);
+      return { text: isPhantom ? '' : rawText, noSpeechProb: avgNoSpeech, provider: 'groq' };
+    } catch (groqErr) {
+      console.warn('[STT Groq -> Gemini Fallback]', groqErr.message);
+    }
+  }
+
+  return await transcribeAudioWithGemini(audioBuf, cleanMime, sttLang);
+}
+
+router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
+  try {
+    const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!audioBuf || audioBuf.length < 400) {
+      return res.json({ success: true, text: '' });
     }
 
-    const segs = Array.isArray(result && result.segments) ? result.segments : [];
-    const avgNoSpeech = segs.length
-      ? segs.reduce((acc, s) => acc + (Number(s.no_speech_prob) || 0), 0) / segs.length
-      : 0;
-    const avgLogprob = segs.length
-      ? segs.reduce((acc, s) => acc + (Number(s.avg_logprob) || 0), 0) / segs.length
-      : 0;
-    const maxCompression = segs.length
-      ? Math.max(...segs.map((s) => Number(s.compression_ratio) || 0))
-      : 0;
-    const rawText = String((result && result.text) || '').trim();
-    const phantomRegex = /^(?:vielen dank(?:\s+f(?:ü|u)r.*)?\.?|danke\s+sch(?:ö|o)n\.?|untertitel.*|subtitles?.*|amara\.org.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|mbc.*|\[?(?:music|musik|applause|silence)\]?|[♪\s.,!?-]+)$/i;
-    const isPhantom = avgNoSpeech > 0.68 || (segs.length && avgLogprob < -1.35 && avgNoSpeech > 0.45) || maxCompression > 2.6 || phantomRegex.test(rawText);
+    const rawLang = String(req.query.lang || 'de').toLowerCase();
+    const sttLang = (rawLang === 'en' || rawLang === 'de' || rawLang === 'uz') ? rawLang : 'auto';
+    const literalHint = String(req.query.literalHint || '').slice(0, 120);
+    const out = await transcribeAudioBuffer(audioBuf, req.headers['content-type'], sttLang, literalHint);
 
     res.json({
       success: true,
-      text: isPhantom ? '' : rawText,
-      noSpeechProb: avgNoSpeech
+      text: out.text || '',
+      noSpeechProb: out.noSpeechProb || 0
     });
   } catch (err) {
     console.warn('[Speaking Transcribe Error]', err.message);
@@ -1458,63 +1568,9 @@ router.post('/voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, as
       return res.status(400).json({ message: 'Audio yuborilmadi yoki juda qisqa.' });
     }
 
-    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
-    const ext = contentType.includes('mp4') || contentType.includes('m4a')
-      ? 'm4a'
-      : contentType.includes('mpeg') || contentType.includes('mp3')
-        ? 'mp3'
-        : contentType.includes('ogg')
-          ? 'ogg'
-          : contentType.includes('wav')
-            ? 'wav'
-            : 'webm';
-
-    // ---------- 1-QADAM: OVOZNI MATNGA AYLANTRISH (Groq Whisper) ----------
-    const apiKey = process.env.GROQ_API_KEY || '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';
-    const boundary = '----EduBotVoiceChat' + Date.now() + Math.random().toString(16).slice(2);
-    const head = Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.${ext}\"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
-      'utf8'
-    );
-    const tail = Buffer.from(
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nuz` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\nEduBot AI o'quvchi bilan ovozli muloqot.` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson` +
-      `\r\n--${boundary}--\r\n`,
-      'utf8'
-    );
-    const body = Buffer.concat([head, audioBuf, tail]);
-
-    const userText = await new Promise((resolve, reject) => {
-      const gReq = https.request({
-        hostname: 'api.groq.com',
-        path: '/openai/v1/audio/transcriptions',
-        method: 'POST',
-        agent: keepAliveAgent,
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': `multipart/form-data; boundary=${boundary}`,
-          'Content-Length': body.length
-        }
-      }, (gRes) => {
-        let data = '';
-        gRes.on('data', c => data += c);
-        gRes.on('end', () => {
-          try {
-            const p = JSON.parse(data);
-            if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
-              return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
-            }
-            resolve(String(p.text || '').trim());
-          } catch (e) { reject(e); }
-        });
-      });
-      gReq.setTimeout(25000, () => gReq.destroy(new Error('STT javobi kechikdi')));
-      gReq.on('error', reject);
-      gReq.write(body);
-      gReq.end();
-    });
+    // ---------- 1-QADAM: OVOZNI MATNGA AYLANTRISH (Groq Whisper -> Gemini STT fallback) ----------
+    const sttRes = await transcribeAudioBuffer(audioBuf, req.headers['content-type'], 'uz');
+    const userText = String((sttRes && sttRes.text) || '').trim();
 
     if (!userText) {
       return res.json({
@@ -1599,63 +1655,9 @@ router.post('/deutsch-voice-chat', express.raw({ type: '*/*', limit: '12mb' }), 
       return res.status(400).json({ message: 'Audio yuborilmadi yoki juda qisqa.' });
     }
 
-    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
-    const ext = contentType.includes('mp4') || contentType.includes('m4a')
-      ? 'm4a'
-      : contentType.includes('mpeg') || contentType.includes('mp3')
-        ? 'mp3'
-        : contentType.includes('ogg')
-          ? 'ogg'
-          : contentType.includes('wav')
-            ? 'wav'
-            : 'webm';
-
-    // ---------- 1-QADAM: NEMISCHA OVZNI MATNGA AYLANTRISH (Whisper, til=de) ----------
-    const apiKey = process.env.GROQ_API_KEY || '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';
-    const boundary = '----EduBotDeutsch' + Date.now() + Math.random().toString(16).slice(2);
-    const head = Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.${ext}\"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
-      'utf8'
-    );
-    const tail = Buffer.from(
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nde` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\ntelc Deutsch Sprechen A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.` +
-      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson` +
-      `\r\n--${boundary}--\r\n`,
-      'utf8'
-    );
-    const body = Buffer.concat([head, audioBuf, tail]);
-
-    const userTextDe = await new Promise((resolve, reject) => {
-      const gReq = https.request({
-        hostname: 'api.groq.com',
-        path: '/openai/v1/audio/transcriptions',
-        method: 'POST',
-        agent: keepAliveAgent,
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': `multipart/form-data; boundary=${boundary}`,
-          'Content-Length': body.length
-        }
-      }, (gRes) => {
-        let data = '';
-        gRes.on('data', c => data += c);
-        gRes.on('end', () => {
-          try {
-            const p = JSON.parse(data);
-            if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
-              return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
-            }
-            resolve(String(p.text || '').trim());
-          } catch (e) { reject(e); }
-        });
-      });
-      gReq.setTimeout(25000, () => gReq.destroy(new Error('STT javobi kechikdi')));
-      gReq.on('error', reject);
-      gReq.write(body);
-      gReq.end();
-    });
+    // ---------- 1-QADAM: NEMISCHA OVZNI MATNGA AYLANTRISH (Groq Whisper -> Gemini STT fallback) ----------
+    const sttResDe = await transcribeAudioBuffer(audioBuf, req.headers['content-type'], 'de');
+    const userTextDe = String((sttResDe && sttResDe.text) || '').trim();
 
     if (!userTextDe) {
       return res.json({

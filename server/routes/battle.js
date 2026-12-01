@@ -10,8 +10,48 @@ function genCode() {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
+async function callGeminiBattleFallback(messages) {
+  const gemKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!gemKey) throw new Error('GEMINI_API_KEY mavjud emas');
+  const promptText = (messages || []).map(m => `${m.role === 'system' ? 'SYSTEM' : 'USER'}: ${m.content}`).join('\n\n');
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: promptText }] }],
+    generationConfig: { temperature: 0.7, maxOutputTokens: 1000, responseMimeType: 'application/json' }
+  });
+  for (const m of ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const req = https.request({
+          hostname: 'generativelanguage.googleapis.com',
+          path: `/v1beta/models/${m}:generateContent?key=${encodeURIComponent(gemKey)}`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+        }, r => {
+          let d = '';
+          r.on('data', c => d += c);
+          r.on('end', () => {
+            try {
+              const p = JSON.parse(d);
+              if (r.statusCode < 200 || r.statusCode >= 300) return reject(new Error(p.error?.message || `Gemini HTTP ${r.statusCode}`));
+              const txt = p.candidates?.[0]?.content?.parts?.map(pt => pt.text || '').join('') || '';
+              if (!txt) return reject(new Error('Gemini bo\'sh javob qaytardi'));
+              resolve(txt);
+            } catch (e) { reject(e); }
+          });
+        });
+        req.setTimeout(15000, () => req.destroy(new Error('Gemini vaqti tugadi')));
+        req.on('error', reject);
+        req.write(body);
+        req.end();
+      });
+    } catch (_) {}
+  }
+  throw new Error('AI savol yaratib bo\'lmadi');
+}
+
 async function callGroq(messages) {
-  const apiKey = process.env.GROQ_API_KEY || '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';
+  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+  if (!apiKey) return callGeminiBattleFallback(messages);
   const model = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
   const body = JSON.stringify({
     model,
@@ -23,17 +63,27 @@ async function callGroq(messages) {
     hostname: 'api.groq.com', path: '/openai/v1/chat/completions', method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}`, 'Content-Length': Buffer.byteLength(body) }
   };
-  return new Promise((resolve, reject) => {
-    const req = https.request(opts, r => {
-      let d = '';
-      r.on('data', c => d += c);
-      r.on('end', () => {
-        try { const p = JSON.parse(d); if (p.error) return reject(new Error(p.error.message)); resolve(p.choices?.[0]?.message?.content || ''); }
-        catch(e) { reject(e); }
+  try {
+    return await new Promise((resolve, reject) => {
+      const req = https.request(opts, r => {
+        let d = '';
+        r.on('data', c => d += c);
+        r.on('end', () => {
+          try {
+            const p = JSON.parse(d);
+            if (r.statusCode < 200 || r.statusCode >= 300 || p.error) return reject(new Error(p.error?.message || `Groq HTTP ${r.statusCode}`));
+            resolve(p.choices?.[0]?.message?.content || '');
+          } catch (e) { reject(e); }
+        });
       });
+      req.setTimeout(12000, () => req.destroy(new Error('Groq vaqti tugadi')));
+      req.on('error', reject);
+      req.write(body);
+      req.end();
     });
-    req.on('error', reject); req.write(body); req.end();
-  });
+  } catch (_) {
+    return callGeminiBattleFallback(messages);
+  }
 }
 
 async function generateBattleQuestions(subject) {
