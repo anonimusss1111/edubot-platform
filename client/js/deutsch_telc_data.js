@@ -34,8 +34,8 @@ const DEUTSCH_TELC_DATA = {
               'Hobby? (Sevimli mashg‘ulot)'
             ],
             extraPromptDe: 'Danach: Bitte buchstabieren Sie Ihren Familiennamen und nennen Sie Ihre Telefonnummer!',
-            starterDe: 'Guten Tag! Willkommen zur telc Prüfung Deutsch A1. Ich bin Ihre Prüferin. Können Sie sich bitte kurz vorstellen? Wie heißen Sie und woher kommen Sie?',
-            starterUz: 'Xayrli kun! telc Deutsch A1 imtihoniga xush kelibsiz. Men sizning imtihonchingizman. O‘zingizni qisqacha tanishtira olasizmi? Ismingiz nima va qayerdansiz?',
+            starterDe: 'Hallo! Ich bin Katja. Wie heißt du?',
+            starterUz: 'Salom! Men Katjaman. Isming nima?',
             redemittel: [
               { de: 'Hallo! Ich heiße ... und komme aus Usbekistan.', uz: 'Salom! Mening ismim ... va men O‘zbekistondanman.' },
               { de: 'Ich bin ... Jahre alt und wohne in Taschkent.', uz: 'Men ... yoshdaman va Toshkentda yashayman.' },
@@ -66,8 +66,8 @@ const DEUTSCH_TELC_DATA = {
               'Restaurant (Restoran)',
               'Obst & Gemüse (Meva va sabzavot)'
             ],
-            starterDe: 'Wir machen jetzt Teil zwei: Thema «Essen und Trinken». Bitte stellen Sie mir zuerst eine Frage! Zum Beispiel über das Frühstück oder Ihr Lieblingsessen.',
-            starterUz: 'Endi 2-qismga o‘tamiz: mavzu «Ovqat va ichimliklar». Avval menga savol bering! Masalan, nonushta yoki sevimli taom haqida.',
+            starterDe: 'Hallo! Was isst und trinkst du gern?',
+            starterUz: 'Salom! Nima yeyish va ichishni yoqtirasan?',
             redemittel: [
               { de: 'Was isst du gern zum Frühstück?', uz: 'Nonushtaga nima yeyishni yoqtirasiz?' },
               { de: 'Trinkst du lieber Kaffee oder Tee?', uz: 'Qahva ichishni yoqtirasizmi yoki choy?' },
@@ -89,8 +89,8 @@ const DEUTSCH_TELC_DATA = {
               'Freunde treffen',
               'Musik'
             ],
-            starterDe: 'Unser Thema im Teil zwei ist «Wochenende und Freizeit». Möchten Sie mir eine Frage über Sport oder das Wochenende stellen?',
-            starterUz: '2-qismdagi mavzumuz «Dam olish kunlari va bo‘sh vaqt». Menga sport yoki dam olish kuni haqida savol berasizmi?',
+            starterDe: 'Hallo! Was machst du am Sonntag?',
+            starterUz: 'Salom! Yakshanba kuni nima qilasan?',
             redemittel: [
               { de: 'Was machst du am Wochenende?', uz: 'Dam olish kunlari nima qilasiz?' },
               { de: 'Machst du gern Sport?', uz: 'Sport bilan shug‘ullanishni yoqtirasizmi?' },
@@ -120,8 +120,8 @@ const DEUTSCH_TELC_DATA = {
               '📖 Das Buch leihen (Kitobni berib turish)',
               '🔇 Bitte leiser sprechen (Sekinroq gapirish)'
             ],
-            starterDe: 'Im Teil drei üben wir Bitten! Hier ist eine Karte mit einem geschlossenen Fenster und mir ist sehr warm. Wie bitten Sie mich um Hilfe? Oder stellen Sie mir zuerst eine Bitte!',
-            starterUz: '3-qismda iltimos bildirishni mashq qilamiz! Tasavvur qiling, xona issiq va deraza yopiq. Menga qanday iltimos qilasiz?',
+            starterDe: 'Mir ist warm! Machst du bitte das Fenster auf?',
+            starterUz: 'Menga issiq! Iltimos, derazani ochib berasanmi?',
             redemittel: [
               { de: 'Können Sie bitte das Fenster aufmachen?', uz: 'Iltimos, derazani ochib bera olasizmi?' },
               { de: 'Geben Sie mir bitte das Salz!', uz: 'Mengatuzni uzating, iltimos!' },
@@ -151,8 +151,8 @@ const DEUTSCH_TELC_DATA = {
               'Essen / Kuchen wählen (Ovqat/pirog)',
               'Nach dem Preis fragen & bezahlen (Narx va to‘lov)'
             ],
-            starterDe: 'Guten Tag! Herzlich willkommen in unserem Café. Was möchten Sie heute trinken oder essen?',
-            starterUz: 'Xayrli kun! Kafemizga xush kelibsiz. Bugun nima ichishni yoki yeyishni xohlaysiz?',
+            starterDe: 'Hallo! Was möchtest du trinken?',
+            starterUz: 'Salom! Nima ichishni xohlaysan?',
             redemittel: [
               { de: 'Ich hätte gern einen Kaffee mit Milch, bitte.', uz: 'Mengasutli bitta qahva bering, iltimos.' },
               { de: 'Was kostet der Apfelkuchen?', uz: 'Olmalik pirog necha pul?' },

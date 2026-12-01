@@ -189,13 +189,13 @@ function renderDeutschHub(container) {
     </div>
 
     <div class="telc-hub-hero" style="padding:14px 18px;">
-      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:#0f172a;">🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)</h2>
+      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:var(--de-text);">🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)</h2>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
         <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1</button>
         <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2</button>
         <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1</button>
         <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2</button>
-        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab" style="background:#ffffff;border-color:#93c5fd;color:#1d4ed8;">💬 Erkin Suhbat</button>
+        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab">💬 Erkin Suhbat</button>
       </div>
     </div>
 
@@ -207,13 +207,13 @@ function renderDeutschHub(container) {
         return `
           <div class="deutsch-pro-lvl-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:40px;height:40px;border-radius:11px;background:${lData.color}18;color:${lData.color};display:flex;align-items:center;justify-content:center;border:1px solid ${lData.color}40;flex-shrink:0;">
+              <div style="width:40px;height:40px;border-radius:11px;background:${lData.color}22;color:${lData.color};display:flex;align-items:center;justify-content:center;border:1px solid ${lData.color}44;flex-shrink:0;">
                 ${iconSvg}
               </div>
-              <h3 style="margin:0;font-size:1rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h3>
+              <h3 style="margin:0;font-size:1rem;font-weight:900;color:var(--de-text);">${escDe(lData.title)}</h3>
             </div>
             <div>
-              <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:5px;color:#334155;">
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:5px;color:var(--de-muted);">
                 <span>${stat.done} / ${stat.total} dars</span>
                 <span style="color:${lData.color};font-weight:900;">${stat.pct}%</span>
               </div>

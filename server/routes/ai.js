@@ -265,7 +265,7 @@ router.post('/deutsch-sprechen', async (req, res) => {
       : 'A1';
 
     const levelRules = {
-      A1: `DARAJA A1 (Start Deutsch 1): Faqat qisqa, sodda, tushunarli nemischa gaplar yoz (Präsens, oddiy W-Fragen, Ja/Nein-Fragen, «möchten / können / haben / sein»). Har javobda 1–2 ta aniq gap va bitta oson savol ber!`,
+      A1: `DARAJA A1 (JUDA OSON VA SODDA — BOSHLANG'ICH): O'quvchi hali endi boshlayapti! "replyDe" FAQAT 1–2 ta QISQA, JUDA OSON gap bo'lsin (4–7 ta oddiy so'z, bitta oddiy savol!). Misol: «Gut! Wie alt bist du?», «Super! Wo wohnst du?», «Schön! Lernst du oder arbeitest du?», «Was ist dein Hobby?», «Was isst du gern?». HECH QACHON «beruflich», «spannend», «willkommen zur Prüfung», «studieren Sie» kabi uzun/qiyin B1/B2 so'zlarni ISHLATMA! O'zbekcha tushuntirish ham juda sodda va daldali bo'lsin.`,
       A2: `DARAJA A2 (Start Deutsch 2): Kundalik sodda va bog'langan gaplar ishlat (Perfekt o'tgan zamon, «weil / denn / aber / oder», modal fe'llar, «lieber»). Hamkordek tabiiy savol berib suhbatni davom ettir!`,
       B1: `DARAJA B1 (Zertifikat Deutsch): Tabiiy B1 suhbat tili («weil, obwohl, dass, wenn», takliflar «Ich schlage vor... / Was hältst du davon...», tajriba va fikr). O'quvchini fikr bildirishga va murosa topishga unda!`,
       B2: `DARAJA B2 (telc Deutsch B2): Yuqori, tabiiy va diplomatik nemis tili (Konjunktiv II «würde / hätte / wäre / könnte», «einerseits ... andererseits», «meines Erachtens», Passiv). Chuqur qo'shimcha savol va qarama-qarshi argument ber!`
@@ -511,7 +511,7 @@ router.post('/gemini-live-token', async (req, res) => {
       : 'A1';
 
     const levelGuides = {
-      A1: 'Sprich sehr langsam, deutlich und in ganz einfachen A1-Sätzen (Präsens, kurze Fragen, Name/Herkunft/Wohnort/Hobby/Alltag).',
+      A1: 'Sprich SEHR langsam, mit kurzen, super leichten A1-Wörtern (max. 4-7 Wörter pro Satz). Nutze einfaches „Du“ und leichte Fragen wie: „Wie heißt du?“, „Wie alt bist du?“, „Wo wohnst du?“, „Was machst du gern?“. Keine schweren B1/B2-Wörter wie „beruflich“ oder „spannend“!',
       A2: 'Sprich ruhig und klar auf A2-Niveau (Alltagsgespräche, Perfekt, weil/aber, einfache Vorschläge und Vergleiche).',
       B1: 'Sprich flüssig und natürlich auf B1-Niveau (Meinung begründen, Erfahrungen erzählen, Vorschläge machen, Kompromisse finden).',
       B2: 'Sprich authentisch, anspruchsvoll und nuanciert auf B2-Niveau (Präsentation nachfragen, Pro/Contra diskutieren, Konjunktiv II, Lösungen aushandeln).'

@@ -516,8 +516,8 @@ function renderTelcStudioShell() {
           </div>
         </div>
         <div style="text-align:center;">
-          <div style="font-weight:900;font-size:0.98rem;color:#0f172a;">${whoName} • telc ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
-          <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:2px;color:#059669;">${whoName} • Suhbatga tayyor</div>
+          <div style="font-weight:900;font-size:0.98rem;color:var(--de-text);">${whoName} • telc ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
+          <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:2px;color:#10b981;">${whoName} • Suhbatga tayyor</div>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;align-items:center;">
           <button id="telcLiveCallBtn" onclick="toggleGeminiLiveCall()" class="voice-live-call-btn">⚡ Gemini Live Qo‘ng‘iroq</button>
@@ -577,8 +577,8 @@ function renderTelcStudioMessages() {
                 <span>🛠️ To‘g‘risi: <strong>«${telcEsc(corr.correctedDe)}»</strong></span>
                 <span style="font-size:0.72rem;background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-weight:800;">🔊 O‘zbekcha tushuntirish</span>
               </div>
-              ${corr.explanationUz ? `<div style="font-size:0.76rem;color:#7c2d12;margin-top:4px;line-height:1.42;"><strong>🎓 Shu yerda bunday bo‘ladi:</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
-              ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:#9a3412;margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
+              ${corr.explanationUz ? `<div style="font-size:0.76rem;color:var(--de-fix-title);margin-top:4px;line-height:1.42;"><strong>🎓 Shu yerda bunday bo‘ladi:</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
+              ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:var(--de-fix-text);margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
             </div>
           ` : (!m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">✅ To‘g‘ri!</div>` : '')}
         </div>
