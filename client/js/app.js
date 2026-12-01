@@ -1609,386 +1609,66 @@ function updateUI() {
 
 
 function renderDash() {
-  const xp = totalXP(), lv = calcLevel(xp), dc = doneCourses(), dt = doneTests();
+  const dashEl = document.getElementById('dashboard');
+  if (!dashEl) return;
+  const xp = totalXP(), lv = calcLevel(xp);
   const nextLvXP = lv * 500, prevLvXP = (lv - 1) * 500;
-  const progress = Math.round(((xp - prevLvXP) / (nextLvXP - prevLvXP)) * 100);
-  const curMode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'courses';
+  const progress = Math.max(0, Math.min(100, Math.round(((xp - prevLvXP) / Math.max(1, nextLvXP - prevLvXP)) * 100)));
 
   // Old canvas instance cleanup
-  const oldCanvas = document.getElementById('xpChart');
+  const oldCanvas = document.getElementById('dashDailyChart');
   if (oldCanvas && typeof Chart !== 'undefined' && Chart.getChart) {
     const ex = Chart.getChart(oldCanvas);
     if (ex) { try { ex.destroy(); } catch (e) {} }
   }
 
-  document.getElementById('dashboard').innerHTML = `
-    <!-- 4 TA ASOSIY STATISTIKA (XP, LEVEL, KURSLAR, TESTLAR) - 3D REALISTIC & ANIMATED -->
-    <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;margin-bottom:26px">
-      <div class="pro-stat-card stat-emerald">
-        <div class="pro-stat-top">
-          <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-bolt">
-              <defs>
-                <linearGradient id="xp3dFront" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#a7f3d0"/>
-                  <stop offset="35%" stop-color="#34d399"/>
-                  <stop offset="85%" stop-color="#059669"/>
-                  <stop offset="100%" stop-color="#047857"/>
-                </linearGradient>
-                <linearGradient id="xp3dBevel" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#047857"/>
-                  <stop offset="100%" stop-color="#022c22"/>
-                </linearGradient>
-                <linearGradient id="xp3dGloss" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
-                  <stop offset="60%" stop-color="#6ee7b7" stop-opacity="0.4"/>
-                  <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
-                </linearGradient>
-                <filter id="xp3dGlow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#10b981" flood-opacity="0.65"/>
-                </filter>
-                <filter id="xp3dShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="3"/>
-                </filter>
-              </defs>
-              <ellipse cx="24" cy="43" rx="14" ry="3.5" fill="#000000" opacity="0.6" filter="url(#xp3dShadow)"/>
-              <path d="M27 3L11 24h12l-5 20 20-23h-12L31 3z" fill="url(#xp3dBevel)" transform="translate(1.5, 2)"/>
-              <path d="M26 3L10 24h12l-5 20 20-23h-12L30 3z" fill="url(#xp3dFront)" filter="url(#xp3dGlow)"/>
-              <path d="M26 3L10 24h12l-5 20 20-23h-12L30 3z" stroke="url(#xp3dGloss)" stroke-width="1.2"/>
-              <polygon points="26 4 12 23 21 23 18 36 29 23 20 23 28.5 4" fill="url(#xp3dGloss)" opacity="0.75"/>
-              <circle cx="39" cy="9" r="2.2" fill="#ffffff" class="anim-sparkle"/>
-              <circle cx="7" cy="35" r="1.8" fill="#6ee7b7" class="anim-sparkle"/>
-            </svg>
-          </div>
-          <span class="pro-stat-badge">${t('dashStatXpBadge')}</span>
-        </div>
-        <div>
-          <div id="statXP" class="pro-stat-val">${xp.toLocaleString()}</div>
-          <div class="pro-stat-label">${t('statXPLabel')}</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashDailyGoalFoot')}</div>
-        </div>
-      </div>
-
-      <div class="pro-stat-card stat-violet">
-        <div class="pro-stat-top">
-          <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-crown">
-              <defs>
-                <linearGradient id="crn3dGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fffbeb"/>
-                  <stop offset="30%" stop-color="#fde047"/>
-                  <stop offset="70%" stop-color="#d97706"/>
-                  <stop offset="100%" stop-color="#78350f"/>
-                </linearGradient>
-                <linearGradient id="crn3dVelvet" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#f5d0fe"/>
-                  <stop offset="40%" stop-color="#c084fc"/>
-                  <stop offset="85%" stop-color="#7c3aed"/>
-                  <stop offset="100%" stop-color="#4c1d95"/>
-                </linearGradient>
-                <linearGradient id="crn3dGloss" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-                  <stop offset="100%" stop-color="#c084fc" stop-opacity="0.1"/>
-                </linearGradient>
-                <filter id="crn3dGlow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#a855f7" flood-opacity="0.6"/>
-                </filter>
-                <filter id="crn3dShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="3"/>
-                </filter>
-              </defs>
-              <ellipse cx="24" cy="42" rx="16" ry="3.5" fill="#000000" opacity="0.65" filter="url(#crn3dShadow)"/>
-              <path d="M10 32C10 20 38 20 38 32z" fill="#4c1d95" opacity="0.6"/>
-              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" fill="#3b0764" transform="translate(1, 2)"/>
-              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" fill="url(#crn3dVelvet)" filter="url(#crn3dGlow)"/>
-              <polygon points="24 7 17 23 24 34 31 23" fill="#ffffff" opacity="0.32"/>
-              <polygon points="24 34 17 23 8 14 11 34" fill="#3b0764" opacity="0.35"/>
-              <polygon points="24 34 31 23 40 14 37 34" fill="#581c87" opacity="0.25"/>
-              <path d="M6 34L8 14l9 9L24 7l7 16 9-9 2 20H6z" stroke="url(#crn3dGloss)" stroke-width="1.2"/>
-              <rect x="5" y="33" width="38" height="7" rx="3.5" fill="url(#crn3dGold)"/>
-              <rect x="6.5" y="34" width="35" height="2.5" rx="1.2" fill="#ffffff" opacity="0.5"/>
-              <circle cx="12" cy="36.5" r="1.8" fill="#ffffff"/>
-              <circle cx="24" cy="36.5" r="2.2" fill="#ec4899" stroke="#ffffff" stroke-width="0.8"/>
-              <circle cx="36" cy="36.5" r="1.8" fill="#ffffff"/>
-              <circle cx="8" cy="14" r="3" fill="url(#crn3dGold)"/>
-              <circle cx="24" cy="7" r="3.8" fill="url(#crn3dGold)"/>
-              <circle cx="40" cy="14" r="3" fill="url(#crn3dGold)"/>
-              <circle cx="24" cy="6" r="1.2" fill="#ffffff" class="anim-sparkle"/>
-            </svg>
-          </div>
-          <span class="pro-stat-badge">${t('dashStatLevelBadge')}</span>
-        </div>
-        <div>
-          <div id="statLevel" class="pro-stat-val">${lv}</div>
-          <div class="pro-stat-label">${t('statLevelLabel')}</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashNextLevelFoot')}: 500 XP</div>
-        </div>
-      </div>
-
-      <div class="pro-stat-card stat-cyan">
-        <div class="pro-stat-top">
-          <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-book">
-              <defs>
-                <linearGradient id="bk3dCover" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#38bdf8"/>
-                  <stop offset="50%" stop-color="#0284c7"/>
-                  <stop offset="100%" stop-color="#0c4a6e"/>
-                </linearGradient>
-                <linearGradient id="bk3dPageL" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#bae6fd"/>
-                  <stop offset="40%" stop-color="#e0f2fe"/>
-                  <stop offset="100%" stop-color="#7dd3fc"/>
-                </linearGradient>
-                <linearGradient id="bk3dPageR" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#e0f2fe"/>
-                  <stop offset="60%" stop-color="#bae6fd"/>
-                  <stop offset="100%" stop-color="#38bdf8"/>
-                </linearGradient>
-                <linearGradient id="bk3dRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fde047"/>
-                  <stop offset="100%" stop-color="#f59e0b"/>
-                </linearGradient>
-                <filter id="bk3dGlow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0284c7" flood-opacity="0.6"/>
-                </filter>
-                <filter id="bk3dShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="3"/>
-                </filter>
-              </defs>
-              <ellipse cx="24" cy="42" rx="17" ry="3.5" fill="#000000" opacity="0.65" filter="url(#bk3dShadow)"/>
-              <path d="M24 38c-8-4-15-4-19 0V11c4-4 11-4 19 0 8-4 15-4 19 0v27c-4-4-11-4-19 0z" fill="#082f49" transform="translate(0, 3)"/>
-              <path d="M24 38c-8-4-15-4-19 0V11c4-4 11-4 19 0 8-4 15-4 19 0v27c-4-4-11-4-19 0z" fill="url(#bk3dCover)" filter="url(#bk3dGlow)"/>
-              <path d="M24 36c-7.5-3.5-13.5-3.5-17.5 0V12c4-3.5 10-3.5 17.5 0v24z" fill="url(#bk3dPageL)"/>
-              <path d="M24 36c7.5-3.5 13.5-3.5 17.5 0V12c-4-3.5-10-3.5-17.5 0v24z" fill="url(#bk3dPageR)"/>
-              <line x1="24" y1="10" x2="24" y2="38" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-              <line x1="10" y1="18" x2="19" y2="18" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
-              <line x1="10" y1="23" x2="17" y2="23" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
-              <line x1="10" y1="28" x2="14" y2="28" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
-              <line x1="29" y1="18" x2="38" y2="18" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round"/>
-              <line x1="29" y1="23" x2="36" y2="23" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
-              <line x1="29" y1="28" x2="33" y2="28" stroke="#0369a1" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
-              <path d="M21 8h6v12l-3-2.5-3 2.5V8z" fill="url(#bk3dRibbon)"/>
-              <circle cx="24" cy="7" r="1.8" fill="#ffffff" class="anim-sparkle"/>
-            </svg>
-          </div>
-          <span class="pro-stat-badge">${t('courses')}</span>
-        </div>
-        <div>
-          <div id="statCourses" class="pro-stat-val">${dc} / ${COURSES.length}</div>
-          <div class="pro-stat-label">${t('statCoursesLabel')}</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashTwoLangFoot')}</div>
-        </div>
-      </div>
-
-      <div class="pro-stat-card stat-amber">
-        <div class="pro-stat-top">
-          <div class="pro-stat-icon-wrapper">
-            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" class="anim-3d-target">
-              <defs>
-                <linearGradient id="tgt3dGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fffbeb"/>
-                  <stop offset="25%" stop-color="#fde047"/>
-                  <stop offset="65%" stop-color="#f59e0b"/>
-                  <stop offset="100%" stop-color="#b45309"/>
-                </linearGradient>
-                <linearGradient id="tgt3dDark" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#78350f"/>
-                  <stop offset="100%" stop-color="#451a03"/>
-                </linearGradient>
-                <linearGradient id="tgt3dCheck" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#fef08a"/>
-                </linearGradient>
-                <filter id="tgt3dGlow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#f59e0b" flood-opacity="0.65"/>
-                </filter>
-                <filter id="tgt3dShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="3"/>
-                </filter>
-              </defs>
-              <ellipse cx="24" cy="42" rx="16" ry="3.5" fill="#000000" opacity="0.65" filter="url(#tgt3dShadow)"/>
-              <circle cx="24" cy="24" r="19" stroke="url(#tgt3dGold)" stroke-width="2.2" stroke-dasharray="5 3" class="anim-3d-radar" filter="url(#tgt3dGlow)"/>
-              <line x1="24" y1="2" x2="24" y2="7" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
-              <line x1="24" y1="41" x2="24" y2="46" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
-              <line x1="2" y1="24" x2="7" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
-              <line x1="41" y1="24" x2="46" y2="24" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
-              <circle cx="24" cy="26" r="13" fill="url(#tgt3dDark)"/>
-              <circle cx="24" cy="24" r="13" fill="url(#tgt3dGold)"/>
-              <circle cx="24" cy="24" r="10.5" fill="#78350f" opacity="0.45"/>
-              <circle cx="24" cy="24" r="12" stroke="#ffffff" stroke-width="1.2" opacity="0.65"/>
-              <path d="M17 24.5l5 5 9-10" stroke="#78350f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0, 1.5)"/>
-              <path d="M17 24.5l5 5 9-10" stroke="url(#tgt3dCheck)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="11" cy="11" r="1.5" fill="#fef08a" class="anim-sparkle"/>
-              <circle cx="37" cy="11" r="1.5" fill="#fef08a" class="anim-sparkle"/>
-            </svg>
-          </div>
-          <span class="pro-stat-badge">${t('dashStatTestsBadge')}</span>
-        </div>
-        <div>
-          <div id="statTests" class="pro-stat-val">${dt}</div>
-          <div class="pro-stat-label">${t('statTestsLabel')}</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashReadyFoot')}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- COMMAND CENTER: XP ANALYTICS & STATS (PRO FULL WIDTH) -->
-    <div style="margin-bottom:32px">
+  dashEl.innerHTML = `
+    <div class="dash-diag-only-wrap">
       <div class="pro-analytics-card">
-        
-        <!-- PRO INTEGRATED HEADER: 3 MODES & LEVEL POD (CLEAN & MINIMAL) -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.06)">
-          <!-- 3 Mode Segmented Control (Connected directly to subjects & progress) -->
-          <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.55);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08)">
-            <button id="chartTabCourses" class="dash-mode-pill ${curMode === 'courses' ? 'active' : ''}" onclick="switchChartMode('courses')">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-              ${t('dashTabCourses')}
-            </button>
-            <button id="chartTabDaily" class="dash-mode-pill ${curMode === 'daily' ? 'active' : ''}" onclick="switchChartMode('daily')">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              ${t('dashTabDaily')}
-            </button>
-            <button id="chartTabTotal" class="dash-mode-pill ${curMode === 'total' ? 'active' : ''}" onclick="switchChartMode('total')">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-              ${t('dashTabTotal')}
-            </button>
+        <div class="dash-diag-head">
+          <div class="dash-diag-title-group">
+            <div class="dash-diag-title">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>${t('dashTabDaily')}</span>
+            </div>
+            <div class="dash-diag-sub">${t('dashDailyGoalFoot')}</div>
           </div>
 
-          <!-- Level Status Pod -->
-          <div style="background:linear-gradient(135deg,rgba(255,255,255,0.04) 0%,rgba(255,255,255,0.01) 100%);border:1px solid rgba(255,255,255,0.09);border-radius:18px;padding:12px 20px;min-width:270px;display:flex;flex-direction:column;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,0.3)">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
-              <div style="display:flex;align-items:center;gap:8px">
-                <span id="dashLvl" style="font-size:0.92rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:6px">
+          <div class="dash-diag-pod">
+            <div class="dash-diag-pod-top">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <span id="dashLvl" style="font-size:0.86rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:5px">
                   🏆 LEVEL ${lv}
                 </span>
-                <span style="padding:2px 8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:4px">
+                <span style="padding:2px 7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:9px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:3px">
                   🔥 ${currentUser?.streak || 0} KUN
                 </span>
               </div>
-              <span id="dashXPInfo" style="font-size:0.9rem;color:#f8fafc;font-weight:950;font-family:monospace">
-                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.75rem">XP</span>
+              <span id="dashXPInfo" style="font-size:0.88rem;color:#f8fafc;font-weight:950;font-family:monospace">
+                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.74rem">XP</span>
               </span>
             </div>
             <div style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
               <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #00d2ff, #00f59b);box-shadow:0 0 14px rgba(0,245,155,.7);transition:width .6s ease"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:0.72rem;color:#94a3b8;font-weight:600;white-space:nowrap">
-              <span>Progress: <strong style="color:#00f59b">${progress}%</strong></span>
-              <span>Keyingisiga: <strong style="color:#f8fafc">${Math.max(0, nextLvXP - xp)} XP</strong></span>
-            </div>
           </div>
         </div>
 
-        <!-- CANVAS CONTAINER WITH CYBER MESH -->
-        <div class="dash-chart-canvas-box" style="height:250px !important">
-          <canvas id="xpChart"></canvas>
-        </div>
-
-        <!-- 7-DAY INTERACTIVE HORIZON STRIP -->
-        <div id="dashWeekTrack" class="dash-week-track"></div>
-
-        <!-- BOTTOM PRO INSIGHT METRICS -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:14px;margin-top:20px">
-          <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(0,245,155,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(0,245,155,0.4);box-shadow:0 0 20px rgba(0,245,155,0.2)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                <polygon points="13 2 4 13 10 13 8 22 19 10 13 10 15 2" fill="url(#xpGrad1)"/>
-                <polygon points="13 4 7 12 11 12 9.5 17 16 11 12 11 13.5 4" fill="#ffffff" opacity="0.6"/>
-              </svg>
-            </div>
-            <div style="flex:1">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Eng yuqori natija</span>
-                <span style="font-size:0.68rem;color:#00f59b;font-weight:800">▲ Rekord</span>
-              </div>
-              <div id="dashMaxDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 XP</div>
-              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Hali mashq qilinmagan</div>
-            </div>
-          </div>
-
-          <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(0,210,255,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(0,210,255,0.4);box-shadow:0 0 20px rgba(0,210,255,0.2)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                <circle cx="12" cy="12" r="9" stroke="#00d2ff" stroke-width="1.8" opacity="0.45"/>
-                <circle cx="12" cy="12" r="5" stroke="#38bdf8" stroke-width="2"/>
-                <circle cx="12" cy="12" r="2" fill="#ffffff"/>
-              </svg>
-            </div>
-            <div style="flex:1">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">O'rtacha faollik</span>
-                <span style="font-size:0.68rem;color:#00d2ff;font-weight:800">Barqaror</span>
-              </div>
-              <div id="dashAvgDailyXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 XP / kun</div>
-              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Faol kunlar o'rtachasi</div>
-            </div>
-          </div>
-
-          <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(245,158,11,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(245,158,11,0.4);box-shadow:0 0 20px rgba(245,158,11,0.2)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                <path d="M12 2c-.5 2.5-2 4.5-4 6-2 1.6-3 3.5-3 5.5a7 7 0 1 0 14 0c0-2-1-3.9-3-5.5-2-1.5-3.5-3.5-4-6z" fill="#f59e0b" opacity="0.35"/>
-                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="12" cy="15" r="1.8" fill="#ffffff"/>
-              </svg>
-            </div>
-            <div style="flex:1">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Faol kunlar</span>
-                <span style="font-size:0.68rem;color:#f59e0b;font-weight:800">0 / 7 kun</span>
-              </div>
-              <div id="dashActiveDaysXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 kun faol</div>
-              <div style="font-size:0.68rem;color:#64748b;margin-top:2px">Darslarni bugun boshlang</div>
-            </div>
-          </div>
-
-          <div class="dash-insight-card">
-            <div class="dash-insight-icon-box" style="background:radial-gradient(circle at 30% 30%, rgba(234,179,8,0.22) 0%, rgba(13,19,35,0.85) 100%);border:1px solid rgba(234,179,8,0.4);box-shadow:0 0 20px rgba(234,179,8,0.2)">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                <circle cx="12" cy="9" r="6" stroke="#fbbf24" stroke-width="2" fill="rgba(234,179,8,0.25)"/>
-                <polygon points="12 5.5 13.2 7.8 15.8 8.1 13.9 9.9 14.5 12.4 12 11.1 9.5 12.4 10.1 9.9 8.2 8.1 10.8 7.8" fill="#ffffff"/>
-                <path d="M8.5 14L7 22l5-2.5L17 22l-1.5-8" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <div style="flex:1">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Haftalik maqsad</span>
-                <span id="dashGoalPct" style="font-size:0.68rem;color:#eab308;font-weight:800">0%</span>
-              </div>
-              <div id="dashGoalXP" style="font-size:1.2rem;color:#f8fafc;font-weight:950;margin-top:2px">0 / 250 XP</div>
-              <div style="width:100%;height:5px;background:rgba(255,255,255,0.08);border-radius:10px;margin-top:6px;overflow:hidden">
-                <div id="dashGoalBar" style="width:0%;height:100%;background:linear-gradient(90deg, #eab308, #00f59b);box-shadow:0 0 10px rgba(0,245,155,.5);transition:width .4s ease"></div>
-              </div>
-            </div>
-          </div>
+        <div class="dash-chart-canvas-box">
+          <canvas id="dashDailyChart"></canvas>
         </div>
       </div>
     </div>
   `;
 
-  setTimeout(initDashboardCharts, 100);
-  loadDashboardQuests();
+  setTimeout(() => initDashboardCharts(0), 60);
 }
 
-let currentChartMode = localStorage.getItem('edubot_chart_mode') || 'courses';
+let currentChartMode = 'daily';
 
-function switchChartMode(mode) {
-  currentChartMode = mode;
-  localStorage.setItem('edubot_chart_mode', mode);
-  const btnC = document.getElementById('chartTabCourses');
-  const btnD = document.getElementById('chartTabDaily');
-  const btnT = document.getElementById('chartTabTotal');
-  
-  [btnC, btnD, btnT].forEach(b => {
-    if (b) b.classList.remove('active');
-  });
-
-  if (mode === 'courses' && btnC) btnC.classList.add('active');
-  else if (mode === 'daily' && btnD) btnD.classList.add('active');
-  else if (mode === 'total' && btnT) btnT.classList.add('active');
-
-  initDashboardCharts();
+function switchChartMode() {
+  currentChartMode = 'daily';
+  initDashboardCharts(0);
 }
 
 async function loadDashboardQuests() {
@@ -2028,10 +1708,130 @@ function renderAll() {
 
 // renderAll moved to top
 
-let xpChartInstance = null;
-async function initDashboardCharts() {
-  const canvas = document.getElementById('xpChart');
+function drawFallbackDailyDiagram(canvas, labels, shortLabels, dailyEarned, todayIdx) {
   if (!canvas) return;
+  const box = canvas.parentElement;
+  const w = Math.max(280, (box && box.clientWidth ? box.clientWidth - 16 : 0) || canvas.clientWidth || 320);
+  const h = Math.max(220, (box && box.clientHeight ? box.clientHeight - 16 : 0) || canvas.clientHeight || 280);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const isLight = typeof document !== 'undefined' && document.body && document.body.classList.contains('light-mode');
+  const padL = 44, padR = 14, padT = 36, padB = 30;
+  const plotW = Math.max(120, w - padL - padR);
+  const plotH = Math.max(100, h - padT - padB);
+  const maxVal = Math.max(70, ...dailyEarned, 50);
+  const stepY = maxVal <= 70 ? 10 : Math.ceil(maxVal / 7 / 10) * 10;
+  const yMax = Math.ceil(maxVal / stepY) * stepY;
+
+  ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+  ctx.textBaseline = 'middle';
+  for (let v = 0; v <= yMax; v += stepY) {
+    const y = padT + plotH - (v / yMax) * plotH;
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+
+    ctx.fillStyle = isLight ? '#475569' : '#64748b';
+    ctx.textAlign = 'right';
+    ctx.fillText(v + ' XP', padL - 6, y);
+  }
+
+  const slotW = plotW / 7;
+  const barW = Math.min(44, Math.max(18, slotW * 0.56));
+  for (let i = 0; i < 7; i++) {
+    const cx = padL + slotW * (i + 0.5);
+    const val = dailyEarned[i] || 0;
+    const isToday = i === todayIdx;
+    const barVal = val > 0 ? val : 50;
+    const bh = Math.max(10, (barVal / yMax) * plotH);
+    const bx = cx - barW / 2;
+    const by = padT + plotH - bh;
+
+    ctx.save();
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, barW, bh, 11);
+    else ctx.rect(bx, by, barW, bh);
+
+    if (val > 0) {
+      const grad = ctx.createLinearGradient(0, by, 0, padT + plotH);
+      grad.addColorStop(0, '#00f59b');
+      grad.addColorStop(0.5, '#00d2ff');
+      grad.addColorStop(1, 'rgba(99, 102, 241, 0.65)');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#00f59b';
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isToday ? 'rgba(0, 210, 255, 0.16)' : (isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.025)');
+      ctx.strokeStyle = isToday ? '#00d2ff' : 'rgba(0, 210, 255, 0.25)';
+      ctx.lineWidth = isToday ? 1.8 : 1.1;
+      if (!isToday && ctx.setLineDash) ctx.setLineDash([4, 4]);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = isToday ? '#00d2ff' : (isLight ? '#334155' : '#94a3b8');
+    ctx.font = (isToday ? '800 ' : '600 ') + (w < 440 ? '10px' : '11px') + ' system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(w < 500 ? shortLabels[i] : labels[i], cx, padT + plotH + 16);
+
+    if (isToday && val === 0) {
+      const pillTxt = w < 390 ? '⚡ 50 XP' : "⚡ Bugun start: 50 XP to'plang";
+      ctx.font = 'bold 10.5px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(pillTxt).width;
+      const pw = tw + 20, ph = 24;
+      const py = Math.max(6, padT + plotH - 36);
+      const px = Math.max(6, Math.min(w - pw - 6, cx - pw / 2));
+      ctx.fillStyle = 'rgba(6, 18, 38, 0.96)';
+      ctx.strokeStyle = '#00d2ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(px, py, pw, ph, 12);
+      else ctx.rect(px, py, pw, ph);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(pillTxt, px + pw / 2, py + ph / 2);
+    }
+  }
+}
+
+let xpChartInstance = null;
+let xpChartResizeBound = false;
+async function initDashboardCharts(retryCount = 0) {
+  const canvas = document.getElementById('dashDailyChart');
+  if (!canvas) return;
+  if (!xpChartResizeBound && typeof window !== 'undefined' && window.addEventListener) {
+    xpChartResizeBound = true;
+    let rTimer = null;
+    window.addEventListener('resize', () => {
+      const d = document.getElementById('dashboard');
+      if (!d || !d.classList.contains('active') || !document.getElementById('dashDailyChart')) return;
+      clearTimeout(rTimer);
+      rTimer = setTimeout(() => initDashboardCharts(0), 180);
+    });
+  }
+
+  if ((canvas.clientWidth || 0) === 0 && retryCount < 4) {
+    setTimeout(() => initDashboardCharts(retryCount + 1), 130);
+    return;
+  }
+
   if (typeof Chart !== 'undefined' && Chart.getChart) {
     const existing = Chart.getChart(canvas);
     if (existing) {
@@ -2047,7 +1847,6 @@ async function initDashboardCharts() {
   // 1. Foydalanuvchining real to'plangan XP si
   let history = currentUser?.xpHistory || [];
 
-  // Serverdan eng so'nggi real progress/tarixni yuklash
   if (token) {
     try {
       const res = await fetch(`${API}/users/progress`, {
@@ -2064,7 +1863,6 @@ async function initDashboardCharts() {
     }
   }
 
-  // Boshlang'ich mock/seed ma'lumotlarni tozalab, FAQAT haqiqiy yechilgan test/dars ballarini olish
   history = (history || []).filter(item => item && item.source !== 'seed' && item.label !== "Boshlang'ich XP" && item.label !== "Admin XP" && Number(item.amount) > 0);
   if (currentUser) {
     currentUser.xpHistory = history;
@@ -2073,26 +1871,35 @@ async function initDashboardCharts() {
     try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
     updateUI();
   }
-  const userXP = totalXP();
 
-  // 2. Real kunlarni aniqlash (Dushanbadan Yakshanbagacha)
+  // 2. Real hafta kunlari (Dushanbadan Yakshanbagacha)
   const now = new Date();
-  const todayIdx = (now.getDay() + 6) % 7; // 0: Dushanba ... 6: Yakshanba
+  const todayIdx = (now.getDay() + 6) % 7;
   const monday = new Date(now);
   monday.setDate(now.getDate() - todayIdx);
   monday.setHours(0, 0, 0, 0);
 
-  const weekDayNames = [
-    { short: 'Dush', full: 'Dushanba' },
-    { short: 'Sesh', full: 'Seshanba' },
-    { short: 'Chor', full: 'Chorshanba' },
-    { short: 'Pay',  full: 'Payshanba' },
-    { short: 'Jum',  full: 'Juma' },
-    { short: 'Shan', full: 'Shanba' },
-    { short: 'Yak',  full: 'Yakshanba' }
-  ];
+  const dayMap = {
+    uz: [
+      { short: 'Dush', full: 'Dushanba' }, { short: 'Sesh', full: 'Seshanba' },
+      { short: 'Chor', full: 'Chorshanba' }, { short: 'Pay', full: 'Payshanba' },
+      { short: 'Jum', full: 'Juma' }, { short: 'Shan', full: 'Shanba' }, { short: 'Yak', full: 'Yakshanba' }
+    ],
+    en: [
+      { short: 'Mon', full: 'Monday' }, { short: 'Tue', full: 'Tuesday' },
+      { short: 'Wed', full: 'Wednesday' }, { short: 'Thu', full: 'Thursday' },
+      { short: 'Fri', full: 'Friday' }, { short: 'Sat', full: 'Saturday' }, { short: 'Sun', full: 'Sunday' }
+    ],
+    de: [
+      { short: 'Mo', full: 'Montag' }, { short: 'Di', full: 'Dienstag' },
+      { short: 'Mi', full: 'Mittwoch' }, { short: 'Do', full: 'Donnerstag' },
+      { short: 'Fr', full: 'Freitag' }, { short: 'Sa', full: 'Samstag' }, { short: 'So', full: 'Sonntag' }
+    ]
+  };
+  const weekDayNames = dayMap[currentLang] || dayMap.uz;
 
   const labels = [];
+  const shortLabels = [];
   const dateKeys = [];
   const dayDisplayDates = [];
   const dailyEarned = [0, 0, 0, 0, 0, 0, 0];
@@ -2107,395 +1914,111 @@ async function initDashboardCharts() {
 
     dateKeys.push(dateKey);
     dayDisplayDates.push(formatted);
+    shortLabels.push(weekDayNames[i].short);
     labels.push(`${weekDayNames[i].short} (${formatted})`);
   }
 
-  // 3. Tarixdan har bir kun uchun REAL olingan ballarni hisoblash
-  let thisWeekTotal = 0;
   history.forEach(item => {
     if (!item.createdAt || !item.amount) return;
     const itemDate = new Date(item.createdAt);
     const itemKey = `${itemDate.getFullYear()}-${String(itemDate.getMonth() + 1).padStart(2, '0')}-${String(itemDate.getDate()).padStart(2, '0')}`;
     const idx = dateKeys.indexOf(itemKey);
     if (idx !== -1) {
-      const amt = Number(item.amount) || 0;
-      dailyEarned[idx] += amt;
-      thisWeekTotal += amt;
+      dailyEarned[idx] += Number(item.amount) || 0;
     }
   });
 
-  const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'courses';
+  if (typeof Chart === 'undefined') {
+    drawFallbackDailyDiagram(canvas, labels, shortLabels, dailyEarned, todayIdx);
+    return;
+  }
 
-  // Platformaning 2 ta asosiy til kursi (Deutsch & English)
-  const dTotal = typeof DEUTSCH_LEVELS !== 'undefined'
-    ? ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((DEUTSCH_LEVELS[lv]?.topics || []).length), 0)
-    : 56;
-  const eTotal = typeof ENGLISH_LEVELS !== 'undefined'
-    ? ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((ENGLISH_LEVELS[lv]?.topics || []).length), 0)
-    : 8;
-  const courseDefs = [
-    { id: 7, title: t('courseTitleDe'), short: 'DE • Deutsch AI Lehrer', color: '#6366f1', total: dTotal, reward: 4250 },
-    { id: 8, title: t('courseTitleEn'), short: 'EN • English AI Teacher', color: '#10b981', total: eTotal, reward: 3800 }
+  const chartData = [...dailyEarned];
+  const chartHeight = canvas.clientHeight || 320;
+  const isNarrow = (canvas.clientWidth || window.innerWidth || 800) < 520;
+  const isLight = typeof document !== 'undefined' && document.body && document.body.classList.contains('light-mode');
+  const suggestedYMax = Math.max(70, ...dailyEarned) + 10;
+  const chartLabels = isNarrow ? shortLabels : labels;
+
+  const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+  barGrad.addColorStop(0, '#00f59b');
+  barGrad.addColorStop(0.4, '#00d2ff');
+  barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)');
+
+  const todayBarGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
+  todayBarGrad.addColorStop(0, 'rgba(0, 210, 255, 0.28)');
+  todayBarGrad.addColorStop(1, 'rgba(0, 210, 255, 0.05)');
+
+  const activeBarData = chartData.map((val) => val);
+  const targetDockData = chartData.map((val) => (val > 0 ? 0 : 50));
+
+  const datasets = [
+    {
+      label: 'To\'plangan XP',
+      data: activeBarData,
+      backgroundColor: activeBarData.map(val => val > 0 ? barGrad : 'transparent'),
+      borderColor: activeBarData.map(val => val > 0 ? '#00f59b' : 'transparent'),
+      borderWidth: 1.5,
+      borderRadius: isNarrow ? 9 : 14,
+      borderSkipped: false,
+      maxBarThickness: isNarrow ? 30 : 48,
+      order: 1
+    },
+    {
+      label: 'Kunlik Marra Sloti (50 XP)',
+      data: targetDockData,
+      backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : (isLight ? 'rgba(15, 23, 42, 0.035)' : 'rgba(255, 255, 255, 0.025)'))),
+      borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.24)')),
+      borderWidth: targetDockData.map((val, idx) => (idx === todayIdx ? 2 : 1.2)),
+      borderDash: targetDockData.map((val, idx) => (idx === todayIdx ? [] : [4, 4])),
+      borderRadius: isNarrow ? 9 : 14,
+      borderSkipped: false,
+      maxBarThickness: isNarrow ? 30 : 48,
+      order: 2
+    }
   ];
 
-  // 4. Status lentasi: 'courses' rejimida 2 ta til kursining interaktiv kartalari
-  const trackEl = document.getElementById('dashWeekTrack');
-  if (trackEl) {
-    if (mode === 'courses') {
-      trackEl.className = 'dash-course-track';
-      trackEl.innerHTML = courseDefs.map(c => {
-        const cp = getCP(c.id);
-        let done = (cp.done || []).length;
-        if (c.id === 7 && typeof getDeutschProgress === 'function') {
-          const dp = getDeutschProgress();
-          done = Object.values(dp).filter(x => x && x.passed).length;
-        } else if (c.id === 8 && typeof getEnglishProgress === 'function') {
-          const ep = getEnglishProgress();
-          done = Object.values(ep).filter(x => x && x.passed).length;
-        }
-        const pct = Math.round((done / Math.max(1, c.total)) * 100);
-        const isComplete = done >= c.total;
-        return `
-          <div class="dash-course-card" onclick="openCourse(${c.id})" style="border-top:2px solid ${c.color}">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:0.84rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px">
-                ${c.short}
-              </span>
-              <span style="padding:2px 7px;background:rgba(255,255,255,0.06);border-radius:8px;font-size:0.68rem;font-weight:800;color:${c.color};font-family:monospace">
-                +${c.reward} XP
-              </span>
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0">
-              <div style="font-size:0.86rem;color:#cbd5e1;font-weight:800">
-                ${done} / ${c.total} <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">${t('lessonsUnit')}</span>
-              </div>
-              <div style="font-size:0.78rem;font-weight:900;color:${done > 0 ? c.color : '#64748b'}">
-                ${pct}%
-              </div>
-            </div>
-
-            <div style="width:100%;height:5px;background:rgba(255,255,255,0.07);border-radius:10px;overflow:hidden">
-              <div style="width:${pct}%;height:100%;background:${c.color};border-radius:10px;box-shadow:0 0 10px ${c.color};transition:width .4s ease"></div>
-            </div>
-
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
-              <span style="font-size:0.7rem;color:${done > 0 ? '#00f59b' : '#94a3b8'};font-weight:700">
-                ${isComplete ? t('dashStatusDone') : (done > 0 ? t('dashStatusInProg') : t('dashStatusReady'))}
-              </span>
-              <button class="dash-course-chip-btn" onclick="event.stopPropagation();openCourse(${c.id})">
-                ${done > 0 ? t('dashContinue') : t('dashStart')} ➔
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    } else {
-      trackEl.className = 'dash-week-track';
-      trackEl.innerHTML = labels.map((lbl, idx) => {
-        const earned = dailyEarned[idx] || 0;
-        const isPast = idx < todayIdx;
-        const isToday = idx === todayIdx;
-        const isTomorrow = idx === todayIdx + 1;
-        const dayName = weekDayNames[idx].short;
-        const dayDate = dayDisplayDates[idx];
-        
-        let cardClass = 'dash-day-card upcoming';
-        let statusBadge = '';
-        let xpText = '';
-        let iconSvg = '';
-        let progressColor = 'rgba(255,255,255,0.06)';
-        let progressWidth = '15%';
-
-        if (earned > 0) {
-          cardClass = 'dash-day-card active';
-          statusBadge = `<span style="color:#00f59b;font-weight:800;font-size:0.68rem">✅ Bajarildi</span>`;
-          xpText = `<span style="color:#00f59b;font-weight:950;font-size:1.05rem">+${earned} XP</span>`;
-          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00f59b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-          progressColor = '#00f59b';
-          progressWidth = '100%';
-        } else if (isToday) {
-          cardClass = 'dash-day-card target';
-          statusBadge = `<span style="color:#00d2ff;font-weight:800;font-size:0.68rem">⚡ Bugungi marra</span>`;
-          xpText = `<span style="color:#f8fafc;font-weight:900;font-size:0.95rem">50 XP reja</span>`;
-          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`;
-          progressColor = '#00d2ff';
-          progressWidth = '50%';
-        } else if (isTomorrow) {
-          cardClass = 'dash-day-card target';
-          statusBadge = `<span style="color:#38bdf8;font-weight:800;font-size:0.68rem">🎯 Ertangi reja</span>`;
-          xpText = `<span style="color:#cbd5e1;font-weight:800;font-size:0.92rem">50 XP reja</span>`;
-          iconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-          progressColor = '#38bdf8';
-          progressWidth = '30%';
-        } else {
-          const isSunday = idx === 6;
-          statusBadge = `<span style="color:#64748b;font-weight:700;font-size:0.66rem">${isSunday ? '🏆 Hafta marrasi' : '🔒 Rejada'}</span>`;
-          xpText = `<span style="color:#94a3b8;font-weight:700;font-size:0.88rem">${isSunday ? '250 XP jami' : '50 XP reja'}</span>`;
-          iconSvg = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#64748b" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-        }
-
-        return `
-          <div class="${cardClass}">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:0.75rem;font-weight:800;color:${earned > 0 ? '#00f59b' : (isToday ? '#00d2ff' : '#94a3b8')}">${dayName}</span>
-              <span style="font-size:0.7rem;color:#64748b;font-family:monospace">${dayDate}</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0">
-              <div>${xpText}</div>
-              <div style="opacity:0.9">${iconSvg}</div>
-            </div>
-            <div style="width:100%;height:4px;background:rgba(255,255,255,0.06);border-radius:10px;overflow:hidden">
-              <div style="width:${progressWidth};height:100%;background:${progressColor};border-radius:10px;box-shadow:0 0 8px ${progressColor}"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              ${statusBadge}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-  }
-
-  let chartData = [];
-  if (mode === 'daily') {
-    chartData = [...dailyEarned];
-  } else {
-    const baseXP = Math.max(0, userXP - thisWeekTotal);
-    let running = baseXP;
-    chartData = dailyEarned.map((val) => {
-      running += val;
-      return running;
-    });
-  }
-
-  // Insight kartalar ko'rsatkichlari
-  const totalDoneLessons = courseDefs.reduce((s, c) => s + ((getCP(c.id).done || []).length), 0);
-  const overallPct = Math.min(100, Math.round((totalDoneLessons / 19) * 100));
-
-  const maxEl = document.getElementById('dashMaxDailyXP');
-  const avgEl = document.getElementById('dashAvgDailyXP');
-  const actEl = document.getElementById('dashActiveDaysXP');
-  const goalEl = document.getElementById('dashGoalXP');
-  const goalBar = document.getElementById('dashGoalBar');
-  const goalPctEl = document.getElementById('dashGoalPct');
-
-  if (mode === 'courses') {
-    if (maxEl) maxEl.textContent = '4 ta Fan';
-    if (avgEl) avgEl.textContent = '19 ta Dars';
-    if (actEl) actEl.textContent = `${totalDoneLessons} / 19 yakunlandi`;
-    if (goalEl) goalEl.textContent = `${overallPct}% o'zlashtirish`;
-    if (goalBar) goalBar.style.width = `${overallPct}%`;
-    if (goalPctEl) goalPctEl.textContent = `${overallPct}%`;
-  } else {
-    const maxDaily = Math.max(...dailyEarned, 0);
-    const activeDays = dailyEarned.filter(x => x > 0).length;
-    const avgDaily = activeDays > 0 ? Math.round(thisWeekTotal / activeDays) : 0;
-    const goalTarget = 250;
-    const goalPct = Math.min(100, Math.round((thisWeekTotal / goalTarget) * 100));
-
-    if (maxEl) maxEl.textContent = `${maxDaily} XP`;
-    if (avgEl) avgEl.textContent = `${avgDaily} XP / kun`;
-    if (actEl) actEl.textContent = `${activeDays} kun faol`;
-    if (goalEl) goalEl.textContent = `${thisWeekTotal} / ${goalTarget} XP`;
-    if (goalBar) goalBar.style.width = `${goalPct}%`;
-    if (goalPctEl) goalPctEl.textContent = `${goalPct}%`;
-  }
-
-  // Dynamic canvas vertical gradients & datasets
-  const chartHeight = canvas.clientHeight || 250;
-  let chartType = 'bar';
-  let datasets = [];
-  let isStacked = false;
-  let suggestedYMax = 65;
-  let chartLabels = labels;
-  let chartIndexAxis = 'x';
-
-  if (mode === 'courses') {
-    chartType = 'bar';
-    chartIndexAxis = 'y';
-    isStacked = true;
-    suggestedYMax = 5;
-    chartLabels = courseDefs.map(c => c.short);
-
-    const doneData = courseDefs.map(c => {
-      const cp = getCP(c.id);
-      return Math.min(c.total, (cp.done || []).length);
-    });
-    const remData = courseDefs.map((c, i) => Math.max(0, c.total - doneData[i]));
-
-    datasets = [
-      {
-        label: "O'zlashtirilgan darslar",
-        data: doneData,
-        backgroundColor: courseDefs.map(c => c.color),
-        borderColor: courseDefs.map(c => c.color),
-        borderWidth: 1.5,
-        borderRadius: 10,
-        borderSkipped: false,
-        maxBarThickness: 24,
-        order: 1
-      },
-      {
-        label: 'Qolgan darslar (Rejada)',
-        data: remData,
-        backgroundColor: courseDefs.map(c => 'rgba(255, 255, 255, 0.04)'),
-        borderColor: courseDefs.map(c => 'rgba(255, 255, 255, 0.12)'),
-        borderWidth: 1.2,
-        borderDash: [4, 4],
-        borderRadius: 10,
-        borderSkipped: false,
-        maxBarThickness: 24,
-        order: 2
-      }
-    ];
-  } else if (mode === 'daily') {
-    chartType = 'bar';
-    chartIndexAxis = 'x';
-    isStacked = true;
-    suggestedYMax = 65;
-    chartLabels = labels;
-
-    const barGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    barGrad.addColorStop(0, '#00f59b');
-    barGrad.addColorStop(0.4, '#00d2ff');
-    barGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)');
-
-    const todayBarGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    todayBarGrad.addColorStop(0, 'rgba(0, 210, 255, 0.28)');
-    todayBarGrad.addColorStop(1, 'rgba(0, 210, 255, 0.05)');
-
-    const activeBarData = chartData.map((val) => val);
-    const targetDockData = chartData.map((val) => (val > 0 ? 0 : 50));
-
-    datasets = [
-      {
-        label: 'To\'plangan XP',
-        data: activeBarData,
-        backgroundColor: activeBarData.map(val => val > 0 ? barGrad : 'transparent'),
-        borderColor: activeBarData.map(val => val > 0 ? '#00f59b' : 'transparent'),
-        borderWidth: 1.5,
-        borderRadius: 14,
-        borderSkipped: false,
-        maxBarThickness: 46,
-        order: 1
-      },
-      {
-        label: 'Kunlik Marra Sloti (50 XP)',
-        data: targetDockData,
-        backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : 'rgba(255, 255, 255, 0.025)')),
-        borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.22)')),
-        borderWidth: targetDockData.map((val, idx) => (idx === todayIdx ? 2 : 1.2)),
-        borderDash: targetDockData.map((val, idx) => (idx === todayIdx ? [] : [4, 4])),
-        borderRadius: 14,
-        borderSkipped: false,
-        maxBarThickness: 46,
-        order: 2
-      }
-    ];
-  } else {
-    // 'total' mode
-    chartType = 'line';
-    chartIndexAxis = 'x';
-    chartLabels = labels;
-    const totalGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    totalGrad.addColorStop(0, 'rgba(0, 245, 155, 0.45)');
-    totalGrad.addColorStop(0.5, 'rgba(0, 210, 255, 0.15)');
-    totalGrad.addColorStop(1, 'rgba(0, 210, 255, 0.00)');
-
-    const targetGrad = ctx.createLinearGradient(0, 0, 0, chartHeight);
-    targetGrad.addColorStop(0, 'rgba(0, 210, 255, 0.22)');
-    targetGrad.addColorStop(0.6, 'rgba(99, 102, 241, 0.08)');
-    targetGrad.addColorStop(1, 'rgba(99, 102, 241, 0.00)');
-
-    const targetTrajectory = [50, 85, 120, 160, 200, 230, 250];
-    suggestedYMax = 270;
-
-    const realCurve = chartData.map((val, idx) => (idx <= todayIdx ? val : null));
-
-    datasets = [
-      {
-        label: 'Jami O\'sish (Sizning Natijangiz)',
-        data: realCurve,
-        borderColor: '#00f59b',
-        backgroundColor: totalGrad,
-        borderWidth: 3.5,
-        tension: 0.38,
-        fill: true,
-        spanGaps: false,
-        pointRadius: chartData.map((val, idx) => (idx === todayIdx ? 8 : (idx < todayIdx ? 4 : 0))),
-        pointBackgroundColor: chartData.map((val, idx) => (idx === todayIdx ? '#ffffff' : '#00f59b')),
-        pointBorderColor: '#00f59b',
-        pointBorderWidth: 2.5,
-        pointHoverRadius: 10,
-        pointHoverBackgroundColor: '#ffffff',
-        pointHoverBorderColor: '#00f59b',
-        order: 1
-      },
-      {
-        label: 'Rejadagi Dinamika (250 XP maqsad)',
-        data: targetTrajectory,
-        borderColor: '#00d2ff',
-        backgroundColor: targetGrad,
-        borderWidth: 2,
-        borderDash: [5, 5],
-        tension: 0.38,
-        fill: true,
-        pointRadius: targetTrajectory.map((val, idx) => (idx === todayIdx || idx === 6 ? 5 : 2.5)),
-        pointBackgroundColor: targetTrajectory.map((val, idx) => (idx === 6 ? '#f59e0b' : '#00d2ff')),
-        pointBorderColor: '#ffffff',
-        pointBorderWidth: 1.5,
-        order: 2
-      }
-    ];
-  }
-
-  // Floating Badge Plugin directly on Canvas
   const floatingBadgePlugin = {
     id: 'floatingBadgePlugin',
     afterDatasetsDraw(chart) {
       const pctx = chart.ctx;
-      if (mode === 'courses') {
-        const meta0 = chart.getDatasetMeta(0);
-        const meta1 = chart.getDatasetMeta(1);
-        if (!meta0 || !meta0.data) return;
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data) return;
+      const cw = chart.width || 320;
 
-        courseDefs.forEach((c, index) => {
-          const el0 = meta0.data[index];
-          const el1 = meta1 && meta1.data ? meta1.data[index] : null;
-          if (!el0) return;
-
-          const cp = getCP(c.id);
-          const done = (cp.done || []).length;
-          const pct = Math.round((done / c.total) * 100);
-          const barY = Math.round(el0.y);
-          const barRight = el1 ? Math.max(el0.x || 0, el1.x || 0) : (el0.x || 0);
-
+      meta.data.forEach((element, index) => {
+        const val = chartData[index];
+        if (val > 0) {
+          const pos = element.tooltipPosition();
           pctx.save();
-          const badgeText = done > 0 
-            ? `${done}/${c.total} dars (${pct}%) • +${c.reward} XP ➔` 
-            : `${done}/${c.total} dars • Boshlash ➔ (+${c.reward} XP)`;
-
-          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+          const badgeText = cw < 420 ? `+${val} XP` : `+${val} XP • Rekord ⚡`;
+          pctx.font = cw < 420
+            ? 'bold 10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+            : 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
           const textWidth = pctx.measureText(badgeText).width;
-          const bWidth = textWidth + 20;
-          const bHeight = 22;
-          const bX = Math.min(chart.width - bWidth - 10, Math.max(70, barRight - bWidth - 8));
-          const bY = Math.round(barY - bHeight / 2);
+          const bWidth = textWidth + (cw < 420 ? 18 : 26);
+          const bHeight = cw < 420 ? 22 : 26;
+          const bX = Math.max(6, Math.min(cw - bWidth - 6, Math.round(pos.x - bWidth / 2)));
+          const bY = Math.max(6, Math.round(pos.y - 34));
+          const tipX = Math.max(bX + 8, Math.min(bX + bWidth - 8, pos.x));
 
-          pctx.fillStyle = 'rgba(9, 14, 28, 0.90)';
-          pctx.strokeStyle = c.color;
-          pctx.lineWidth = 1.3;
-          pctx.shadowColor = c.color;
-          pctx.shadowBlur = 8;
+          pctx.shadowColor = 'rgba(0, 245, 155, 0.85)';
+          pctx.shadowBlur = 14;
+          pctx.fillStyle = 'rgba(9, 14, 28, 0.96)';
+          pctx.strokeStyle = '#00f59b';
+          pctx.lineWidth = 1.6;
           pctx.beginPath();
-          if (typeof pctx.roundRect === 'function') {
-            pctx.roundRect(bX, bY, bWidth, bHeight, 10);
-          } else {
-            pctx.rect(bX, bY, bWidth, bHeight);
-          }
+          if (typeof pctx.roundRect === 'function') pctx.roundRect(bX, bY, bWidth, bHeight, 12);
+          else pctx.rect(bX, bY, bWidth, bHeight);
           pctx.fill();
           pctx.stroke();
+
+          pctx.beginPath();
+          pctx.moveTo(tipX - 4, bY + bHeight);
+          pctx.lineTo(tipX, bY + bHeight + 4);
+          pctx.lineTo(tipX + 4, bY + bHeight);
+          pctx.fillStyle = '#00f59b';
+          pctx.fill();
 
           pctx.shadowBlur = 0;
           pctx.fillStyle = '#ffffff';
@@ -2503,176 +2026,77 @@ async function initDashboardCharts() {
           pctx.textBaseline = 'middle';
           pctx.fillText(badgeText, bX + bWidth / 2, bY + bHeight / 2);
           pctx.restore();
-        });
-        return;
-      }
-
-      // Daily / Total mode badges
-      const meta = chart.getDatasetMeta(0);
-      if (!meta || !meta.data) return;
-
-      meta.data.forEach((element, index) => {
-        const val = chartData[index];
-        if (val > 0) {
-          const pos = element.tooltipPosition();
-          pctx.save();
-          const badgeText = `+${val} XP • Rekord ⚡`;
-          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-          const textWidth = pctx.measureText(badgeText).width;
-          const bWidth = textWidth + 26;
-          const bHeight = 26;
-          const bX = Math.round(pos.x - bWidth / 2);
-          const bY = Math.round(pos.y - 36);
-
-          pctx.shadowColor = 'rgba(0, 245, 155, 0.9)';
-          pctx.shadowBlur = 18;
-          pctx.fillStyle = 'rgba(9, 14, 28, 0.96)';
-          pctx.strokeStyle = '#00f59b';
-          pctx.lineWidth = 1.8;
-          pctx.beginPath();
-          if (typeof pctx.roundRect === 'function') {
-            pctx.roundRect(bX, bY, bWidth, bHeight, 13);
-          } else {
-            pctx.rect(bX, bY, bWidth, bHeight);
-          }
-          pctx.fill();
-          pctx.stroke();
-
-          pctx.beginPath();
-          pctx.moveTo(pos.x - 5, bY + bHeight);
-          pctx.lineTo(pos.x, bY + bHeight + 5);
-          pctx.lineTo(pos.x + 5, bY + bHeight);
-          pctx.fillStyle = '#00f59b';
-          pctx.fill();
-
-          pctx.shadowBlur = 0;
-          pctx.fillStyle = '#00f59b';
-          pctx.beginPath();
-          pctx.arc(bX + 12, bY + bHeight / 2, 3.5, 0, Math.PI * 2);
-          pctx.fill();
-
-          pctx.fillStyle = '#ffffff';
-          pctx.textAlign = 'left';
-          pctx.textBaseline = 'middle';
-          pctx.fillText(badgeText, bX + 20, bY + bHeight / 2);
-          pctx.restore();
-        } else if (index === todayIdx && meta.data[todayIdx] && mode === 'daily') {
+        } else if (index === todayIdx && meta.data[todayIdx]) {
           const pos = meta.data[todayIdx].tooltipPosition();
           pctx.save();
           pctx.shadowColor = '#00d2ff';
-          pctx.shadowBlur = 14;
+          pctx.shadowBlur = 12;
           pctx.strokeStyle = '#00d2ff';
-          pctx.lineWidth = 2.2;
+          pctx.lineWidth = 2;
           pctx.beginPath();
-          pctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+          pctx.arc(pos.x, pos.y, cw < 420 ? 6 : 8, 0, Math.PI * 2);
           pctx.stroke();
 
-          const todayText = '⚡ Bugun start: 50 XP to\'plang';
-          pctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+          const todayText = cw < 410
+            ? (currentLang === 'en' ? '⚡ Start: 50 XP' : currentLang === 'de' ? '⚡ Start: 50 XP' : '⚡ Bugun: 50 XP')
+            : (currentLang === 'en' ? '⚡ Start today: earn 50 XP' : currentLang === 'de' ? '⚡ Heute Start: 50 XP sammeln' : '⚡ Bugun start: 50 XP to\'plang');
+          pctx.font = cw < 420
+            ? 'bold 10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+            : 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
           const tWidth = pctx.measureText(todayText).width;
-          const tbWidth = tWidth + 24;
-          const tbHeight = 25;
-          const tbX = Math.round(pos.x - tbWidth / 2);
-          const tbY = Math.max(10, Math.round(pos.y - 38));
+          const tbWidth = tWidth + (cw < 420 ? 18 : 24);
+          const tbHeight = cw < 420 ? 22 : 25;
+          const tbX = Math.max(6, Math.min(cw - tbWidth - 6, Math.round(pos.x - tbWidth / 2)));
+          const tbY = Math.max(8, Math.round(pos.y - 36));
+          const tipX = Math.max(tbX + 8, Math.min(tbX + tbWidth - 8, pos.x));
 
           pctx.fillStyle = 'rgba(6, 18, 38, 0.96)';
           pctx.strokeStyle = '#00d2ff';
-          pctx.lineWidth = 1.6;
+          pctx.lineWidth = 1.5;
           pctx.beginPath();
-          if (typeof pctx.roundRect === 'function') {
-            pctx.roundRect(tbX, tbY, tbWidth, tbHeight, 12);
-          } else {
-            pctx.rect(tbX, tbY, tbWidth, tbHeight);
-          }
+          if (typeof pctx.roundRect === 'function') pctx.roundRect(tbX, tbY, tbWidth, tbHeight, 12);
+          else pctx.rect(tbX, tbY, tbWidth, tbHeight);
           pctx.fill();
           pctx.stroke();
 
           pctx.beginPath();
-          pctx.moveTo(pos.x - 4, tbY + tbHeight);
-          pctx.lineTo(pos.x, tbY + tbHeight + 4);
-          pctx.lineTo(pos.x + 4, tbY + tbHeight);
+          pctx.moveTo(tipX - 4, tbY + tbHeight);
+          pctx.lineTo(tipX, tbY + tbHeight + 4);
+          pctx.lineTo(tipX + 4, tbY + tbHeight);
           pctx.fillStyle = '#00d2ff';
           pctx.fill();
 
           pctx.shadowBlur = 0;
           pctx.fillStyle = '#00d2ff';
           pctx.beginPath();
-          pctx.arc(tbX + 10, tbY + tbHeight / 2, 3, 0, Math.PI * 2);
+          pctx.arc(tbX + 9, tbY + tbHeight / 2, 2.8, 0, Math.PI * 2);
           pctx.fill();
 
           pctx.fillStyle = '#ffffff';
           pctx.textAlign = 'left';
           pctx.textBaseline = 'middle';
-          pctx.fillText(todayText, tbX + 18, tbY + tbHeight / 2);
+          pctx.fillText(todayText, tbX + 16, tbY + tbHeight / 2);
           pctx.restore();
         }
       });
-
-      if (mode === 'total') {
-        const meta2 = chart.getDatasetMeta(1);
-        if (meta2 && meta2.data && meta2.data[6]) {
-          const posGoal = meta2.data[6].tooltipPosition();
-          pctx.save();
-          const goalBadge = '🏆 250 XP Maqsad';
-          pctx.font = 'bold 10.5px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-          const gWidth = pctx.measureText(goalBadge).width;
-          const gbWidth = gWidth + 20;
-          const gbHeight = 24;
-          const gbX = Math.min(chart.width - gbWidth - 10, Math.round(posGoal.x - gbWidth / 2));
-          const gbY = Math.round(posGoal.y - 32);
-
-          pctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
-          pctx.shadowBlur = 12;
-          pctx.fillStyle = 'rgba(24, 16, 8, 0.94)';
-          pctx.strokeStyle = '#f59e0b';
-          pctx.lineWidth = 1.4;
-          pctx.beginPath();
-          if (typeof pctx.roundRect === 'function') {
-            pctx.roundRect(gbX, gbY, gbWidth, gbHeight, 11);
-          } else {
-            pctx.rect(gbX, gbY, gbWidth, gbHeight);
-          }
-          pctx.fill();
-          pctx.stroke();
-
-          pctx.shadowBlur = 0;
-          pctx.fillStyle = '#fde047';
-          pctx.textAlign = 'center';
-          pctx.textBaseline = 'middle';
-          pctx.fillText(goalBadge, gbX + gbWidth / 2, gbY + gbHeight / 2);
-          pctx.restore();
-        }
-      }
     }
   };
 
   try {
     xpChartInstance = new Chart(ctx, {
-      type: chartType,
+      type: 'bar',
       data: {
         labels: chartLabels,
         datasets: datasets
       },
       plugins: [floatingBadgePlugin],
       options: {
-        indexAxis: chartIndexAxis,
+        indexAxis: 'x',
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 650, easing: 'easeOutQuart' },
-        onClick: (evt, elements) => {
-          if (mode === 'courses' && elements && elements.length > 0) {
-            const idx = elements[0].index;
-            const targetC = courseDefs[idx];
-            if (targetC) openCourse(targetC.id);
-          }
-        },
-        onHover: (evt, elements) => {
-          if (mode === 'courses') {
-            const canvasEl = evt.native ? evt.native.target : (evt.chart ? evt.chart.canvas : null);
-            if (canvasEl) {
-              canvasEl.style.cursor = elements && elements.length > 0 ? 'pointer' : 'default';
-            }
-          }
+        animation: { duration: 600, easing: 'easeOutQuart' },
+        layout: {
+          padding: { top: 24, right: isNarrow ? 6 : 12, left: 2, bottom: 2 }
         },
         plugins: {
           legend: { display: false },
@@ -2691,88 +2115,54 @@ async function initDashboardCharts() {
             callbacks: {
               title: (items) => {
                 const idx = items[0].dataIndex;
-                if (mode === 'courses') {
-                  const c = courseDefs[idx];
-                  return `${c.title} • Platforma Kursi`;
-                }
                 const d = weekDayNames[idx];
                 const date = dayDisplayDates[idx];
-                const isToday = idx === todayIdx;
-                return `${d.full} (${date})${isToday ? ' • BUGUN' : ''}`;
+                return `${d.full} (${date})${idx === todayIdx ? ' • BUGUN' : ''}`;
               },
               label: (item) => {
-                const idx = item.dataIndex;
-                if (mode === 'courses') {
-                  const c = courseDefs[idx];
-                  const cp = getCP(c.id);
-                  const done = (cp.done || []).length;
-                  const pct = Math.round((done / c.total) * 100);
-                  if (item.datasetIndex === 0) {
-                    return ` ✅ O'zlashtirildi: ${done} / ${c.total} dars (${pct}%)`;
-                  }
-                  return ` 🎯 Rejadagi darslar: ${c.total - done} ta • Mukofot: +${c.reward} XP`;
+                if (item.datasetIndex === 1) {
+                  return ' 🎯 Kunlik marra sloti: 50 XP';
                 }
                 const val = item.raw || 0;
-                if (item.datasetIndex === 1 && mode === 'daily') {
-                  return ` 🎯 Kunlik marra sloti: 50 XP (Kutilmoqda)`;
-                }
-                if (item.datasetIndex === 1 && mode === 'total') {
-                  return ` 🏁 Haftalik marra rejasi: ${val} XP`;
-                }
-                return mode === 'total'
-                  ? ` 📈 Jami to'plangan: ${val.toLocaleString()} XP`
-                  : ` ⚡ To'plangan natija: +${val} XP`;
-              },
-              footer: (items) => {
-                if (mode === 'courses') {
-                  return '👉 Ushbu kursni ochish va o\'rganish uchun bosing!';
-                }
-                return '';
+                return ` ⚡ To'plangan natija: +${val} XP`;
               }
             }
           }
         },
         scales: {
           x: {
-            stacked: isStacked,
-            beginAtZero: true,
-            suggestedMin: 0,
-            suggestedMax: mode === 'courses' ? 5 : undefined,
+            stacked: true,
             grid: {
-              color: 'rgba(255, 255, 255, 0.04)',
+              color: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)',
               borderDash: [5, 5],
               drawBorder: false
             },
             ticks: {
-              color: (context) => (mode !== 'courses' && context.index === todayIdx ? '#00f59b' : '#94a3b8'),
+              autoSkip: false,
+              maxRotation: 0,
+              minRotation: 0,
+              color: (context) => (context.index === todayIdx ? '#00d2ff' : (isLight ? '#334155' : '#94a3b8')),
               font: (context) => ({
-                size: 11,
-                weight: mode !== 'courses' && context.index === todayIdx ? '800' : '600'
+                size: isNarrow ? 10 : 11,
+                weight: context.index === todayIdx ? '800' : '600'
               }),
-              stepSize: mode === 'courses' ? 1 : undefined,
-              callback: (val) => (mode === 'courses' ? val + ' dars' : val + (chartIndexAxis === 'y' ? ' XP' : ''))
+              callback: (val) => chartLabels[val] || ''
             }
           },
           y: {
-            stacked: isStacked,
+            stacked: true,
             beginAtZero: true,
             suggestedMin: 0,
-            suggestedMax: mode === 'courses' ? undefined : suggestedYMax,
+            suggestedMax: suggestedYMax,
             grid: {
-              color: 'rgba(255, 255, 255, 0.04)',
+              color: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)',
               borderDash: [5, 5],
-              drawBorder: false,
-              display: mode !== 'courses'
+              drawBorder: false
             },
             ticks: {
-              color: mode === 'courses' ? '#f8fafc' : '#64748b',
-              font: { size: mode === 'courses' ? 12 : 10, weight: mode === 'courses' ? '800' : '600' },
-              callback: (val, index) => {
-                if (mode === 'courses') {
-                  return chartLabels[index] || val;
-                }
-                return val + ' XP';
-              }
+              color: isLight ? '#475569' : '#64748b',
+              font: { size: isNarrow ? 9.5 : 10.5, weight: '600' },
+              callback: (val) => val + ' XP'
             }
           }
         }
@@ -2780,6 +2170,7 @@ async function initDashboardCharts() {
     });
   } catch (err) {
     console.error('XpChart yaratishda xato:', err);
+    drawFallbackDailyDiagram(canvas, labels, shortLabels, dailyEarned, todayIdx);
   }
 }
 
@@ -2809,7 +2200,7 @@ async function recordServerXP(amount, source, label) {
   if (nl > ol) showLvlUp(nl, amount);
 
   updateUI();
-  if (document.getElementById('xpChart')) {
+  if (document.getElementById('dashDailyChart')) {
     initDashboardCharts();
   }
 
@@ -2827,7 +2218,7 @@ async function recordServerXP(amount, source, label) {
           currentUser = sanitizeUser({ ...currentUser, ...data.user });
           try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
           updateUI();
-          if (document.getElementById('xpChart')) {
+          if (document.getElementById('dashDailyChart')) {
             initDashboardCharts();
           }
         }
@@ -4305,10 +3696,14 @@ function loadAnalytics() {
     scales: { x: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,.05)' } }, y: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,.05)' } } }
   };
 
+  const xpCanvas = document.getElementById('xpChart');
+  const subCanvas = document.getElementById('subjectChart');
+  if (!xpCanvas || !subCanvas) return;
+
   // XP by course
   const courseLabels = COURSES.map(c => c.cat.split(' ').slice(1).join(' '));
   const courseXPs = COURSES.map(c => (getCP(c.id).xp || 0));
-  xpChartInst = new Chart(document.getElementById('xpChart'), {
+  xpChartInst = new Chart(xpCanvas, {
     type: 'bar',
     data: {
       labels: courseLabels,
