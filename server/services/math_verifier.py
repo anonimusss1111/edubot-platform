@@ -96,6 +96,146 @@ def _find_place_info(text_norm):
     return None
 
 
+# Official Uzbekistan 5-9 grade textbook definitions, theorems, and schematic diagrams
+TEXTBOOK_KB = {
+    "place_value": {
+        "title": "5-sinf Matematika: Natural sonlar va o'nli sanoq sistemasi",
+        "definition": "Narsalarni sanashda ishlatiladigan sonlar natural sonlar deb ataladi. Barcha natural sonlar 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 raqamlari orqali o'nli sanoq sistemasida yoziladi.",
+        "theorem": "Xona birliklari qoidasi: Sondagi xonalar o'ngdan chapga sanaladi — 1-o'rin birlik (×1), 2-o'rin o'nlik (×10), 3-o'rin yuzlik (×100), 4-o'rin minglik (×1000). Har bir keyingi xona oldingisidan 10 marta katta.",
+        "diagramNodes": ["Minglik (×1000)", "Yuzlik (×100)", "O'nlik (×10)", "Birlik (×1)"],
+        "diagramHint": "O'ngdan chapga → har qadam ×10",
+    },
+    "consec_natural": {
+        "title": "5-sinf Matematika: Natural sonlar qatori",
+        "definition": "Natural sonlar kichigidan kattasiga qarab bittasi ham qoldirilmay yozilsa, 1, 2, 3, 4, ... natural sonlar qatori hosil bo'ladi. Eng kichik natural son 1 ga teng, qator cheksiz davom etadi.",
+        "theorem": "Natural sonlar qatori xossasi: Har bir keyingi son oldingisiga 1 qo'shish bilan olinadi. Eng kichigi A bo'lgan n ta ketma-ket sonning eng kattasi B = A + (n - 1) ga teng.",
+        "diagramNodes": ["1-son: A", "+1 qadam (2-son)", "+1 qadam (...)", "n-son: A + (n-1)"],
+        "diagramHint": "n ta sonda jami (n - 1) ta +1 qadam bor",
+    },
+    "next_prev_natural": {
+        "title": "5-sinf Matematika: Natural sonlar qatori",
+        "definition": "1 dan boshlab sanashda ishlatiladigan sonlar natural sonlar deyiladi. Har bir natural sonning bitta oldingi (1 dan tashqari) va cheksiz ko'p keyingi qo'shnilari mavjud.",
+        "theorem": "Qo'shni sonlar qoidasi: n sonidan bevosita keyingi natural son n + 1, bevosita oldingi son esa n - 1 ga teng.",
+        "diagramNodes": ["Oldingi: n - 1", "Berilgan: n", "Keyingi: n + 1"],
+        "diagramHint": "Chapga -1, o'ngga +1",
+    },
+    "zero_count": {
+        "title": "5-sinf Matematika: O'nli sanoq sistemasi va nol",
+        "definition": "Nol (0) raqami sanashda qatnashmagani uchun natural son hisoblanmaydi, lekin o'nli sanoq sistemasida bo'sh xonani bildirish uchun asosiy raqam sifatida ishlatiladi.",
+        "theorem": "Pozitsiyali yozuv qoidasi: Biror xonada birlik bo'lmasa o'rniga 0 yoziladi; bu 0 raqami o'ngdan chapdagi katta xonalarning o'z o'rnini saqlab turadi.",
+        "diagramNodes": ["Katta xona", "Bo'sh xona = 0", "Kichik xona"],
+        "diagramHint": "Har bir nol raqami sonning yozuvidagi bo'sh xonani bildiradi",
+    },
+    "rounding": {
+        "title": "5-sinf Matematika: Natural sonlarni yaxlitlash",
+        "definition": "Sonni berilgan xona birligigacha unga eng yaqin yaxlit son bilan taxminiy almashtirish sonni yaxlitlash deb ataladi.",
+        "theorem": "Yaxlitlash qoidasi: Yaxlitlanayotgan xonadan o'ngdagi birinchi raqam 0, 1, 2, 3, 4 bo'lsa xona raqami o'zgarmaydi; 5, 6, 7, 8, 9 bo'lsa xona +1 ga ortadi, o'ng tomoni nolga aylanadi.",
+        "diagramNodes": ["Keyingi raqam", "0..4 → saqlanadi", "5..9 → +1 ortadi", "O'ng tomon = 0"],
+        "diagramHint": "5 va undan katta bo'lsa yuqoriga yaxlitlanadi",
+    },
+    "number_line_dist": {
+        "title": "5–6-sinf Matematika: Sonlar nuri va koordinatalar",
+        "definition": "Boshlang'ich nuqtasi (0), yo'nalishi va birlik kesmasi belgilangan to'g'ri chiziq sonlar nuri deyiladi. Nuqtaning nurdagi o'rnini ko'rsatuvchi son uning koordinatasi deyiladi.",
+        "theorem": "Masofa formulasi: Koordinatalari A(x₁) va B(x₂) bo'lgan ikki nuqta orasidagi masofa doim musbat bo'lib, d = |x₂ - x₁| (katta koordinata minus kichik koordinata) bilan topiladi.",
+        "diagramNodes": ["0 boshi", "Kichik A(x₁)", "Masofa d = x₂ - x₁", "Katta B(x₂)"],
+        "diagramHint": "Masofa hech qachon manfiy bo'lmaydi",
+    },
+    "percentage": {
+        "title": "5-sinf Matematika: Foizlar va ulushlar",
+        "definition": "Bir butunning yuzdan bir qismi (1/100 = 0,01) foiz (%) deb ataladi. Butun kattalik 100% ga teng.",
+        "theorem": "Foiz topish qoidasi: A sonining P foizini topish uchun A ni 100 ga bo'lib (1% ulush) P ga ko'paytiriladi: (A · P) / 100.",
+        "diagramNodes": ["Butun A = 100%", "1% = A ÷ 100", "P% = (A × P) ÷ 100"],
+        "diagramHint": "100 foizga bo'lib, kerakli foizga ko'paytiriladi",
+    },
+    "gcd_lcm": {
+        "title": "6-sinf Matematika: EKUB va EKUK",
+        "definition": "Berilgan sonlarning har biriga qoldiqsiz bo'linadigan eng katta natural son EKUB(a; b), har biriga karrali eng kichik natural son esa EKUK(a; b) deb ataladi.",
+        "theorem": "Asosiy teorema: Har qanday ikki natural son uchun EKUB(a; b) · EKUK(a; b) = a · b tengligi o'rinli.",
+        "diagramNodes": ["Tub ko'paytuvchilar", "Umumiy eng kichik daraja → EKUB", "Barcha eng katta daraja → EKUK"],
+        "diagramHint": "EKUB × EKUK = a × b",
+    },
+    "linear_eq": {
+        "title": "7-sinf Algebra: Bir o'zgaruvchili chiziqli tenglama",
+        "definition": "ax = b ko'rinishidagi (bu yerda x — noma'lum, a va b — sonlar) tenglama bir o'zgaruvchili chiziqli tenglama deb ataladi.",
+        "theorem": "Tenglama xossasi: Tenglikning narigi tomoniga o'tgan hadning ishorasi qarama-qarshisiga o'zgaradi. a ≠ 0 bo'lsa yagona yechim x = b / a; a = 0, b = 0 da cheksiz; a = 0, b ≠ 0 da yechim yo'q.",
+        "diagramNodes": ["ax + b = cx + d", "Noma'lum chapga: (a-c)x", "Son o'ngga: d - b", "Yechim: x = (d-b)/(a-c)"],
+        "diagramHint": "Tenglik belgisidan o'tganda + ↔ - ga almashadi",
+    },
+    "quadratic_eq": {
+        "title": "8-sinf Algebra: Kvadrat tenglama va Vieta teoremasi",
+        "definition": "ax² + bx + c = 0 (a ≠ 0) tenglama kvadrat tenglama, D = b² - 4ac esa diskriminant deb ataladi.",
+        "theorem": "Ildizlar formulasi va Vieta teoremasi: D > 0 da 2 ta ildiz x₁,₂ = (-b ± √D)/(2a); D = 0 da 1 ta ildiz; D < 0 da haqiqiy ildiz yo'q. Vieta teoremasi: x₁ + x₂ = -b/a, x₁ · x₂ = c/a.",
+        "diagramNodes": ["ax²+bx+c = 0", "D = b² - 4ac", "D>0 (2) | D=0 (1) | D<0 (0)", "Vieta: x₁·x₂ = c/a"],
+        "diagramHint": "Avval D ni hisobla, keyin ildizlarni Vieta bilan tekshir",
+    },
+    "arithmetic": {
+        "title": "5-sinf Matematika: Amallar tartibi va oddiy kasrlar",
+        "definition": "Bir butunning teng ulushlari oddiy kasr (a/b: a — surat, b — maxraj) deb ataladi. Sonli ifodada amallar qat'iy ketma-ketlikda bajariladi.",
+        "theorem": "Amallar tartibi qoidasi: Avval qavslar ichi, keyin daraja, so'ngra ko'paytirish (×) va bo'lish (÷) chapdan o'ngga, eng oxirida qo'shish (+) va ayirish (-) bajariladi.",
+        "diagramNodes": ["1) Qavslar ( )", "2) × va ÷ (chapdan o'ngga)", "3) + va - (chapdan o'ngga)", "Yakuniy qiymat"],
+        "diagramHint": "Hech qachon qo'shish/ayirishni ko'paytirishdan oldin bajarmang",
+    },
+}
+
+_PRACTICE_BANK = {
+    "place_value": [
+        {"level": "oson", "levelLabel": "Oson", "question": "240 sonidagi o'nliklar raqami nechiga teng?", "answer": "4"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "8050 sonidagi yuzliklar raqami nechiga teng?", "answer": "0"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "47392 sonidagi o'n mingliklar raqami nechiga teng?", "answer": "4"},
+    ],
+    "consec_natural": [
+        {"level": "oson", "levelLabel": "Oson", "question": "3 ta ketma-ket natural sonning eng kichigi 8 bo'lsa, eng kattasi nechchi?", "answer": "10"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "7 ta ketma-ket natural sonning eng kichigi 15 bo'lsa, eng kattasi nechchi?", "answer": "21"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "6 ta ketma-ket natural sonning eng kattasi 30 bo'lsa, eng kichigi nechchi?", "answer": "25"},
+    ],
+    "next_prev_natural": [
+        {"level": "oson", "levelLabel": "Oson", "question": "49 dan keyingi natural son nechiga teng?", "answer": "50"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "199 dan keyingi natural son nechiga teng?", "answer": "200"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "1000 dan oldingi natural son nechiga teng?", "answer": "999"},
+    ],
+    "zero_count": [
+        {"level": "oson", "levelLabel": "Oson", "question": "100 sonida nechta nol raqami bor?", "answer": "2"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "3050 sonida nechta nol raqami bor?", "answer": "2"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "100500 sonida nechta nol raqami bor?", "answer": "4"},
+    ],
+    "rounding": [
+        {"level": "oson", "levelLabel": "Oson", "question": "23 sonini o'nliklarga yaxlitlang:", "answer": "20"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "468 sonini yuzliklarga yaxlitlang:", "answer": "500"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "7499 sonini mingliklarga yaxlitlang:", "answer": "7000"},
+    ],
+    "number_line_dist": [
+        {"level": "oson", "levelLabel": "Oson", "question": "A(2) va B(8) nuqtalari orasidagi masofa nechchi?", "answer": "6"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "C(15) va D(27) nuqtalari orasidagi masofa nechchi?", "answer": "12"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "M(-4) va N(9) nuqtalari orasidagi masofa nechchi?", "answer": "13"},
+    ],
+    "percentage": [
+        {"level": "oson", "levelLabel": "Oson", "question": "100 ning 15% i nechiga teng?", "answer": "15"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "200 ning 25% i nechiga teng?", "answer": "50"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "150 ning 12% i nechiga teng?", "answer": "18"},
+    ],
+    "gcd_lcm": [
+        {"level": "oson", "levelLabel": "Oson", "question": "EKUB(6, 9) nechiga teng?", "answer": "3"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "EKUB(18, 24) nechiga teng?", "answer": "6"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "EKUK(12, 18) nechiga teng?", "answer": "36"},
+    ],
+    "linear_eq": [
+        {"level": "oson", "levelLabel": "Oson", "question": "x + 7 = 15 tenglamadan x ni toping:", "answer": "8"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "3x - 5 = 16 tenglamadan x ni toping:", "answer": "7"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "5x - 4 = 2x + 14 tenglamadan x ni toping:", "answer": "6"},
+    ],
+    "quadratic_eq": [
+        {"level": "oson", "levelLabel": "Oson", "question": "x² = 36 tenglamaning musbat ildizini yozing:", "answer": "6"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "x² - 7x + 12 = 0 tenglamaning katta ildizini yozing:", "answer": "4"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "x² - 2x - 15 = 0 tenglamaning kichik ildizini yozing:", "answer": "-3"},
+    ],
+    "arithmetic": [
+        {"level": "oson", "levelLabel": "Oson", "question": "14 + 8 - 5 = ?", "answer": "17"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "6 + 4 × 3 = ?", "answer": "18"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "(18 + 6) ÷ 3 + 7 = ?", "answer": "15"},
+    ],
+}
+
+
 def _build_3step_plan(
     question,
     title,
@@ -115,12 +255,16 @@ def _build_3step_plan(
     prompt_facts,
     verify_meta=None,
 ):
-    """Unified builder for 3-step pedagogical plan + AI prompt injection context."""
+    """Unified builder for 3-step pedagogical plan + textbook reference + progressive practice."""
+    tb = TEXTBOOK_KB.get(kind, TEXTBOOK_KB["arithmetic"])
+    practice = _PRACTICE_BANK.get(kind, _PRACTICE_BANK["arithmetic"])
     plan = {
         "topic": question,
         "title": title,
         "subject": subject,
         "boardType": "equation",
+        "textbook": tb,
+        "practice": practice,
         "steps": [
             {
                 "step": 1,
@@ -1184,6 +1328,12 @@ def verify_or_heal_plan(plan, analysis, expected_correct=""):
 
     if healed_reason:
         return analysis["fallback_plan"], {"verified": True, "healed": True, "reason": healed_reason}
+    fb = analysis.get("fallback_plan") or {}
+    if isinstance(fb, dict):
+        if not plan.get("textbook") and fb.get("textbook"):
+            plan["textbook"] = fb["textbook"]
+        if not plan.get("practice") and fb.get("practice"):
+            plan["practice"] = fb["practice"]
     return plan, {"verified": True, "healed": False}
 
 

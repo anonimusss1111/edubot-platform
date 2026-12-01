@@ -2468,6 +2468,601 @@
   }
 
   // ===== LESSON CONTROLLER =====
+  // ===== END-OF-LESSON TEXTBOOK KB, DIAGRAMS & STRICT NUMERIC PRACTICE =====
+  const PRACTICE_TEXTBOOK_KB = {
+    natural_place: {
+      title: "Natural sonlar va xona birliklari (5-sinf Matematika)",
+      definition: "Narsalarni sanashda ishlatiladigan sonlar natural sonlar deb ataladi: 1, 2, 3, 4, ... Nol (0) natural son hisoblanmaydi. O'nli sanoq sistemasida 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 raqamlaridan foydalaniladi.",
+      theorem: "Xonalar o'ngdan chapga sanaladi: 1-birliklar (10⁰), 2-o'nliklar (10¹), 3-yuzliklar (10²), 4-mingliklar (10³), 5-o'n mingliklar.",
+      diagramNodes: [
+        { label: "O'ngdan 1-xona", value: "Birliklar (1)" },
+        { label: "O'ngdan 2-xona", value: "O'nliklar (10)" },
+        { label: "O'ngdan 3-xona", value: "Yuzliklar (100)" },
+        { label: "O'ngdan 4-xona", value: "Mingliklar (1000)" }
+      ],
+      diagramHint: "Diagramma: Har bir raqamning qiymati o'ngdan chapga qarab 10 marta ortib boradi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "4825 sonining o'nliklar xonasidagi raqam nechaga teng?", answer: "2" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "73904 sonining mingliklar xonasidagi raqamini toping.", answer: "3" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "65482 sonida mingliklar va yuzliklar xonasidagi raqamlar yig'indisini toping.", answer: "9" }
+      ]
+    },
+    natural_seq: {
+      title: "Natural sonlar qatori va ketma-ket sonlar (5-sinf Matematika)",
+      definition: "O'sish tartibida yozilgan 1, 2, 3, 4, ... sonlar natural sonlar qatorini tashkil etadi. Har bir keyingi natural son oldingisidan 1 taga katta.",
+      theorem: "a dan b gacha (ikkalasi ham kirganda) ketma-ket natural sonlar soni: (b - a) + 1. Eng kichigi n bo'lgan k ta ketma-ket sondan eng kattasi: n + (k - 1).",
+      diagramNodes: [
+        { label: "Eng kichik son", value: "1" },
+        { label: "Qadam (+1)", value: "n, n+1, n+2..." },
+        { label: "Oraliq soni", value: "b - a + 1" },
+        { label: "Cheksizlik", value: "Eng kattasi yo'q" }
+      ],
+      diagramHint: "Diagramma: Chegaralarning ikkalasi ham hisoblansa, ayirmaga doim +1 qo'shiladi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "Eng kichigi 8 bo'lgan 4 ta ketma-ket natural sonning eng kattasi nechaga teng?", answer: "11" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "15 dan 24 gacha (ikkalasi ham kiradi) nechta natural son bor?", answer: "10" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "Eng kattasi 30 bo'lgan 6 ta ketma-ket natural sonning eng kichigini toping.", answer: "25" }
+      ]
+    },
+    pythagoras: {
+      title: "Pifagor teoremasi (8-sinf Geometriya)",
+      definition: "Bitta burchagi 90° bo'lgan uchburchak to'g'ri burchakli uchburchak deyiladi. To'g'ri burchakka yopishgan tomonlar katetlar (a, b), qarshisidagi tomon gipotenuza (c) deyiladi.",
+      theorem: "Pifagor teoremasi: To'g'ri burchakli uchburchakda gipotenuzaning kvadrati katetlar kvadratlarining yig'indisiga teng: c² = a² + b².",
+      diagramNodes: [
+        { label: "Katetlar (90°)", value: "a va b" },
+        { label: "Kvadrati", value: "a² + b²" },
+        { label: "Gipotenuza", value: "c = √(a² + b²)" }
+      ],
+      diagramHint: "Diagramma: Eng uzun tomon c (gipotenuza) doim 90° burchak qarshisida joylashadi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "Katetlari a = 3 va b = 4 bo'lgan to'g'ri burchakli uchburchakning gipotenuzasini toping.", answer: "5" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "Katetlari 5 va 12 ga teng to'g'ri burchakli uchburchakning gipotenuzasi nechaga teng?", answer: "13" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "Gipotenuzasi 17, bir kateti 8 bo'lgan uchburchakning ikkinchi katetini toping.", answer: "15" }
+      ]
+    },
+    parabola: {
+      title: "Kvadrat funksiya, Diskriminant va Vieta (8-sinf Algebra)",
+      definition: "y = ax² + bx + c (a ≠ 0) ko'rinishidagi funksiya kvadratik funksiya deb ataladi, grafigi esa paraboladir.",
+      theorem: "Parabola uchining abssissasi: x₀ = -b/(2a). Tenglamaning diskriminanti D = b² - 4ac, Vieta teoremasi: x₁ + x₂ = -b/a, x₁ · x₂ = c/a.",
+      diagramNodes: [
+        { label: "Tenglama", value: "ax² + bx + c = 0" },
+        { label: "Diskriminant", value: "D = b² - 4ac" },
+        { label: "Parabola uchi", value: "x₀ = -b / (2a)" },
+        { label: "Vieta yig'indi", value: "x₁ + x₂ = -b/a" }
+      ],
+      diagramHint: "Diagramma: D > 0 da parabola OX o'qini 2 nuqtada, D = 0 da 1 nuqtada kesadi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "y = x² parabolada x = 4 bo'lganda y nechaga teng bo'ladi?", answer: "16" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "x² - 7x + 12 = 0 kvadrat tenglamaning diskriminantini (D) toping.", answer: "1" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "Vieta teoremasidan foydalanib, x² - 9x + 14 = 0 tenglama ildizlari yig'indisini toping.", answer: "9" }
+      ]
+    },
+    linear: {
+      title: "Chiziqli funksiya va chiziqli tenglama (7-sinf Algebra)",
+      definition: "y = kx + b ko'rinishidagi funksiya chiziqli funksiya, ax = b ko'rinishidagi tenglama esa bir noma'lumli chiziqli tenglama deb ataladi.",
+      theorem: "Chiziqli funksiya grafigi to'g'ri chiziqdir. Noma'lum x ni topish uchun hadlarni qarama-qarshi ishora bilan ko'chirib, x = b/a hisoblanadi.",
+      diagramNodes: [
+        { label: "Chiziqli shakl", value: "ax + b = c" },
+        { label: "O'tkazish", value: "ax = c - b" },
+        { label: "Yechim", value: "x = (c - b) / a" }
+      ],
+      diagramHint: "Diagramma: Tenglik belgisidan o'tayotgan har bir hadning ishorasi (+ ↔ -) o'zgaradi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "y = 2x + 3 chiziqli funksiyada x = 5 bo'lganda y nechaga teng?", answer: "13" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "3x - 7 = 14 chiziqli tenglamani yeching (x ni toping).", answer: "7" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "5x + 8 = 2x + 26 tenglamadan x ning qiymatini toping.", answer: "6" }
+      ]
+    },
+    sine: {
+      title: "Trigonometriya va Sinus (8-9-sinf Geometriya)",
+      definition: "To'g'ri burchakli uchburchakda o'tkir burchak sinusi (sin α) deb qarshisidagi katet uzunligining gipotenuza uzunligiga nisbatiga aytiladi.",
+      theorem: "Asosiy trigonometrik ayniyat: sin²α + cos²α = 1. Asosiy qiymatlar: sin 30° = 0.5, sin 90° = 1.",
+      diagramNodes: [
+        { label: "Ta'rif", value: "sin α = qarshi / gip." },
+        { label: "Ayniyat", value: "sin²α + cos²α = 1" },
+        { label: "Jadval", value: "sin 30° = 0.5" }
+      ],
+      diagramHint: "Diagramma: Sinus qiymati har doim [-1; 1] oraliqda tebranadi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "sin 30° qiymatini o'nli kasr ko'rinishida yozing (masalan: 0.5).", answer: "0.5" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "Qarshisidagi kateti 6, gipotenuzasi 12 bo'lgan o'tkir burchak sinusini toping (o'nli kasr).", answer: "0.5" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "Agar sin α = 0.6 bo'lsa, sin²α + cos²α = 1 ayniyat bo'yicha cos²α ni toping (o'nli kasr).", answer: "0.64" }
+      ]
+    },
+    sqrt: {
+      title: "Arifmetik kvadrat ildiz (8-sinf Algebra)",
+      definition: "Kvadrati a ga teng bo'lgan nomanfiy b soni a sonining arifmetik kvadrat ildizi deyiladi: √a = b (b ≥ 0, b² = a).",
+      theorem: "Ildiz xossalari (a ≥ 0, b ≥ 0): √(a · b) = √a · √b va √(a²) = |a|.",
+      diagramNodes: [
+        { label: "Kvadrat", value: "b² = a" },
+        { label: "Teskari amal", value: "√a = b" },
+        { label: "Ko'paytma", value: "√(ab) = √a · √b" }
+      ],
+      diagramHint: "Diagramma: Kvadrat ildiz chiqarish — sonni kvadratga ko'tarishning teskari amalidir.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "√36 ning qiymatini toping.", answer: "6" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "√81 + √16 yig'indisini hisoblang.", answer: "13" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "√(144 · 4) ifodaning qiymatini toping.", answer: "24" }
+      ]
+    },
+    percent: {
+      title: "Foizlar (5-6-sinf Matematika)",
+      definition: "Sonning yuzdan bir ulushi bir foiz (1%) deb ataladi: 1% = 1/100 = 0.01.",
+      theorem: "A sonining P% qismini topish formulasi: Natija = (A · P) / 100.",
+      diagramNodes: [
+        { label: "1% ulush", value: "1/100 = 0.01" },
+        { label: "Butun son", value: "100% = A" },
+        { label: "Formula", value: "(A · P) / 100" }
+      ],
+      diagramHint: "Diagramma: Istalgan foizni topish uchun sonni foizga ko'paytirib, 100 ga bo'lamiz.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "200 ning 10 foizi nechaga teng?", answer: "20" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "80 ning 25 foizini toping.", answer: "20" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "120 so'mlik daftar narxi 15% ga oshsa, necha so'm qo'shiladi (faqat qo'shilgan summani yozing)?", answer: "18" }
+      ]
+    },
+    fractions: {
+      title: "Oddiy kasrlar (5-sinf Matematika)",
+      definition: "a/b ko'rinishidagi son oddiy kasr deyiladi: b (maxraj) butunni nechta teng qismga bo'linganini, a (surat) nechta qism olinganini bildiradi.",
+      theorem: "Bir xil maxrajli kasrlar qo'shilganda suratlar qo'shilib, maxraj o'zgarishsiz qoladi: a/c + b/c = (a + b) / c.",
+      diagramNodes: [
+        { label: "Surat (tepa)", value: "a — olingan qism" },
+        { label: "Maxraj (past)", value: "b — jami bo'lak" },
+        { label: "Qo'shish", value: "a/c + b/c = (a+b)/c" }
+      ],
+      diagramHint: "Diagramma: Kasr chizig'i bo'lish (a : b) amalini anglatadi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "2/7 + 3/7 kasrlar yig'indisining suratini toping.", answer: "5" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "24 sonining 3/4 qismi nechaga teng?", answer: "18" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "3/5 + 7/5 kasrning qiymati nechaga teng?", answer: "2" }
+      ]
+    },
+    divisibility: {
+      title: "Bo'linish, EKUB va EKUK (6-sinf Matematika)",
+      definition: "a va b natural sonlarining eng katta umumiy bo'luvchisi EKUB(a; b), umumiy karralilarining eng kichigi esa EKUK(a; b) deyiladi.",
+      theorem: "Asosiy formula: EKUB(a; b) · EKUK(a; b) = a · b.",
+      diagramNodes: [
+        { label: "Tub ko'paytuvchi", value: "Sonlarni ajratish" },
+        { label: "EKUB(a; b)", value: "Umumiy bo'luvchi" },
+        { label: "EKUK(a; b)", value: "a · b / EKUB" }
+      ],
+      diagramHint: "Diagramma: EKUB har doim kichikroq/umumiy bo'luvchi, EKUK esa umumiy karralidir.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "12 va 18 sonlarining eng katta umumiy bo'luvchisi EKUB(12; 18) ni toping.", answer: "6" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "4 va 6 sonlarining EKUK(4; 6) qiymati nechaga teng?", answer: "12" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "Agar EKUB(a; b) = 5 va a · b = 150 bo'lsa, EKUK(a; b) ni toping.", answer: "30" }
+      ]
+    },
+    photosynthesis: {
+      title: "Fotosintez jarayoni (6-sinf Biologiya)",
+      definition: "Fotosintez — yashil o'simliklarning quyosh nuri va xlorofill ishtirokida karbonat angidrid (CO₂) va suvdan (H₂O) glyukoza hamda kislorod (O₂) hosil qilishidir.",
+      theorem: "Fotosintez tenglamasi: 6CO₂ + 6H₂O --(yorug'lik)--> C₆H₁₂O₆ + 6O₂.",
+      diagramNodes: [
+        { label: "Xomashyo", value: "6CO₂ + 6H₂O" },
+        { label: "Energiya", value: "Quyosh + Xlorofill" },
+        { label: "Mahsulot", value: "C₆H₁₂O₆ + 6O₂" }
+      ],
+      diagramHint: "Diagramma: Barglardagi xloroplastlar yorug'lik energiyasini kimyoviy energiyaga aylantiradi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "Fotosintez tenglamasida 1 ta glyukoza olish uchun nechta CO₂ molekulasi kerak?", answer: "6" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "1 ta glyukoza hosil bo'lganda nechta kislorod (O₂) molekulasi ajralib chiqadi?", answer: "6" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "2 ta glyukoza molekulasi hosil bo'lishi uchun jami nechta H₂O molekulasi sarflanadi?", answer: "12" }
+      ]
+    },
+    blue_sky: {
+      title: "Yorug'lik dispersiyasi va Reley sochilishi (Fizika)",
+      definition: "Reley sochilishi — quyosh yorug'ligining atmosfera gaz molekulalaridan to'lqin uzunligiga bog'liq holda har tomonga sochilish hodisasidir.",
+      theorem: "Sochilish intensivligi to'lqin uzunligining 4-darajasiga teskari proporsional: I ~ 1 / λ⁴.",
+      diagramNodes: [
+        { label: "Oq yorug'lik", value: "7 ta rang" },
+        { label: "Qisqa to'lqin", value: "Ko'k / Binafsha" },
+        { label: "Reley qonuni", value: "I ~ 1 / λ⁴" }
+      ],
+      diagramHint: "Diagramma: Qisqa to'lqinli ko'k nurlar atmosferada eng kuchli sochiladi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "Quyoshning oq yorug'ligi kamalakda nechta asosiy rangga ajraladi?", answer: "7" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "Reley qonunida intensivlik to'lqin uzunligining nechanchi darajasiga teskari proporsional?", answer: "4" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "To'lqin uzunligi 2 marta qisqaroq nur necha marta kuchli sochiladi (2⁴)?", answer: "16" }
+      ]
+    },
+    german_sentence: {
+      title: "Nemis tili: Oddiy darak gap tuzilishi (A1 Darslik)",
+      definition: "Nemis tilida oddiy darak gap (Der einfache Satz) Ega (Subjekt), Kesim (Prädikat) va ikkinchi darajali bo'laklardan tuziladi.",
+      theorem: "V2 qoidasi: Oddiy darak gapda tuslangan fe'l (kesim) DOIM 2-o'rinda turadi.",
+      diagramNodes: [
+        { label: "1-o'rin", value: "Ega (Subjekt)" },
+        { label: "2-o'rin (V2)", value: "Kesim (Prädikat)" },
+        { label: "3-o'rin", value: "To'ldiruvchi / Hol" }
+      ],
+      diagramHint: "Diagramma: Gap boshi o'zgarsa ham, tuslangan fe'l 2-o'rinni saqlaydi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "V2 qoidasiga ko'ra nemischa oddiy darak gapda fe'l nechanchi o'rinda turadi?", answer: "2" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "«Ich lerne Deutsch» gapida jami nechta so'z bor?", answer: "3" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "«Ich trinke am Morgen Tee» gapida nechta so'z qatnashgan?", answer: "5" }
+      ]
+    },
+    general_math: {
+      title: "Maktab darsligi: Asosiy qoida va hisoblash",
+      definition: "Matematik va mantiqiy masalalarni yechishda shartni ajratish, formulani qo'llash va amallar tartibiga qat'iy rioya qilish talab etiladi.",
+      theorem: "Amallar tartibi: 1) Qavs ichi; 2) Ko'paytirish va bo'lish (chapdan o'ngga); 3) Qo'shish va ayirish.",
+      diagramNodes: [
+        { label: "1-qadam", value: "Qavs (...) ichi" },
+        { label: "2-qadam", value: "· va : amallari" },
+        { label: "3-qadam", value: "+ va - amallari" }
+      ],
+      diagramHint: "Diagramma: Chapdan o'ngga tartib saqlansa, hisob-kitobda xato chiqmaydi.",
+      practice: [
+        { level: "oson", levelLabel: "Oson", question: "14 + 9 nechaga teng?", answer: "23" },
+        { level: "ortacha", levelLabel: "O'rtacha", question: "5 + 3 · 4 ifodaning qiymatini toping (amallar tartibi bo'yicha).", answer: "17" },
+        { level: "qiyin", levelLabel: "Sal qiyinroq", question: "(18 - 6) · 3 + 4 ifodaning qiymatini hisoblang.", answer: "40" }
+      ]
+    }
+  };
+
+  const practiceState = {
+    active: false,
+    items: [],
+    textbook: null,
+    idx: 0,
+    mistakes: 0,
+    maxMistakes: 1,
+    passed: [],
+    locked: false
+  };
+
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function classifyLessonKbKey(lesson) {
+    const src = `${(lesson && lesson.topic) || ''} ${(lesson && lesson.title) || ''}`.toLowerCase();
+    if (/minglik|yuzlik|o'nlik|birlik|xona/.test(src)) return 'natural_place';
+    if (/ketma-ket|natural\s+son|nechtasi\s+natural|orasida|gacha/.test(src)) return 'natural_seq';
+    if (/pifagor|katet|gipotenuza/.test(src)) return 'pythagoras';
+    if (/parabola|diskriminant|vieta|kvadrat\s+tenglama|x\^2|x²/.test(src)) return 'parabola';
+    if (/chiziqli|ax\s*[+\-]|=\s*\d+/.test(src) && src.includes('x')) return 'linear';
+    if (/sinus|sin\(|cos\(|trigonometr/.test(src)) return 'sine';
+    if (/ildiz|sqrt|√/.test(src)) return 'sqrt';
+    if (/foiz|%/.test(src)) return 'percent';
+    if (/kasr|surat|maxraj|\d+\s*\/\s*\d+/.test(src)) return 'fractions';
+    if (/ekub|ekuk|qoldiq|bo'linish/.test(src)) return 'divisibility';
+    if (/fotosintez|xlorofill|o‘simlik|osimlik/.test(src)) return 'photosynthesis';
+    if (/osmon|moviy|reley|dispersiya/.test(src)) return 'blue_sky';
+    if (/einfache|nemis|subjekt|prädikat|gap tuzilishi|a1/.test(src)) return 'german_sentence';
+    return 'general_math';
+  }
+
+  function buildTopicSpecificDynamicPractice(lesson, kbKey) {
+    const raw = `${(lesson && lesson.topic) || ''} ${(lesson && lesson.title) || ''}`;
+    if (kbKey === 'sqrt') {
+      const m = raw.match(/(?:√|sqrt|ildiz)\s*\(?\s*(\d+)/i);
+      const base = m ? Math.max(4, Math.round(Math.sqrt(parseInt(m[1], 10)) || 6)) : 6;
+      const b1 = Math.max(2, base - 2);
+      const b2 = base + 2;
+      const b3 = base + 3;
+      return [
+        { level: 'oson', levelLabel: 'Oson', question: `√${b1 * b1} ning qiymatini toping.`, answer: String(b1) },
+        { level: 'ortacha', levelLabel: "O'rtacha", question: `√${b2 * b2} + 4 yig'indisini hisoblang.`, answer: String(b2 + 4) },
+        { level: 'qiyin', levelLabel: 'Sal qiyinroq', question: `√${b3 * b3} · 2 - √${b1 * b1} ifodaning qiymatini toping.`, answer: String(b3 * 2 - b1) }
+      ];
+    }
+    if (kbKey === 'percent') {
+      const m = raw.match(/(\d+)\s*(?:ning|dan)?\s*(\d+)\s*(?:%|foiz)/i);
+      const a = m ? parseInt(m[1], 10) : 100;
+      const baseA = Math.max(10, Math.round(a / 10) * 10);
+      return [
+        { level: 'oson', levelLabel: 'Oson', question: `${baseA} ning 10 foizi nechaga teng?`, answer: String(baseA / 10) },
+        { level: 'ortacha', levelLabel: "O'rtacha", question: `${baseA * 2} ning 25 foizini toping.`, answer: String((baseA * 2 * 25) / 100) },
+        { level: 'qiyin', levelLabel: 'Sal qiyinroq', question: `200 so'm 15% ga oshsa, jami necha so'm bo'ladi?`, answer: '230' }
+      ];
+    }
+    const arith = raw.match(/\b(\d{1,3})\s*([+\-*×÷])\s*(\d{1,3})\b/);
+    if (arith && kbKey === 'general_math') {
+      const x = parseInt(arith[1], 10);
+      const op = arith[2];
+      const y = parseInt(arith[3], 10);
+      if (op === '+') {
+        const a1 = x + 2, b1 = y + 1;
+        const a2 = x + 10, b2 = y + 5;
+        const a3 = x + 12, b3 = y + 8;
+        return [
+          { level: 'oson', levelLabel: 'Oson', question: `${a1} + ${b1} nechaga teng?`, answer: String(a1 + b1) },
+          { level: 'ortacha', levelLabel: "O'rtacha", question: `${a2} + ${b2} + 4 yig'indisini hisoblang.`, answer: String(a2 + b2 + 4) },
+          { level: 'qiyin', levelLabel: 'Sal qiyinroq', question: `(${a3} + ${b3}) · 2 ifodaning qiymatini toping.`, answer: String((a3 + b3) * 2) }
+        ];
+      }
+      if (op === '-' && x >= y) {
+        const d1 = x + 5, s1 = Math.max(1, y);
+        const d2 = x + 14, s2 = Math.max(2, y + 3);
+        const d3 = x + 20, s3 = Math.max(2, y + 4);
+        return [
+          { level: 'oson', levelLabel: 'Oson', question: `${d1} - ${s1} nechaga teng?`, answer: String(d1 - s1) },
+          { level: 'ortacha', levelLabel: "O'rtacha", question: `${d2} - ${s2} + 6 ifodani hisoblang.`, answer: String(d2 - s2 + 6) },
+          { level: 'qiyin', levelLabel: 'Sal qiyinroq', question: `(${d3} - ${s3}) · 3 ifodaning qiymatini toping.`, answer: String((d3 - s3) * 3) }
+        ];
+      }
+      if (op === '*' || op === '×') {
+        const m1 = Math.max(2, x % 12 || 4), n1 = Math.max(2, y % 9 || 3);
+        return [
+          { level: 'oson', levelLabel: 'Oson', question: `${m1} · ${n1} ko'paytmasini toping.`, answer: String(m1 * n1) },
+          { level: 'ortacha', levelLabel: "O'rtacha", question: `${m1 + 2} · ${n1 + 1} + 5 ifodaning qiymatini toping.`, answer: String((m1 + 2) * (n1 + 1) + 5) },
+          { level: 'qiyin', levelLabel: 'Sal qiyinroq', question: `${m1 + 3} · ${n1 + 2} - ${m1} · 2 nechaga teng?`, answer: String((m1 + 3) * (n1 + 2) - m1 * 2) }
+        ];
+      }
+    }
+    return null;
+  }
+
+  function resolveLessonTextbookAndPractice(lesson) {
+    const kbKey = classifyLessonKbKey(lesson);
+    const kb = PRACTICE_TEXTBOOK_KB[kbKey] || PRACTICE_TEXTBOOK_KB.general_math;
+
+    const tbSrc = (lesson && lesson.textbook && typeof lesson.textbook === 'object') ? lesson.textbook : {};
+    const textbook = {
+      title: String(tbSrc.title || kb.title || '').trim(),
+      definition: String(tbSrc.definition || kb.definition || '').trim(),
+      theorem: String(tbSrc.theorem || kb.theorem || '').trim(),
+      diagramNodes: (Array.isArray(tbSrc.diagramNodes) && tbSrc.diagramNodes.length >= 2)
+        ? tbSrc.diagramNodes.slice(0, 5)
+        : kb.diagramNodes,
+      diagramHint: String(tbSrc.diagramHint || kb.diagramHint || '').trim()
+    };
+
+    const serverPractice = (lesson && Array.isArray(lesson.practice) && lesson.practice.length >= 3)
+      ? lesson.practice.slice(0, 3)
+      : null;
+    const dynamicLocal = !serverPractice ? buildTopicSpecificDynamicPractice(lesson, kbKey) : null;
+    const practice = serverPractice || dynamicLocal || kb.practice;
+
+    return {
+      textbook,
+      practice: practice.map((item, idx) => ({
+        level: item.level || (idx === 0 ? 'oson' : idx === 1 ? 'ortacha' : 'qiyin'),
+        levelLabel: item.levelLabel || (idx === 0 ? 'Oson' : idx === 1 ? "O'rtacha" : 'Sal qiyinroq'),
+        question: String(item.question || '').trim(),
+        answer: String(item.answer == null ? '' : item.answer).trim()
+      }))
+    };
+  }
+
+  function renderTextbookDiagramSvg(nodes) {
+    const safeNodes = (Array.isArray(nodes) ? nodes : []).slice(0, 4);
+    if (!safeNodes.length) return '';
+    const boxW = 152;
+    const boxH = 68;
+    const gap = 30;
+    const padX = 12;
+    const padY = 12;
+    const totalW = padX * 2 + safeNodes.length * boxW + (safeNodes.length - 1) * gap;
+    const totalH = boxH + padY * 2;
+    const colors = ['#38bdf8', '#818cf8', '#00ff88', '#f59e0b'];
+
+    let inner = `
+      <defs>
+        <marker id="wbTbArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+        </marker>
+      </defs>
+    `;
+
+    safeNodes.forEach((node, i) => {
+      const x = padX + i * (boxW + gap);
+      const y = padY;
+      const stroke = colors[i % colors.length];
+      const lbl = escHtml(String(node.label || '').slice(0, 22));
+      const val = escHtml(String(node.value || '').slice(0, 22));
+
+      inner += `
+        <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="10" fill="#0f172a" stroke="${stroke}" stroke-width="1.8" />
+        <text x="${x + boxW / 2}" y="${y + 24}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" font-family="Inter, sans-serif">${lbl}</text>
+        <text x="${x + boxW / 2}" y="${y + 47}" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="800" font-family="Inter, monospace">${val}</text>
+      `;
+
+      if (i < safeNodes.length - 1) {
+        const ax1 = x + boxW + 2;
+        const ax2 = x + boxW + gap - 4;
+        const ay = y + boxH / 2;
+        inner += `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#38bdf8" stroke-width="2" marker-end="url(#wbTbArrow)" />`;
+      }
+    });
+
+    return `<svg viewBox="0 0 ${totalW} ${totalH}" style="width:100%;min-width:${Math.min(420, totalW)}px;height:auto;display:block;">${inner}</svg>`;
+  }
+
+  function sanitizeNumericInput(val) {
+    return String(val == null ? '' : val).replace(/[^0-9.,/\-]/g, '');
+  }
+
+  function parseNumericValue(raw) {
+    const cleaned = sanitizeNumericInput(raw).replace(/,/g, '.').trim();
+    if (!cleaned || cleaned === '-' || cleaned === '.' || cleaned === '/' || cleaned === '-.') {
+      return null;
+    }
+    if (cleaned.includes('/')) {
+      const parts = cleaned.split('/');
+      if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+      const num = Number(parts[0]);
+      const den = Number(parts[1]);
+      if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return null;
+      return { val: num / den, norm: `${num}/${den}` };
+    }
+    const num = Number(cleaned);
+    if (!Number.isFinite(num)) return null;
+    return { val: num, norm: cleaned };
+  }
+
+  function updatePracticeUi() {
+    const pillEl = document.getElementById('wbPracticeMistakePill');
+    const qEl = document.getElementById('wbPracticeQuestion');
+    const tabsEl = document.getElementById('wbPracticeLevelTabs');
+    const inpEl = document.getElementById('wbPracticeInput');
+    const btnEl = document.getElementById('wbPracticeSubmitBtn');
+    const retryEl = document.getElementById('wbPracticeRetryBtn');
+
+    if (pillEl) {
+      pillEl.innerText = `Xato: ${practiceState.mistakes} / ${practiceState.maxMistakes}`;
+      pillEl.classList.toggle('danger', practiceState.mistakes >= 1);
+    }
+
+    if (tabsEl) {
+      Array.from(tabsEl.querySelectorAll('.wb-level-pill')).forEach((el, i) => {
+        el.classList.toggle('passed', !!practiceState.passed[i]);
+        el.classList.toggle('current', !practiceState.locked && i === practiceState.idx && !practiceState.passed[i]);
+      });
+    }
+
+    const cur = practiceState.items[practiceState.idx];
+    if (qEl && cur) {
+      qEl.innerText = `${practiceState.idx + 1}-misol (${cur.levelLabel}): ${cur.question}`;
+    }
+
+    if (inpEl) inpEl.disabled = practiceState.locked;
+    if (btnEl) btnEl.disabled = practiceState.locked;
+    if (retryEl) {
+      retryEl.classList.toggle('visible', practiceState.locked || practiceState.mistakes > 0);
+    }
+  }
+
+  function setPracticeFeedback(type, message) {
+    const fbEl = document.getElementById('wbPracticeFeedback');
+    if (!fbEl) return;
+    fbEl.className = 'wb-practice-feedback';
+    if (type && message) {
+      fbEl.classList.add(type);
+      fbEl.innerText = message;
+    } else {
+      fbEl.innerText = '';
+    }
+  }
+
+  function renderTextbookToDom(tb) {
+    const titleEl = document.getElementById('wbTextbookTitle');
+    const defEl = document.getElementById('wbTextbookDef');
+    const thEl = document.getElementById('wbTextbookTheorem');
+    const svgEl = document.getElementById('wbTextbookDiagramSvg');
+    const hintEl = document.getElementById('wbTextbookDiagramHint');
+    if (titleEl) titleEl.innerText = `📚 Darslik: ${tb.title}`;
+    if (defEl) defEl.innerText = tb.definition;
+    if (thEl) thEl.innerText = tb.theorem;
+    if (svgEl) svgEl.innerHTML = renderTextbookDiagramSvg(tb.diagramNodes);
+    if (hintEl) hintEl.innerText = tb.diagramHint;
+  }
+
+  function resetPracticeStateForLesson(lesson) {
+    const resolved = resolveLessonTextbookAndPractice(lesson);
+    practiceState.items = resolved.practice;
+    practiceState.textbook = resolved.textbook;
+    practiceState.idx = 0;
+    practiceState.mistakes = 0;
+    practiceState.passed = new Array(resolved.practice.length).fill(false);
+    practiceState.locked = false;
+
+    renderTextbookToDom(resolved.textbook);
+    setPracticeFeedback('', '');
+    const inpEl = document.getElementById('wbPracticeInput');
+    if (inpEl) inpEl.value = '';
+    updatePracticeUi();
+  }
+
+  function closeEndPracticePanel() {
+    practiceState.active = false;
+    const panel = document.getElementById('wbEndPracticePanel');
+    if (panel) panel.classList.remove('active');
+  }
+
+  function openEndPracticePanel(speakPrompt = false) {
+    if (!state.activeLesson) return;
+    if (!practiceState.items.length || !practiceState.textbook) {
+      resetPracticeStateForLesson(state.activeLesson);
+    }
+    practiceState.active = true;
+    state.isPlaying = false;
+    const playPauseBtn = document.getElementById('wbPlayPauseBtn');
+    if (playPauseBtn) playPauseBtn.innerHTML = '▶';
+
+    const panel = document.getElementById('wbEndPracticePanel');
+    if (panel) panel.classList.add('active');
+    updatePracticeUi();
+
+    const inpEl = document.getElementById('wbPracticeInput');
+    if (inpEl && !practiceState.locked) {
+      setTimeout(() => { try { inpEl.focus(); } catch (e) {} }, 80);
+    }
+
+    if (speakPrompt && !state.isMuted) {
+      speakUzbek("Endi navbat sizga! Oson misoldan sal qiyinroq misollargacha faqat raqam yozib yechib ko'ring!");
+    }
+  }
+
+  function checkPracticeAnswer() {
+    if (practiceState.locked || !practiceState.items.length) return;
+    const inpEl = document.getElementById('wbPracticeInput');
+    if (!inpEl) return;
+
+    const cleanRaw = sanitizeNumericInput(inpEl.value);
+    if (inpEl.value !== cleanRaw) inpEl.value = cleanRaw;
+
+    const userParsed = parseNumericValue(cleanRaw);
+    if (!userParsed) {
+      setPracticeFeedback('warn', "⚠️ Faqat to'g'ri raqam kiriting (harf va belgilar mumkin emas)!");
+      inpEl.focus();
+      return;
+    }
+
+    const cur = practiceState.items[practiceState.idx];
+    const expParsed = parseNumericValue(cur.answer);
+    const isMatch = expParsed
+      ? Math.abs(userParsed.val - expParsed.val) < 1e-6
+      : userParsed.norm === String(cur.answer).trim();
+
+    if (isMatch) {
+      practiceState.passed[practiceState.idx] = true;
+      playPointChime();
+
+      if (practiceState.idx + 1 < practiceState.items.length) {
+        setPracticeFeedback('success', `✅ To'g'ri! ${practiceState.idx + 1}-misol yechildi. Keyingi misolga o'tamiz...`);
+        const curIdx = practiceState.idx;
+        setTimeout(() => {
+          if (practiceState.idx === curIdx && !practiceState.locked) {
+            practiceState.idx += 1;
+            inpEl.value = '';
+            setPracticeFeedback('', '');
+            updatePracticeUi();
+            inpEl.focus();
+          }
+        }, 700);
+      } else {
+        practiceState.locked = true;
+        setPracticeFeedback('success', `🎉 Ajoyib! Barcha ${practiceState.items.length} ta misolni to'g'ri yechdingiz!`);
+        updatePracticeUi();
+        if (!state.isMuted) {
+          speakUzbek("Barakalla! Barcha misollarni to'g'ri yechdingiz!");
+        }
+      }
+      return;
+    }
+
+    // Strict 1-mistake rule with zero hints / zero help
+    practiceState.mistakes += 1;
+    if (!state.isMuted) {
+      speakUzbek("Yo'q, bunaqa emas!");
+    }
+    inpEl.value = '';
+
+    if (practiceState.mistakes > practiceState.maxMistakes) {
+      practiceState.locked = true;
+      setPracticeFeedback('error', "❌ Yo'q, bunaqa emas! 1 ta xato limiti tugadi — boshqa yordam berilmaydi.");
+    } else {
+      setPracticeFeedback('error', "❌ Yo'q, bunaqa emas! (1 ta xato — boshqa yordam berilmaydi)");
+      setTimeout(() => { try { inpEl.focus(); } catch (e) {} }, 50);
+    }
+    updatePracticeUi();
+  }
+
   function speakStepWithAdvance(stepIdx) {
     if (!state.activeLesson) return;
     const lesson = state.activeLesson;
@@ -2482,6 +3077,12 @@
             startStep(stepIdx + 1);
           }
         }, 1200);
+      } else {
+        setTimeout(() => {
+          if (state.activeLesson === lesson && state.currentStepIndex === stepIdx) {
+            openEndPracticePanel(true);
+          }
+        }, 900);
       }
     });
 
@@ -2500,6 +3101,7 @@
     const lesson = state.activeLesson;
     if (stepIdx < 0 || stepIdx >= lesson.steps.length) return;
 
+    closeEndPracticePanel();
     state.currentStepIndex = stepIdx;
     state.animProgress = 0;
     state.isPlaying = true;
@@ -2533,12 +3135,15 @@
   function loadLesson(lesson) {
     if (!lesson || !lesson.steps || !lesson.steps.length) return;
     stopSpeech();
+    closeEndPracticePanel();
     state.isLoading = false;
     state.loadingTopic = '';
     state.activeLesson = lesson;
     state.currentStepIndex = 0;
     state.animProgress = 0;
     state.isPlaying = true;
+
+    resetPracticeStateForLesson(lesson);
 
     // Reset mascot position
     if (state.canvas) {
@@ -3722,6 +4327,7 @@
   window.loadWhiteboardLessonDirectly = loadLesson;
   window.showWhiteboardLoading = function (topicLabel, titleLabel) {
     stopSpeech();
+    closeEndPracticePanel();
     state.activeLesson = null;
     state.isLoading = true;
     state.loadingTopic = topicLabel || 'Tahlil qilinmoqda...';
@@ -3739,6 +4345,7 @@
     if (!newLesson || !newLesson.steps || !newLesson.steps.length) return;
     // Upgrade active lesson silently — restart from beginning with AI content
     state.activeLesson = newLesson;
+    resetPracticeStateForLesson(newLesson);
     const titleEl = document.getElementById('whiteboardLessonTitle');
     if (titleEl && newLesson.title) titleEl.innerText = newLesson.title;
     startStep(0);
@@ -4067,6 +4674,52 @@
         }
       };
     }
+
+    // End-of-lesson interactive numeric practice & textbook diagram controls
+    const openPracticeBtn = document.getElementById('wbOpenPracticeBtn');
+    const backBoardBtn = document.getElementById('wbBackToBoardBtn');
+    const practiceForm = document.getElementById('wbPracticeForm');
+    const practiceInput = document.getElementById('wbPracticeInput');
+    const practiceRetryBtn = document.getElementById('wbPracticeRetryBtn');
+
+    if (openPracticeBtn) {
+      openPracticeBtn.onclick = () => openEndPracticePanel(false);
+    }
+    if (backBoardBtn) {
+      backBoardBtn.onclick = () => closeEndPracticePanel();
+    }
+    if (practiceForm) {
+      practiceForm.onsubmit = (e) => {
+        e.preventDefault();
+        checkPracticeAnswer();
+      };
+    }
+    if (practiceInput) {
+      practiceInput.addEventListener('input', () => {
+        const raw = practiceInput.value;
+        const cleaned = sanitizeNumericInput(raw);
+        if (raw !== cleaned) {
+          practiceInput.value = cleaned;
+          setPracticeFeedback('warn', "⚠️ Faqat raqam yozing! Harf kiritish mumkin emas.");
+        }
+      });
+      practiceInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          checkPracticeAnswer();
+        }
+      });
+    }
+    if (practiceRetryBtn) {
+      practiceRetryBtn.onclick = () => {
+        if (!state.activeLesson) return;
+        resetPracticeStateForLesson(state.activeLesson);
+        if (practiceInput) {
+          setTimeout(() => { try { practiceInput.focus(); } catch (e) {} }, 50);
+        }
+      };
+    }
+    window.openWhiteboardPractice = openEndPracticePanel;
 
     // Start render loop
     if (!state.animFrameId) {

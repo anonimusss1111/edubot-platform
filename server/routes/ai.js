@@ -327,6 +327,53 @@ function normalizeWhiteboardPlan(plan, topic) {
       diagram: st.diagram || plan.diagram
     };
   });
+
+  if (plan.textbook && typeof plan.textbook === 'object') {
+    const tb = plan.textbook;
+    norm.textbook = {
+      title: String(tb.title || norm.topic || "Darslik ma'lumoti").trim(),
+      definition: String(tb.definition || '').trim(),
+      theorem: String(tb.theorem || '').trim(),
+      diagramNodes: Array.isArray(tb.diagramNodes)
+        ? tb.diagramNodes.slice(0, 6).map((n) => ({
+            label: String((n && n.label) || '').trim(),
+            value: String((n && n.value) || '').trim()
+          })).filter((n) => n.label || n.value)
+        : [],
+      diagramHint: String(tb.diagramHint || '').trim()
+    };
+  }
+
+  if (Array.isArray(plan.practice)) {
+    const lvlDefaults = [
+      { level: 'oson', levelLabel: 'Oson' },
+      { level: 'ortacha', levelLabel: "O'rtacha" },
+      { level: 'qiyin', levelLabel: 'Sal qiyinroq' }
+    ];
+    const cleanNumAns = (val) => {
+      const s = String(val ?? '').trim().replace(/\s+/g, '').replace(',', '.');
+      if (/^-?\d+(?:\.\d+)?(?:\/-?\d+(?:\.\d+)?)?$/.test(s)) return s;
+      const m = s.match(/-?\d+(?:\.\d+)?(?:\/-?\d+)?/);
+      return m ? m[0] : '';
+    };
+    const items = plan.practice
+      .slice(0, 3)
+      .map((item, idx) => {
+        const d = lvlDefaults[idx] || lvlDefaults[2];
+        const ans = cleanNumAns(item && item.answer);
+        const q = String((item && item.question) || '').trim();
+        if (!q || !ans) return null;
+        return {
+          level: String((item && item.level) || d.level).trim(),
+          levelLabel: String((item && item.levelLabel) || d.levelLabel).trim(),
+          question: q,
+          answer: ans
+        };
+      })
+      .filter(Boolean);
+    if (items.length) norm.practice = items;
+  }
+
   return norm;
 }
 
@@ -451,6 +498,22 @@ JAVOB FORMATI (FAQAT toza JSON):
       ],
       "resultBox": "🎯 Javob: <aniq yakuniy javob> ✅"
     }
+  ],
+  "textbook": {
+    "title": "<O'zbekiston maktab darsligi (5-9-sinf) mavzusi>",
+    "definition": "<darslikdagi aniq ta'rif: ... deb ataladi>",
+    "theorem": "<darslikdagi asosiy teorema, qoida yoki formula>",
+    "diagramNodes": [
+      {"label": "<1-tushuncha/qadam>", "value": "<aniq formula yoki qiymat>"},
+      {"label": "<2-tushuncha/qadam>", "value": "<aniq formula yoki qiymat>"},
+      {"label": "<xulosa/natija>", "value": "<aniq qoida>"}
+    ],
+    "diagramHint": "<diagramma qanday ishlashini 1 gapda tushuntirish>"
+  },
+  "practice": [
+    {"level": "oson", "levelLabel": "Oson", "question": "<mavzuga oid sodda hisoblash misoli>", "answer": "<FAQAT RAQAM, masalan 12>"},
+    {"level": "ortacha", "levelLabel": "O'rtacha", "question": "<mavzuga oid o'rtacha qiyinlikdagi misol>", "answer": "<FAQAT RAQAM>"},
+    {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "<mavzuga oid biroz murakkabroq amaliy misol>", "answer": "<FAQAT RAQAM>"}
   ]
 }
 
@@ -459,7 +522,9 @@ QAT'IY QOIDALAR:
 2. Formuladagi har bir son *nima uchun* shunday olinganini oddiy tilda izohla (masalan: nima uchun 5-1=4 qo'shilishi, nima uchun o'ngdan sanash).
 3. Raqamlar ro'yxatini DOIM bo'sh joy va vergul bilan yoz («12, 13, 14, 15, 16» — hech qachon «12,13» qilib yopishtirma!), «Misol1» emas «1-misol:» deb yoz.
 4. "speech" qisqa bo'lmasin — har qadamda 4–6 ta to'liq, mantiqiy, tushunarli gap yoz.
-5. Katta sonlarni "100 va 80" deb bo'lma, to'liq son yoz (180). Shablon so'zlar yozma.`;
+5. Katta sonlarni "100 va 80" deb bo'lma, to'liq son yoz (180). Shablon so'zlar yozma.
+6. "practice" dagi BARCHA 3 ta javob ("answer") FAQAT sof son/raqam bo'lishi shart (masalan "15", "-4", "3.5" — hech qanday harf, birlik yoki so'z yozma!), osondan sal qiyinroqqacha tartiblansin va o'zing tekshirib aniq to'g'ri qiymat yoz!
+7. "textbook" bo'limida O'zbekiston maktab darsliklaridagi (Algebra, Geometriya, Matematika) haqiqiy va aniq ta'rif hamda teorema/qoidani yoz!`;
 
     const plan = await buildVerifiedWhiteboardResponse([
       { role: 'system', content: systemPrompt },
@@ -551,8 +616,25 @@ Faqat toza JSON:
       ],
       "resultBox": "🎯 Shuni belgilang: ${correctAns || ''} ✅"
     }
+  ],
+  "textbook": {
+    "title": "<O'zbekiston maktab darsligi (5-9-sinf) bo'yicha mavzu nomi>",
+    "definition": "<darslikdagi aniq ta'rif>",
+    "theorem": "<darslikdagi asosiy teorema, formula yoki oltin qoida>",
+    "diagramNodes": [
+      {"label": "<1-tushuncha>", "value": "<formula/qiymat>"},
+      {"label": "<2-tushuncha>", "value": "<formula/qiymat>"},
+      {"label": "<xulosa>", "value": "<natija qoidasi>"}
+    ],
+    "diagramHint": "<diagramma bo'yicha qisqa izoh>"
+  },
+  "practice": [
+    {"level": "oson", "levelLabel": "Oson", "question": "<mavzuga mos oson raqamli misol>", "answer": "<FAQAT RAQAM>"},
+    {"level": "ortacha", "levelLabel": "O'rtacha", "question": "<o'rtacha qiyinlikdagi misol>", "answer": "<FAQAT RAQAM>"},
+    {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "<sal qiyinroq amaliy misol>", "answer": "<FAQAT RAQAM>"}
   ]
-}`;
+}
+ESLATMA: "practice" dagi barcha 3 ta "answer" FAQAT sof son/raqam bo'lishi shart (masalan "14", "-3", "2.5" — harf/birlik yozilmasin!), "textbook" esa maktab darsliklaridagi aniq ta'rif va teoremaga tayansin.`;
 
     const plan = await buildVerifiedWhiteboardResponse([
       { role: 'system', content: systemPrompt },
