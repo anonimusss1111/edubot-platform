@@ -315,6 +315,100 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
   }
 });
 
+// ===== GERMAN SPEECH-TO-TEXT VIA GROQ WHISPER (WORKS ON ALL BROWSERS) =====
+router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
+  try {
+    const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!audioBuf || audioBuf.length < 400) {
+      return res.json({ success: true, text: '' });
+    }
+
+    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
+    const ext = contentType.includes('mp4') || contentType.includes('m4a')
+      ? 'm4a'
+      : contentType.includes('mpeg') || contentType.includes('mp3')
+      ? 'mp3'
+      : contentType.includes('ogg')
+      ? 'ogg'
+      : contentType.includes('wav')
+      ? 'wav'
+      : 'webm';
+
+    const apiKey = process.env.GROQ_API_KEY || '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';
+    const promptHint = String(req.query.prompt || 'telc Deutsch Prüfung A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.').slice(0, 180);
+
+    const transcribeWithModel = (modelName) => new Promise((resolve, reject) => {
+      const boundary = '----EduBotWhisper' + Date.now() + Math.random().toString(16).slice(2);
+      const head = Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.${ext}"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
+        'utf8'
+      );
+      const tail = Buffer.from(
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n${modelName}` +
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\nde` +
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="prompt"\r\n\r\n${promptHint}` +
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="temperature"\r\n\r\n0` +
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="response_format"\r\n\r\nverbose_json` +
+        `\r\n--${boundary}--\r\n`,
+        'utf8'
+      );
+      const body = Buffer.concat([head, audioBuf, tail]);
+      const gReq = https.request({
+        hostname: 'api.groq.com',
+        path: '/openai/v1/audio/transcriptions',
+        method: 'POST',
+        agent: keepAliveAgent,
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length
+        }
+      }, (gRes) => {
+        let out = '';
+        gRes.on('data', c => out += c);
+        gRes.on('end', () => {
+          try {
+            const p = JSON.parse(out);
+            if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
+              return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
+            }
+            resolve(p);
+          } catch (e) {
+            reject(e);
+          }
+        });
+      });
+      gReq.setTimeout(18000, () => gReq.destroy(new Error('Whisper javobi kechikdi')));
+      gReq.on('error', reject);
+      gReq.write(body);
+      gReq.end();
+    });
+
+    let result;
+    try {
+      result = await transcribeWithModel('whisper-large-v3-turbo');
+    } catch (e) {
+      result = await transcribeWithModel('whisper-large-v3');
+    }
+
+    const segs = Array.isArray(result && result.segments) ? result.segments : [];
+    const avgNoSpeech = segs.length
+      ? segs.reduce((acc, s) => acc + (Number(s.no_speech_prob) || 0), 0) / segs.length
+      : 0;
+    const rawText = String((result && result.text) || '').trim();
+    const isPhantom = avgNoSpeech > 0.8 || /^(?:vielen dank\.?|untertitel.*|thank you\.?)$/i.test(rawText);
+
+    res.json({
+      success: true,
+      text: isPhantom ? '' : rawText,
+      noSpeechProb: avgNoSpeech
+    });
+  } catch (err) {
+    console.warn('[Deutsch Transcribe Error]', err.message);
+    res.status(500).json({ message: 'Ovozni tanishda xato: ' + err.message });
+  }
+});
+
 router.post('/explain', auth, async (req, res) => {
   try {
     const { topic, level = "o'rta" } = req.body;

@@ -1,6 +1,6 @@
 // ==========================================================================
 // DEUTSCH VOICE AI — TOZA JONLI NEMISCHA AI SUHBAT VA TELC (A1 - B2)
-// Ortiqcha elementlarsiz: faqat AI diktor bilan jonli ovozli va matnli muloqot
+// MediaRecorder + Groq Whisper (de) + Edge Neural Katja/Conrad TTS
 // ==========================================================================
 
 const telcState = {
@@ -10,17 +10,28 @@ const telcState = {
   voice: 'Katja',       // 'Katja' (de-DE-KatjaNeural) | 'Conrad' (de-DE-ConradNeural)
   rateMode: 'auto',     // 'slow' (-25%) | 'auto' | 'normal' (+0%)
   autoCall: true,       // AI gapirib bo'lgach mikrofon avtomatik tinglashga o'tadi
-  showUz: false,        // Tarjimani faqat xohlaganda ko'rish (toza ekran!)
+  showUz: false,        // Tarjimani faqat xohlaganda ko'rish
   isListening: false,
+  isTranscribing: false,
   isSpeaking: false,
   isBusy: false,
   history: [],          // { role: 'assistant'|'user', text, uz, correction }
   finalReport: null,
-  interimText: ''
+  statusNotice: '',
+  micLevel: 0
 };
 
 let telcAudioEl = null;
 let telcAudioObjUrl = null;
+let telcMicStream = null;
+let telcRecorder = null;
+let telcRecordedChunks = [];
+let telcShouldTranscribe = false;
+let telcVadRafId = null;
+let telcAudioCtx = null;
+let telcSpeechHeard = false;
+let telcSpeechStartedAt = 0;
+let telcLastVoiceAt = 0;
 let telcSpeechRecog = null;
 
 function telcEsc(s) {
@@ -63,6 +74,19 @@ function getTelcBilingualVoiceId() {
   return telcState.voice === 'Conrad' ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
 }
 
+function showTelcNotice(msg, ms = 3500) {
+  telcState.statusNotice = msg || '';
+  updateTelcMicUi();
+  if (ms > 0 && msg) {
+    setTimeout(() => {
+      if (telcState.statusNotice === msg) {
+        telcState.statusNotice = '';
+        updateTelcMicUi();
+      }
+    }, ms);
+  }
+}
+
 function stopTelcAudio() {
   if (telcAudioEl) {
     try {
@@ -83,16 +107,45 @@ function stopTelcAudio() {
   updateTelcVoiceStage();
 }
 
-function stopTelcMic(abortOnly = true) {
+function releaseTelcMicHardware() {
+  if (telcVadRafId) {
+    try { cancelAnimationFrame(telcVadRafId); } catch (e) {}
+    telcVadRafId = null;
+  }
+  if (telcMicStream) {
+    try { telcMicStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    telcMicStream = null;
+  }
+  if (telcAudioCtx) {
+    try { telcAudioCtx.close(); } catch (e) {}
+    telcAudioCtx = null;
+  }
+}
+
+function stopTelcMic(abortOnly = true, releaseHardware = false) {
+  if (telcVadRafId) {
+    try { cancelAnimationFrame(telcVadRafId); } catch (e) {}
+    telcVadRafId = null;
+  }
+  if (telcRecorder) {
+    telcShouldTranscribe = !abortOnly;
+    try {
+      if (telcRecorder.state !== 'inactive') telcRecorder.stop();
+    } catch (e) {
+      telcRecorder = null;
+    }
+  }
   if (telcSpeechRecog) {
     try {
       if (abortOnly) telcSpeechRecog.abort();
       else telcSpeechRecog.stop();
     } catch (e) {}
-    telcSpeechRecog = null;
+    if (abortOnly) telcSpeechRecog = null;
   }
+  if (releaseHardware) releaseTelcMicHardware();
+
   telcState.isListening = false;
-  telcState.interimText = '';
+  telcState.micLevel = 0;
   updateTelcMicUi();
   updateTelcVoiceStage();
 }
@@ -170,7 +223,7 @@ function updateTelcVoiceStage() {
   if (orb) {
     orb.classList.remove('speaking', 'listening', 'thinking');
     if (telcState.isListening) orb.classList.add('listening');
-    else if (telcState.isBusy) orb.classList.add('thinking');
+    else if (telcState.isBusy || telcState.isTranscribing) orb.classList.add('thinking');
     else if (telcState.isSpeaking) orb.classList.add('speaking');
   }
   if (statusEl) {
@@ -178,8 +231,11 @@ function updateTelcVoiceStage() {
     if (telcState.isListening) {
       statusEl.textContent = '🎙️ Sizni eshityapman... Nemischa gapiring';
       statusEl.style.color = '#ef4444';
+    } else if (telcState.isTranscribing) {
+      statusEl.textContent = '✨ Ovozingiz matnga o‘girilmoqda...';
+      statusEl.style.color = '#d97706';
     } else if (telcState.isBusy) {
-      statusEl.textContent = `⏳ ${who} o‘ylamoqda...`;
+      statusEl.textContent = `⏳ ${who} javob tayyorlamoqda...`;
       statusEl.style.color = '#d97706';
     } else if (telcState.isSpeaking) {
       statusEl.textContent = `🔊 ${who} gapirmoqda...`;
@@ -196,12 +252,23 @@ function updateTelcMicUi() {
   const interimBox = document.getElementById('telcInterimPreview');
   if (btn) {
     btn.classList.toggle('listening', telcState.isListening);
-    btn.innerHTML = telcState.isListening ? '⏹️ Yuborish' : '🎙️ Gapiring';
+    btn.disabled = telcState.isTranscribing;
+    btn.innerHTML = telcState.isTranscribing
+      ? '⏳ Kuting...'
+      : (telcState.isListening ? '⏹️ To‘xtatib yuborish' : '🎙️ Gapiring');
   }
   if (interimBox) {
-    if (telcState.isListening && telcState.interimText) {
+    if (telcState.isListening) {
+      const bars = Math.max(1, Math.min(8, Math.round(telcState.micLevel * 8)));
+      const meter = '▮'.repeat(bars) + '▯'.repeat(8 - bars);
       interimBox.style.display = 'block';
-      interimBox.textContent = `🎙️ «${telcState.interimText}»`;
+      interimBox.textContent = `🎙️ Gapiring [${meter}] — tugagach to‘xtatadi yoki «To‘xtatib yuborish» ni bosing`;
+    } else if (telcState.isTranscribing) {
+      interimBox.style.display = 'block';
+      interimBox.textContent = '⏳ Ovozingiz nemischa matnga o‘girilmoqda...';
+    } else if (telcState.statusNotice) {
+      interimBox.style.display = 'block';
+      interimBox.textContent = telcState.statusNotice;
     } else {
       interimBox.style.display = 'none';
       interimBox.textContent = '';
@@ -211,10 +278,13 @@ function updateTelcMicUi() {
 
 function resetTelcConversation(autoSpeak = false) {
   stopTelcAudio();
-  stopTelcMic(true);
+  stopTelcMic(true, false);
   const sc = getTelcCurrentScenario();
   telcState.history = [];
   telcState.finalReport = null;
+  telcState.statusNotice = '';
+  telcState.isBusy = false;
+  telcState.isTranscribing = false;
 
   if (sc) {
     telcState.history.push({
@@ -225,6 +295,7 @@ function resetTelcConversation(autoSpeak = false) {
   }
 
   renderTelcStudioMessages();
+  updateTelcMicUi();
   updateTelcVoiceStage();
 
   if (autoSpeak && sc && sc.starterDe) {
@@ -282,15 +353,10 @@ function setTelcVoice(voice) {
   if (lastAi && lastAi.text) speakTelcAudio(lastAi.text);
 }
 
-function setTelcRateMode(mode) {
-  telcState.rateMode = mode;
-  renderTelcStudioShell();
-}
-
 function toggleTelcAutoCall() {
   telcState.autoCall = !telcState.autoCall;
   renderTelcStudioShell();
-  if (!telcState.autoCall) stopTelcMic(true);
+  if (!telcState.autoCall) stopTelcMic(true, true);
 }
 
 function toggleTelcUzTranslation() {
@@ -313,9 +379,8 @@ function renderTelcStudioShell() {
 
   container.innerHTML = `
     <div class="voice-ai-shell">
-      <!-- IXCHAM YUQORI PANEL: ORQAGA + DARAJA + TELC QISM + DIKTOR -->
       <div class="voice-ai-topbar">
-        <button class="daxshat-back-btn" style="padding:6px 11px;font-size:0.78rem;" onclick="stopTelcAudio();stopTelcMic(true);renderDeutschHub(document.getElementById('courseDetail'))">← Hub</button>
+        <button class="daxshat-back-btn" style="padding:6px 11px;font-size:0.78rem;" onclick="stopTelcAudio();stopTelcMic(true,true);renderDeutschHub(document.getElementById('courseDetail'))">← Hub</button>
 
         <div class="voice-pill-group">
           ${levels.map((l) => `
@@ -345,7 +410,6 @@ function renderTelcStudioShell() {
         <button onclick="evaluateTelcExam()" class="voice-finish-btn">🏆 Natija</button>
       </div>
 
-      <!-- JONLI AI OVOZ MARKAZI (VOICE ORB) -->
       <div class="voice-ai-stage">
         <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="Qayta eshitish uchun bosing">
           <div id="voiceAiOrb" class="voice-ai-orb">
@@ -366,18 +430,16 @@ function renderTelcStudioShell() {
         </div>
       </div>
 
-      <!-- TOZA CHAT OYNASI -->
       <div id="telcChatLog" class="voice-chat-stream"></div>
 
       <div id="telcInterimPreview" class="telc-interim-box" style="display:none;margin:0 14px 8px;"></div>
 
-      <!-- PASTKI GAPIRISH VA YOZISH PANELI -->
       <div class="voice-dock">
         <button id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()">🎙️ Gapiring</button>
         <input id="telcChatInput" type="text" placeholder="Nemis tilida gapiring yoki yozing..."
                onkeydown="if(event.key==='Enter') sendTelcUserTurn()"
                class="voice-text-input" />
-        <button onclick="sendTelcUserTurn()" class="voice-send-btn">➤</button>
+        <button onclick="handleTelcSendClick()" class="voice-send-btn" title="Yuborish">➤</button>
       </div>
     </div>
   `;
@@ -448,81 +510,257 @@ function speakTelcLastAi(isSlow) {
   if (lastAi) speakTelcAudio(lastAi.text, { slow: isSlow });
 }
 
-function toggleTelcMic(forceStart = false, silentOnFail = false) {
-  if (telcState.isListening && !forceStart) {
-    stopTelcMic(false);
+function handleTelcSendClick() {
+  const inp = document.getElementById('telcChatInput');
+  const typed = inp ? inp.value.trim() : '';
+  if (typed) {
+    stopTelcMic(true, false);
+    sendTelcUserTurn(typed);
     return;
   }
+  if (telcState.isListening) {
+    stopTelcMic(false, false);
+    return;
+  }
+  showTelcNotice("Avval nemis tilida gapiring («🎙️ Gapiring») yoki matn yozing!");
+}
+
+async function transcribeGermanAudioBlob(blob) {
+  const mime = (blob && blob.type) || 'audio/webm';
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tid = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+  try {
+    const sc = getTelcCurrentScenario();
+    const hint = sc ? `${sc.title}. ${sc.situationDe || ''}` : 'telc Deutsch Sprechen';
+    const res = await fetch(`/api/ai/deutsch-transcribe?prompt=${encodeURIComponent(hint.slice(0, 140))}`, {
+      method: 'POST',
+      headers: { 'Content-Type': mime },
+      body: blob,
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Ovozni tanishda xato');
+    return String(data.text || '').trim();
+  } finally {
+    if (tid) clearTimeout(tid);
+  }
+}
+
+async function startRecorderMic(silentOnFail) {
+  stopTelcAudio();
+  stopTelcMic(true, false);
+
+  try {
+    if (!telcMicStream || !telcMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+      telcMicStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    }
+  } catch (err) {
+    if (!silentOnFail) {
+      showTelcNotice("⚠️ Mikrofonga ruxsat berilmadi. Brauzer manzil satridan mikrofonni yoqing yoki yozib yuboring!", 5000);
+    }
+    return;
+  }
+
+  const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  let chosenMime = '';
+  for (const m of mimeCandidates) {
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) {
+      chosenMime = m;
+      break;
+    }
+  }
+
+  telcRecordedChunks = [];
+  telcShouldTranscribe = true;
+  telcSpeechHeard = false;
+  telcSpeechStartedAt = Date.now();
+  telcLastVoiceAt = Date.now();
+
+  let rec;
+  try {
+    rec = chosenMime
+      ? new MediaRecorder(telcMicStream, { mimeType: chosenMime, audioBitsPerSecond: 32000 })
+      : new MediaRecorder(telcMicStream);
+  } catch (e) {
+    rec = new MediaRecorder(telcMicStream);
+  }
+  telcRecorder = rec;
+
+  rec.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) telcRecordedChunks.push(e.data);
+  };
+
+  rec.onstop = async () => {
+    if (telcVadRafId) {
+      try { cancelAnimationFrame(telcVadRafId); } catch (e) {}
+      telcVadRafId = null;
+    }
+    const shouldSend = telcShouldTranscribe;
+    const chunks = telcRecordedChunks.slice();
+    const hadSpeech = telcSpeechHeard;
+    const recMime = rec.mimeType || chosenMime || 'audio/webm';
+    telcRecorder = null;
+    telcRecordedChunks = [];
+    telcState.isListening = false;
+    telcState.micLevel = 0;
+
+    if (!shouldSend || !chunks.length) {
+      updateTelcMicUi();
+      updateTelcVoiceStage();
+      return;
+    }
+
+    const audioBlob = new Blob(chunks, { type: recMime });
+    if (audioBlob.size < 600 || !hadSpeech) {
+      updateTelcMicUi();
+      updateTelcVoiceStage();
+      showTelcNotice("⚠️ Ovoz eshitilmadi — mikrofonga yaqinroq gapiring yoki yozib yuboring.", 4000);
+      return;
+    }
+
+    telcState.isTranscribing = true;
+    updateTelcMicUi();
+    updateTelcVoiceStage();
+
+    try {
+      const text = await transcribeGermanAudioBlob(audioBlob);
+      telcState.isTranscribing = false;
+      updateTelcMicUi();
+      updateTelcVoiceStage();
+
+      if (!text) {
+        showTelcNotice("⚠️ So‘zlar aniq eshitilmadi. Qaytadan gapiring yoki yozib yuboring.", 3800);
+        return;
+      }
+      await sendTelcUserTurn(text);
+    } catch (err) {
+      telcState.isTranscribing = false;
+      updateTelcMicUi();
+      updateTelcVoiceStage();
+      showTelcNotice("⚠️ Ovozni o‘girishda xato: " + err.message, 4500);
+    }
+  };
+
+  // Start RMS volume monitor + auto end-of-speech VAD
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!telcAudioCtx || telcAudioCtx.state === 'closed') telcAudioCtx = new AC();
+      if (telcAudioCtx.state === 'suspended') await telcAudioCtx.resume().catch(() => {});
+      const src = telcAudioCtx.createMediaStreamSource(telcMicStream);
+      const analyser = telcAudioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      const dataArr = new Uint8Array(analyser.fftSize);
+      let lastMeterUi = 0;
+
+      const tickMeter = () => {
+        if (!telcState.isListening || telcRecorder !== rec) return;
+        analyser.getByteTimeDomainData(dataArr);
+        let sumSq = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / dataArr.length);
+        telcState.micLevel = Math.min(1, rms * 8);
+
+        const now = Date.now();
+        if (rms > 0.022) {
+          telcSpeechHeard = true;
+          telcLastVoiceAt = now;
+        }
+
+        if (now - lastMeterUi > 110) {
+          lastMeterUi = now;
+          updateTelcMicUi();
+        }
+
+        // Avto-yuborish: nutq eshitilgach 1.7 soniya jimlik bo'lsa o'zi yuboradi
+        if (telcSpeechHeard && (now - telcLastVoiceAt > 1700) && (now - telcSpeechStartedAt > 1100)) {
+          stopTelcMic(false, false);
+          return;
+        }
+        telcVadRafId = requestAnimationFrame(tickMeter);
+      };
+      telcVadRafId = requestAnimationFrame(tickMeter);
+    } else {
+      telcSpeechHeard = true;
+    }
+  } catch (e) {
+    telcSpeechHeard = true;
+  }
+
+  rec.start(250);
+  telcState.isListening = true;
+  telcState.statusNotice = '';
+  updateTelcMicUi();
+  updateTelcVoiceStage();
+}
+
+function toggleTelcMic(forceStart = false, silentOnFail = false) {
+  if (telcState.isTranscribing || telcState.isBusy) return;
+
+  if (telcState.isListening && !forceStart) {
+    const inp = document.getElementById('telcChatInput');
+    const typed = inp ? inp.value.trim() : '';
+    if (typed) {
+      stopTelcMic(true, false);
+      sendTelcUserTurn(typed);
+      return;
+    }
+    stopTelcMic(false, false);
+    return;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+    startRecorderMic(silentOnFail);
+    return;
+  }
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    if (!silentOnFail) {
-      alert("Mikrofon (SpeechRecognition) bu brauzerda yo‘q. Chrome/Edge ishlating yoki matn yozib yuboring.");
-    }
+    if (!silentOnFail) showTelcNotice("Bu brauzerda mikrofon qo‘llab-quvvatlanmaydi. Matn yozib yuboring.");
     return;
   }
 
   stopTelcAudio();
-  stopTelcMic(true);
-
+  stopTelcMic(true, false);
   const recog = new SR();
   telcSpeechRecog = recog;
   recog.lang = 'de-DE';
-  recog.continuous = false;
   recog.interimResults = true;
-  recog.maxAlternatives = 1;
-
-  let finalTranscript = '';
+  let capturedTxt = '';
 
   recog.onstart = () => {
     telcState.isListening = true;
-    telcState.interimText = '';
+    telcState.micLevel = 0.4;
     updateTelcMicUi();
     updateTelcVoiceStage();
   };
-
   recog.onresult = (e) => {
-    let interim = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const tr = e.results[i][0].transcript;
-      if (e.results[i].isFinal) finalTranscript += tr + ' ';
-      else interim += tr;
-    }
-    const combined = (finalTranscript + interim).trim();
-    telcState.interimText = combined;
+    let all = '';
+    for (let i = 0; i < e.results.length; i++) all += e.results[i][0].transcript + ' ';
+    capturedTxt = all.trim();
     const inp = document.getElementById('telcChatInput');
-    if (inp && combined) inp.value = combined;
-    updateTelcMicUi();
+    if (inp && capturedTxt) inp.value = capturedTxt;
   };
-
   recog.onerror = () => {
-    telcState.isListening = false;
-    telcState.interimText = '';
-    updateTelcMicUi();
-    updateTelcVoiceStage();
-  };
-
-  recog.onend = () => {
-    const captured = (finalTranscript || telcState.interimText || '').trim();
-    telcState.isListening = false;
-    telcState.interimText = '';
     telcSpeechRecog = null;
-    updateTelcMicUi();
-    updateTelcVoiceStage();
-
-    if (captured) {
-      const inp = document.getElementById('telcChatInput');
-      if (inp) inp.value = captured;
-      sendTelcUserTurn(captured);
-    }
-  };
-
-  try {
-    recog.start();
-  } catch (e) {
     telcState.isListening = false;
     updateTelcMicUi();
     updateTelcVoiceStage();
-  }
+  };
+  recog.onend = () => {
+    telcSpeechRecog = null;
+    telcState.isListening = false;
+    updateTelcMicUi();
+    updateTelcVoiceStage();
+    if (capturedTxt) sendTelcUserTurn(capturedTxt);
+  };
+  try { recog.start(); } catch (e) {}
 }
 
 async function callDeutschSprechenApi(userMessage, action = 'reply') {
@@ -538,24 +776,35 @@ async function callDeutschSprechenApi(userMessage, action = 'reply') {
     userMessage,
     action
   };
-  const res = await fetch('/api/ai/deutsch-sprechen', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Server xatosi');
-  return data;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tid = ctrl ? setTimeout(() => ctrl.abort(), 22000) : null;
+  try {
+    const res = await fetch('/api/ai/deutsch-sprechen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Server xatosi');
+    return data;
+  } finally {
+    if (tid) clearTimeout(tid);
+  }
 }
 
 async function sendTelcUserTurn(overrideText = null) {
   const inp = document.getElementById('telcChatInput');
   const txt = String(overrideText != null ? overrideText : (inp ? inp.value : '')).trim();
-  if (!txt || telcState.isBusy) return;
+  if (!txt) {
+    if (telcState.isListening) stopTelcMic(false, false);
+    return;
+  }
+  if (telcState.isBusy) return;
   if (inp) inp.value = '';
 
   stopTelcAudio();
-  stopTelcMic(true);
+  stopTelcMic(true, false);
 
   const userMsgObj = { role: 'user', text: txt, correction: null };
   telcState.history.push(userMsgObj);
@@ -602,12 +851,12 @@ async function evaluateTelcExam() {
   if (telcState.isBusy) return;
   const userTurns = telcState.history.filter((m) => m.role === 'user');
   if (!userTurns.length) {
-    alert("Avval kamida 1–2 marta gaplashing, keyin natijani oling!");
+    showTelcNotice("⚠️ Avval kamida 1–2 marta nemischa gaplashing, keyin natijani oling!");
     return;
   }
 
   stopTelcAudio();
-  stopTelcMic(true);
+  stopTelcMic(true, true);
   telcState.autoCall = false;
   telcState.isBusy = true;
   updateTelcVoiceStage();
@@ -631,6 +880,6 @@ async function evaluateTelcExam() {
   } catch (err) {
     telcState.isBusy = false;
     updateTelcVoiceStage();
-    alert('Baholashda xatolik: ' + err.message);
+    showTelcNotice("⚠️ Baholashda xatolik: " + err.message);
   }
 }
