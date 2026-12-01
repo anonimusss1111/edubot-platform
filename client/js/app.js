@@ -4363,24 +4363,73 @@ async function loadAIFeedback() {
   } catch (e) { el.textContent = '❌ ' + e.message; }
 }
 
-// ===== VOICE CHAT =====
-let recognition = null, isRecording = false;
+// ===== VOICE CHAT (WORKS ON ALL BROWSERS & HEADPHONES VIA WHISPER + FALLBACK) =====
+let recognition = null, isRecording = false, chatMediaRec = null, chatMediaStream = null, chatAudioChunks = [];
 
-function toggleVoice() {
+async function toggleVoice() {
+  if (isRecording) { stopVoice(); return; }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+    try {
+      const wantRaw = localStorage.getItem('edubot_headphone_mode') === '1';
+      const micId = localStorage.getItem('edubot_mic_id') || '';
+      const audioCfg = wantRaw
+        ? { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+        : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      if (micId) audioCfg.deviceId = { ideal: micId };
+      chatMediaStream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      chatAudioChunks = [];
+      chatMediaRec = mime ? new MediaRecorder(chatMediaStream, { mimeType: mime }) : new MediaRecorder(chatMediaStream);
+      isRecording = true;
+      document.getElementById('voiceBtn')?.classList.add('recording');
+      const stEl = document.getElementById('voiceStatus');
+      if (stEl) stEl.textContent = '🔴 Gapiring... (to‘xtatish uchun yana bosing)';
+      chatMediaRec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chatAudioChunks.push(e.data); };
+      chatMediaRec.onstop = async () => {
+        const blob = new Blob(chatAudioChunks, { type: (chatMediaRec && chatMediaRec.mimeType) || 'audio/webm' });
+        chatAudioChunks = [];
+        try { chatMediaStream && chatMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        chatMediaStream = null;
+        if (blob.size < 800) { if (stEl) stEl.textContent = ''; return; }
+        if (stEl) stEl.textContent = '✨ Matnga o‘girilmoqda...';
+        try {
+          const langParam = currentLang === 'en' ? 'en' : 'de';
+          const res = await fetch(`/api/ai/deutsch-transcribe?lang=${langParam}`, {
+            method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob
+          });
+          const data = await res.json();
+          if (data && data.text) {
+            const inp = document.getElementById('chatInput');
+            if (inp) inp.value = data.text;
+            if (stEl) stEl.textContent = '';
+            setTimeout(() => sendMsg(), 120);
+          } else {
+            if (stEl) stEl.textContent = '⚠️ Ovoz eshitilmadi';
+          }
+        } catch (err) {
+          if (stEl) stEl.textContent = '❌ Xato: ' + err.message;
+        }
+      };
+      chatMediaRec.start(250);
+      setTimeout(() => { if (isRecording && chatMediaRec && chatMediaRec.state === 'recording') stopVoice(); }, 15000);
+      return;
+    } catch (_) {}
+  }
   if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    alert("Brauzeringiz ovozli kirishni qo'llab-quvvatlamaydi. Chrome ishlatib ko'ring!");
+    alert("Mikrofonga ruxsat berilmadi yoki brauzer qo'llab-quvvatlamaydi!");
     return;
   }
-  if (isRecording) { stopVoice(); return; }
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SpeechRec();
-  recognition.lang = 'uz-UZ';
+  recognition.lang = currentLang === 'en' ? 'en-US' : currentLang === 'de' ? 'de-DE' : 'uz-UZ';
   recognition.interimResults = true;
   recognition.continuous = false;
   recognition.onstart = () => {
     isRecording = true;
-    document.getElementById('voiceBtn').classList.add('recording');
-    document.getElementById('voiceStatus').textContent = '🔴 Tinglayapman... (gapiring)';
+    document.getElementById('voiceBtn')?.classList.add('recording');
+    const st = document.getElementById('voiceStatus');
+    if (st) st.textContent = '🔴 Tinglayapman... (gapiring)';
   };
   recognition.onresult = (e) => {
     const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
@@ -4390,7 +4439,7 @@ function toggleVoice() {
       setTimeout(() => sendMsg(), 300);
     }
   };
-  recognition.onerror = (e) => { stopVoice(); document.getElementById('voiceStatus').textContent = '❌ Xato: ' + e.error; };
+  recognition.onerror = (e) => { stopVoice(); const st = document.getElementById('voiceStatus'); if (st) st.textContent = '❌ Xato: ' + e.error; };
   recognition.onend = () => stopVoice();
   recognition.start();
 }
@@ -4398,7 +4447,12 @@ function toggleVoice() {
 function stopVoice() {
   isRecording = false;
   document.getElementById('voiceBtn')?.classList.remove('recording');
-  document.getElementById('voiceStatus').textContent = '';
+  const st = document.getElementById('voiceStatus');
+  if (chatMediaRec && chatMediaRec.state !== 'inactive') {
+    try { chatMediaRec.stop(); } catch (e) {}
+    return;
+  }
+  if (st) st.textContent = '';
   try { recognition?.stop(); } catch (e) { }
 }
 
