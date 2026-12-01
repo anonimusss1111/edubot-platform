@@ -273,23 +273,29 @@ function normalizeWhiteboardPlan(plan, topic) {
   };
 
   const rawSteps = Array.isArray(plan.steps) ? plan.steps : [];
+  const stripDeTags = (val) => String(val ?? '').replace(/\[\[\/?DE\]\]/g, '').trim();
   norm.steps = rawSteps.map((st, i) => {
     let lines = [];
     if (Array.isArray(st.lines)) {
       lines = st.lines.map(line => {
         if (typeof line === 'string') {
-          const colonIdx = line.indexOf(':');
+          const cleanLine = stripDeTags(line);
+          const colonIdx = cleanLine.indexOf(':');
           let label = '';
-          let text = line;
+          let text = cleanLine;
           if (colonIdx > 0 && colonIdx < 36) {
-            label = line.slice(0, colonIdx + 1).trim();
-            text = line.slice(colonIdx + 1).trim();
+            label = cleanLine.slice(0, colonIdx + 1).trim();
+            text = cleanLine.slice(colonIdx + 1).trim();
           }
-          const isRes = /natija|javob|xulosa|ildiz|belgilash/i.test(line);
-          const isHi = /formula|shart|hisob|diqqat|qoida|yoyilma|sanash|1-qadam|2-qadam|3-qadam/i.test(line);
+          const isRes = /natija|javob|xulosa|ildiz|belgilash/i.test(cleanLine);
+          const isHi = /formula|shart|hisob|diqqat|qoida|yoyilma|sanash|1-qadam|2-qadam|3-qadam/i.test(cleanLine);
           return { label, text, highlight: isHi, type: isRes ? 'result' : 'normal' };
         }
-        return line;
+        return line && typeof line === 'object' ? {
+          ...line,
+          label: stripDeTags(line.label || ''),
+          text: stripDeTags(line.text || '')
+        } : line;
       });
     }
 
@@ -300,9 +306,9 @@ function normalizeWhiteboardPlan(plan, topic) {
 
     const isPlaceholder = (v) => !v || /^(?:qisqa izoh|davomi|natija|o'zbek tilida.*|\.{2,})$/i.test(String(v).trim());
     const cleanSpeech = isPlaceholder(st.speech) ? '' : String(st.speech).trim();
-    const cleanSub = isPlaceholder(st.subtitle) ? '' : String(st.subtitle).trim();
+    const cleanSub = isPlaceholder(st.subtitle) ? '' : stripDeTags(st.subtitle);
     const linesSummary = lines.map(l => `${l.label || ''} ${l.text || ''}`.trim()).filter(Boolean).join(' | ');
-    let resolvedResultBox = st.resultBox || '';
+    let resolvedResultBox = st.resultBox ? stripDeTags(st.resultBox) : '';
     if (!resolvedResultBox && i === rawSteps.length - 1) {
       const resLine = [...lines].reverse().find(l => l && (l.type === 'result' || /javob|natija|belgilash/i.test(l.label || '')));
       if (resLine && resLine.text) {
@@ -311,19 +317,29 @@ function normalizeWhiteboardPlan(plan, topic) {
       }
     }
 
+    const rawCards = st.conceptCards || plan.conceptCards;
+    const cleanCards = Array.isArray(rawCards)
+      ? rawCards.map(c => (c && typeof c === 'object' ? {
+          ...c,
+          title: stripDeTags(c.title || ''),
+          text: stripDeTags(c.text || '')
+        } : c))
+      : rawCards;
+
     return {
       step: st.step || (i + 1),
       totalSteps: rawSteps.length,
-      stepTitle: st.stepTitle || st.title || `${i + 1}-qadam: Tahlil`,
-      speech: cleanSpeech || cleanSub || linesSummary || st.stepTitle || '',
-      subtitle: cleanSub || linesSummary || cleanSpeech || st.stepTitle || '',
+      stepTitle: stripDeTags(st.stepTitle || st.title || `${i + 1}-qadam: Tahlil`),
+      boardBadge: st.boardBadge ? stripDeTags(st.boardBadge) : undefined,
+      speech: cleanSpeech || cleanSub || linesSummary || stripDeTags(st.stepTitle) || '',
+      subtitle: cleanSub || linesSummary || stripDeTags(cleanSpeech) || stripDeTags(st.stepTitle) || '',
       boardType: stepBType,
       lines: lines,
       resultBox: resolvedResultBox,
       grid: st.grid || plan.grid,
       points: st.points || plan.points,
       curves: st.curves || plan.curves,
-      conceptCards: st.conceptCards || plan.conceptCards,
+      conceptCards: cleanCards,
       diagram: st.diagram || plan.diagram
     };
   });
@@ -524,7 +540,8 @@ QAT'IY QOIDALAR:
 4. "speech" qisqa bo'lmasin — har qadamda 4–6 ta to'liq, mantiqiy, tushunarli gap yoz.
 5. Katta sonlarni "100 va 80" deb bo'lma, to'liq son yoz (180). Shablon so'zlar yozma.
 6. "practice" dagi BARCHA 3 ta javob ("answer") FAQAT sof son/raqam bo'lishi shart (masalan "15", "-4", "3.5" — hech qanday harf, birlik yoki so'z yozma!), osondan sal qiyinroqqacha tartiblansin va o'zing tekshirib aniq to'g'ri qiymat yoz!
-7. "textbook" bo'limida O'zbekiston maktab darsliklaridagi (Algebra, Geometriya, Matematika) haqiqiy va aniq ta'rif hamda teorema/qoidani yoz!`;
+7. "textbook" bo'limida O'zbekiston maktab darsliklaridagi (Algebra, Geometriya, Matematika) haqiqiy va aniq ta'rif hamda teorema/qoidani yoz!
+8. AGAR savol NEMIS TILI (Deutsch, S. Saidov grammatikasi, artikl, fe'l, kelishik, zamon, gap tuzilishi) haqida bo'lsa: "boardType": "concept" va "conceptCards" ishlat; "speech" ichidagi HAR BIR nemischa so'z, ibora yoki misol gapni [[DE]]...[[/DE]] tegi bilan o'ra (masalan: "Misol: [[DE]]Der Schüler lernt fleißig.[[/DE]] — bu yerda kesim 2-o'rinda"), shunda nemis diktori sof nemischa talaffuzda o'qiydi! "lines", "subtitle" va "conceptCards" ga [[DE]] qo'yma.`;
 
     const plan = await buildVerifiedWhiteboardResponse([
       { role: 'system', content: systemPrompt },

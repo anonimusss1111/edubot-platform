@@ -439,6 +439,27 @@
   // Match topic to preset or create custom
   
   // ===== DYNAMIC GERMAN TOPIC LESSON BUILDER (100% TEXTBOOK STRICT) =====
+  function tagGermanInlineSpeech(uzText) {
+    const deLeadRe = /^(der|die|das|den|dem|des|ein|eine|einen|einem|eines|kein|keine|ich|du|er|sie|es|wir|ihr|man|sich|mit|für|ohne|um|wenn|als|ob|weil|dass|da|damit|deshalb|trotz|wegen|während|statt|wird|wurde|worden|hätte|wäre|würde|hat|ist|sind|war|hatte|kann|muss|darf|soll|nicht|auf|an|in|vor|über|unter|neben|hinter|zwischen|heute|morgen|gestern|alle|zwei|drei|viel|immer|beinahe|fast|etwas|nichts|schon|bald|hier|dort|mein|dein|sein|unser|nominativ|akkusativ|dativ|genitiv|präteritum|perfekt|plusquamperfekt|futur|passiv|konjunktiv|infinitiv|partizip|nebensatz|subjekt|prädikat)\b/i;
+    return String(uzText || '').replace(/«([^»]+)»/g, (full, inner) => {
+      const trimmed = inner.trim();
+      if (!trimmed || /\[\[DE\]\]/i.test(trimmed)) return full;
+      const cleanDeCheck = trimmed.replace(/[….,!?;:()]/g, '').trim();
+      const isDe = /[äöüßÄÖÜ]/.test(cleanDeCheck)
+        || deLeadRe.test(cleanDeCheck)
+        || /^[A-Z][a-z]+\s+[a-zäöüß]+/.test(cleanDeCheck);
+      return isDe ? `[[DE]]${trimmed}[[/DE]]` : full;
+    });
+  }
+
+  function extractGermanCellText(cell) {
+    const s = String(cell || '').replace(/\([^)]*\)/g, '').replace(/[✅❌•]/g, '').trim();
+    if (!s || s === '—' || s.length < 3) return '';
+    return /[äöüßÄÖÜ]|^[A-ZÄÖÜ][a-zäöüß]+\s+[a-zäöüß]+|^(der|die|das|den|dem|des|ich|du|er|sie|es|wir|ihr|man|in|auf|an|mit|für|wegen|trotz|während|um|ohne|dass|weil|wenn|als)\b/i.test(s)
+      ? s
+      : '';
+  }
+
   function getGermanTopicLesson(query) {
     if (!query) return null;
     const cleanQ = query.trim();
@@ -450,7 +471,6 @@
     let matched = null;
     let matchedLvl = 'A1';
 
-    // Exact level::id key from Deutsch AI Lehrer ("DEUTSCH::A2::12")
     const exactMatch = cleanQ.match(/^DEUTSCH::(A1|A2|B1|B2)::(\d+)$/i);
     if (exactMatch) {
       matchedLvl = exactMatch[1].toUpperCase();
@@ -480,64 +500,152 @@
     const rules = b.ruleSections || [];
     const sr = matched.saidovRef || {};
     const rows = b.tableRows || [];
+    const ex = matched.exercises || {};
+    const trList = Array.isArray(ex.trainer) ? ex.trainer : [];
+    const r0 = rules[0] || {};
+    const r1 = rules[1] || null;
+    const ex0 = (r0.examples && r0.examples[0]) || null;
+    const ex1 = (r0.examples && r0.examples[1]) || null;
     const steps = [];
 
-    if (rules.length > 0) {
-      rules.forEach((r, i) => {
-        const cards = [];
-        if (r.formula) cards.push({ title: '🔑 Qoida / Formula:', text: r.formula });
-        if (r.explanation) cards.push({ title: '📖 Sodda izoh (S. Saidov):', text: r.explanation });
-        (r.examples || []).forEach((ex, exI) => {
-          cards.push({ title: `🇩🇪 Misol ${exI + 1}:`, text: `«${ex.de}» — ${ex.uz}` });
-        });
-        let sp = `${i === 0 ? `Assalomu alaykum! Hozir faqat «${matched.title}» (${matched.titleUz}) mavzusini sodda ko'ramiz. ` : ''}${r.title}. ${r.explanation || ''} `;
-        if (r.examples && r.examples[0]) {
-          sp += `Misol: ${r.examples[0].de} — o'zbekchasi: ${r.examples[0].uz}.`;
-        }
-        steps.push({
-          step: i + 1,
-          totalSteps: 1,
-          stepTitle: `${i + 1}-qadam: ${r.title.replace(/^[0-9]+\.\s*/, '')}`,
-          speech: sp.trim(),
-          subtitle: r.formula || matched.titleUz,
-          boardType: 'concept',
-          conceptCards: cards.slice(0, 5)
-        });
+    // 1-QADAM: Mavzu mohiyati va Oltin Formula
+    const s1Cards = [
+      { title: `🎯 Mavzu mohiyati (${sr.section || matchedLvl}):`, text: sr.summary || matched.titleUz }
+    ];
+    if (r0.formula) s1Cards.push({ title: '🔑 Oltin Formula:', text: r0.formula });
+    if (ex0) s1Cards.push({ title: '🇩🇪 Asosiy namuna:', text: `«${ex0.de}» → ${ex0.uz}` });
+
+    let s1Speech = `Assalomu alaykum! Bugun siz bilan Sano Saidov darsligidan [[DE]]${matched.title}[[/DE]], ya'ni «${matched.titleUz}» mavzusini juda sodda va umrbod esda qoladigan qilib o'rganamiz. ` +
+      `Avvalo asosiy qoidani tushunib olaylik: ${tagGermanInlineSpeech(sr.summary || matched.titleUz)}. `;
+    if (ex0) {
+      s1Speech += `Keling, darhol bitta jonli misolni nemis tilida eshitamiz: [[DE]]${ex0.de}[[/DE]]. Bu o'zbek tilida «${ex0.uz}» deganidir.`;
+    }
+    steps.push({
+      step: 1,
+      totalSteps: 4,
+      stepTitle: `1-qadam: ${matched.title} — Asosiy sir va Formula`,
+      speech: s1Speech.trim(),
+      subtitle: r0.formula || sr.summary || matched.titleUz,
+      boardType: 'concept',
+      boardBadge: `🇩🇪 S. SAIDOV • ${sr.section || matchedLvl}`,
+      conceptCards: s1Cards,
+      resultBox: r0.formula ? `🔑 Formula: ${r0.formula.slice(0, 68)}` : ''
+    });
+
+    // 2-QADAM: 1-Qoida — Chuqur sodda tushuntirish va misollar tahlili
+    if (r0.explanation || ex0 || ex1) {
+      const s2Cards = [];
+      if (r0.explanation) s2Cards.push({ title: `📖 ${r0.title || '1-Qoida'}:`, text: r0.explanation });
+      if (ex0) s2Cards.push({ title: '🇩🇪 1-misol (to\'g\'ri talaffuz):', text: `«${ex0.de}» — ${ex0.uz}` });
+      if (ex1) s2Cards.push({ title: '🇩🇪 2-misol:', text: `«${ex1.de}» — ${ex1.uz}` });
+
+      let s2Speech = `Endi birinchi qoidani batafsil ko'rib chiqamiz. ${tagGermanInlineSpeech(r0.explanation || '')} `;
+      if (ex0) s2Speech += `Birinchi misolni tinglang: [[DE]]${ex0.de}[[/DE]] — bu «${ex0.uz}» degani. `;
+      if (ex1) s2Speech += `Ikkinchi misol esa: [[DE]]${ex1.de}[[/DE]] — ya'ni «${ex1.uz}».`;
+
+      steps.push({
+        step: 2,
+        totalSteps: 4,
+        stepTitle: `2-qadam: ${(r0.title || 'Qoida tahlili').replace(/^[0-9]+\.\s*/, '')}`,
+        speech: s2Speech.trim(),
+        subtitle: (ex0 && `${ex0.de} — ${ex0.uz}`) || matched.titleUz,
+        boardType: 'concept',
+        boardBadge: `🇩🇪 S. SAIDOV • ${sr.section || matchedLvl}`,
+        conceptCards: s2Cards
       });
     }
 
-    if (rows.length > 0) {
-      const tableCards = rows.slice(0, 4).map((row, idx) => ({
-        title: `${idx + 1}. ${row[0] || 'Qoida'}`,
-        text: row.slice(1).filter(Boolean).join('  →  ')
-      }));
+    // 3-QADAM: Nozik farq va «To'g'ri ✅ vs Xato ❌» imtihon tuzog'i
+    const s3Cards = [];
+    const gf = ex.gapFill;
+    const tr0 = trList[0];
+    if (r1) {
+      if (r1.formula) s3Cards.push({ title: '⚡ Nozik qoida / Istisno:', text: r1.formula });
+      if (r1.explanation) s3Cards.push({ title: `📖 ${r1.title.replace(/^[0-9]+\.\s*/, '')}:`, text: r1.explanation });
+      if (r1.examples && r1.examples[0]) {
+        s3Cards.push({ title: '✅ Namuna:', text: `«${r1.examples[0].de}» — ${r1.examples[0].uz}` });
+      }
+    }
+    let gfCompleted = '';
+    if (gf && Array.isArray(gf.options) && typeof gf.correct === 'number') {
+      const rightOpt = gf.options[gf.correct];
+      const wrongOpt = gf.options.find((_, idx) => idx !== gf.correct);
+      gfCompleted = gf.sentence.replace('______', rightOpt);
+      s3Cards.push({
+        title: "✅ To'g'ri vs ❌ Xato:",
+        text: `✅ ${gfCompleted}   |   ❌ «${wrongOpt || '...'}» EMAS!`
+      });
+    } else if (tr0) {
+      s3Cards.push({ title: '✅ To\'g\'ri shakl:', text: `${tr0.prompt.replace('___', tr0.options[tr0.ans])} — ${tr0.explain}` });
+    }
+
+    if (s3Cards.length > 0) {
+      let s3Speech = `Endi imtihon va suhbatda ko'pchilik adashadigan muhim farqni bilib olamiz! `;
+      if (r1 && r1.explanation) s3Speech += `${tagGermanInlineSpeech(r1.explanation)} `;
+      if (r1 && r1.examples && r1.examples[0]) {
+        s3Speech += `To'g'ri namunani tinglang: [[DE]]${r1.examples[0].de}[[/DE]] — bu «${r1.examples[0].uz}» degani. `;
+      }
+      if (gfCompleted) {
+        s3Speech += `Yana bir misol: to'g'ri shakli [[DE]]${gfCompleted}[[/DE]]. ${tagGermanInlineSpeech(gf.explanation || '')}`;
+      } else if (tr0) {
+        s3Speech += `${tagGermanInlineSpeech(tr0.explain || '')}`;
+      }
       steps.push({
         step: steps.length + 1,
-        totalSteps: 1,
-        stepTitle: `${steps.length + 1}-qadam: Jadval va amaliy xulosa`,
-        speech: `Endi «${matched.title}» mavzusining S. Saidov jadvalidagi asosiy shakllarini mustahkamlaymiz. ${sr.summary || ''}`.trim(),
+        totalSteps: 4,
+        stepTitle: `${steps.length + 1}-qadam: To'g'ri ✅ vs Xato ❌ (Imtihon siri)`,
+        speech: s3Speech.trim(),
+        subtitle: (r1 && r1.formula) || (gf && gf.explanation) || matched.titleUz,
+        boardType: 'concept',
+        boardBadge: `🇩🇪 S. SAIDOV • ${sr.section || matchedLvl}`,
+        conceptCards: s3Cards.slice(0, 4)
+      });
+    }
+
+    // 4-QADAM: S. Saidov Jadvali va Yakuniy Xulosa
+    if (rows.length > 0) {
+      const tableCards = rows.slice(0, 3).map((row, idx) => ({
+        title: `${idx + 1}. ${row[0] || 'Qoida'}:`,
+        text: row.slice(1).filter(Boolean).join('  →  ')
+      }));
+      tableCards.push({ title: '💎 Yakuniy xulosa:', text: sr.summary || matched.titleUz });
+
+      const spokenRows = rows.slice(0, 2).map((row) => {
+        const deBits = row.slice(1).map(extractGermanCellText).filter(Boolean);
+        const deSample = deBits[0] ? `[[DE]]${deBits[0]}[[/DE]]` : '';
+        return `${row[0]}: ${deSample}`.trim();
+      }).filter(Boolean).join('. ');
+
+      const s4Speech = `Endi Sano Saidov jadvalidagi shakllarni mustahkamlaymiz. ${spokenRows ? spokenRows + '. ' : ''}` +
+        `Yodda tuting: ${tagGermanInlineSpeech(sr.summary || matched.titleUz)}. Endi o'zingizni sinab ko'rish uchun savollarga o'tamiz!`;
+
+      steps.push({
+        step: steps.length + 1,
+        totalSteps: 4,
+        stepTitle: `${steps.length + 1}-qadam: S. Saidov Jadvali va Xulosa`,
+        speech: s4Speech.trim(),
         subtitle: sr.summary || matched.titleUz,
         boardType: 'concept',
-        conceptCards: tableCards
+        boardBadge: `🇩🇪 S. SAIDOV • ${sr.section || matchedLvl}`,
+        conceptCards: tableCards,
+        resultBox: `🎯 Yodda tuting: ${(r0.formula || sr.summary || matched.title).slice(0, 68)} ✅`
       });
     }
 
     if (!steps.length) return null;
 
-    const ex = matched.exercises || {};
     const tb = {
       title: `S. Saidov (${sr.section || matchedLvl}) — ${matched.title}`,
       definition: sr.summary || matched.titleUz,
-      theorem: (rules[0] && rules[0].formula) || (rules[0] && rules[0].explanation) || matched.titleUz,
+      theorem: r0.formula || r0.explanation || matched.titleUz,
       diagramNodes: [
         { label: 'Mavzu', value: matched.title.slice(0, 22) },
-        { label: 'Asosiy qoida', value: ((rules[0] && rules[0].formula) || matched.titleUz).slice(0, 22) },
-        { label: 'Namuna', value: ((rules[0] && rules[0].examples && rules[0].examples[0] && rules[0].examples[0].de) || matched.title).slice(0, 22) }
+        { label: 'Asosiy qoida', value: (r0.formula || matched.titleUz).slice(0, 22) },
+        { label: 'Namuna', value: ((ex0 && ex0.de) || matched.title).slice(0, 22) }
       ],
       diagramHint: `S. Saidov darsligi: ${sr.summary || matched.titleUz}`
     };
 
-    const trList = Array.isArray(ex.trainer) ? ex.trainer : [];
     const qList = Array.isArray(matched.questions) ? matched.questions : [];
     const lvlNames = [
       { level: 'oson', levelLabel: 'Oson' },
@@ -673,14 +781,14 @@
 
   function fetchTTSAudioBytes(cleanText, voice) {
     const encoded = encodeURIComponent(cleanText);
-    if (encoded.length <= 1000) {
-      return fetch(`/api/ai/tts?text=${encoded}&voice=${encodeURIComponent(voice)}&v=4`)
+    if (encoded.length <= 1000 && !cleanText.includes('[[DE]]')) {
+      return fetch(`/api/ai/tts?text=${encoded}&voice=${encodeURIComponent(voice)}&v=5`)
         .then(r => {
           if (!r.ok) throw new Error('TTS server error: ' + r.status);
           return r.arrayBuffer();
         });
     }
-    return fetch('/api/ai/tts', {
+    return fetch('/api/ai/tts?v=5', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: cleanText, voice })
@@ -2214,79 +2322,187 @@
   function drawConceptBoard(ctx, step, w, h, progress) {
     ctx.save();
     const isMobile = w < 520;
-    const leftX = isMobile ? 10 : 52;
-    const cardW = isMobile ? (w - 20) : Math.min(w - 175, 920);
-    const startY = isMobile ? 68 : 92;
+    const isGermanPro = Boolean(step.boardBadge && /SAIDOV|DEUTSCH/i.test(step.boardBadge));
+    const leftX = isMobile ? 10 : (isGermanPro ? 58 : 52);
+    const cardW = isMobile ? (w - 20) : Math.min(w - 178, 920);
+    const startY = isMobile ? 66 : 88;
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
-    const cellSize = isMobile ? 24 : 34;
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+    const cellSize = isMobile ? 24 : 32;
+    ctx.strokeStyle = isGermanPro ? 'rgba(148, 163, 184, 0.22)' : 'rgba(203, 213, 225, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = 0; x < w; x += cellSize) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+    if (!isGermanPro) {
+      for (let x = 0; x < w; x += cellSize) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+    }
     for (let y = 0; y < h; y += cellSize) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
     ctx.stroke();
 
-    // Header Title
-    ctx.font = isMobile ? 'bold 10.5px Inter, sans-serif' : 'bold 12.5px Inter, sans-serif';
-    ctx.fillStyle = '#6366f1';
-    ctx.fillText('💡 ILMIY TUSHUNCHA VA QOIDA', leftX, isMobile ? 24 : 34);
+    if (isGermanPro && !isMobile) {
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(42, 0);
+      ctx.lineTo(42, h);
+      ctx.stroke();
+    }
+
+    // Header Badge Pill
+    const badgeText = String(step.boardBadge || '💡 ILMIY TUSHUNCHA VA QOIDA').replace(/\[\[\/?DE\]\]/g, '');
+    const badgeFont = isMobile ? 'bold 10px Inter, sans-serif' : 'bold 11.5px Inter, sans-serif';
+    ctx.font = badgeFont;
+    const badgeTextW = ctx.measureText(badgeText).width;
+    const badgePadX = isMobile ? 9 : 12;
+    const badgeH = isMobile ? 20 : 24;
+    const badgeY = isMobile ? 10 : 14;
+    const badgeW = Math.min(cardW, badgeTextW + badgePadX * 2);
+
+    ctx.beginPath();
+    ctx.roundRect(leftX, badgeY, badgeW, badgeH, 999);
+    ctx.fillStyle = isGermanPro ? '#eff6ff' : '#eef2ff';
+    ctx.fill();
+    ctx.strokeStyle = isGermanPro ? 'rgba(59, 130, 246, 0.35)' : 'rgba(99, 102, 241, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = isGermanPro ? '#1d4ed8' : '#4f46e5';
+    ctx.fillText(badgeText, leftX + badgePadX, badgeY + (isMobile ? 13.5 : 16));
 
     if (step.stepTitle) {
-      const maxCTitleW = isMobile ? (w - 68) : (cardW - 10);
-      let ctFont = isMobile ? 14 : 20;
+      const cleanTitle = String(step.stepTitle).replace(/\[\[\/?DE\]\]/g, '');
+      const maxCTitleW = isMobile ? (w - 68) : (cardW - 8);
+      let ctFont = isMobile ? 14 : 19;
       ctx.font = `bold ${ctFont}px Inter, sans-serif`;
-      while (ctFont > 11 && ctx.measureText(step.stepTitle).width > maxCTitleW) {
+      while (ctFont > 11 && ctx.measureText(cleanTitle).width > maxCTitleW) {
         ctFont -= 1;
         ctx.font = `bold ${ctFont}px Inter, sans-serif`;
       }
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(step.stepTitle, leftX, isMobile ? 48 : 66);
+      ctx.fillText(cleanTitle, leftX, isMobile ? 48 : 66);
     }
 
-    const cards = step.conceptCards || (step.lines ? step.lines.map(l => ({ title: l.label, text: l.text })) : []);
-    let curY = startY;
-    let activeCardY = startY;
+    const cards = (step.conceptCards || (step.lines ? step.lines.map(l => ({ title: l.label, text: l.text })) : []))
+      .map(c => ({
+        title: String((c && c.title) || '').replace(/\[\[\/?DE\]\]/g, ''),
+        text: String((c && c.text) || '').replace(/\[\[\/?DE\]\]/g, '')
+      }));
+
+    const hasResultBox = Boolean(step.resultBox);
+    const bottomReserve = hasResultBox ? (isMobile ? 46 : 56) : (isMobile ? 12 : 16);
+    const availH = Math.max(160, h - startY - bottomReserve);
     const maxCardTextW = cardW - (isMobile ? 22 : 30);
 
-    cards.forEach((card, i) => {
-      const thresh = (i + 0.35) / Math.max(1, cards.length);
-      if (progress < thresh && progress < 0.95) return;
+    // Choose body font & gap so all cards always fit cleanly inside canvas height
+    let bodyFont = isMobile ? 12 : 14.5;
+    let titleFont = isMobile ? 12 : 14;
+    let cardGap = isMobile ? 7 : 10;
+    let headPad = isMobile ? 30 : 38;
+    let layouts = [];
 
-      const cTitleFont = isMobile ? 12.5 : 15;
-      const cBodyFont = isMobile ? 12 : 15;
-      const bodyLineH = Math.round(cBodyFont * 1.38);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const bodyLineH = Math.round(bodyFont * 1.36);
+      ctx.font = `500 ${bodyFont}px Inter, sans-serif`;
+      let totalH = 0;
+      const cand = cards.map((card, i) => {
+        const wrapped = wrapCanvasLines(ctx, card.text || '', maxCardTextW, 4);
+        const ch = headPad + wrapped.length * bodyLineH + (isMobile ? 4 : 6);
+        totalH += ch + (i > 0 ? cardGap : 0);
+        return { card, wrapped, ch, bodyLineH };
+      });
+      layouts = cand;
+      if (totalH <= availH || bodyFont <= 10.5) break;
+      bodyFont -= 1;
+      titleFont = Math.max(10.5, titleFont - 0.5);
+      cardGap = Math.max(5, cardGap - 1.5);
+      headPad = Math.max(24, headPad - 2.5);
+    }
 
-      ctx.font = `500 ${cBodyFont}px Inter, sans-serif`;
-      const wrappedBody = wrapCanvasLines(ctx, card.text || '', maxCardTextW, 3);
-      const cardH = (isMobile ? 34 : 44) + wrappedBody.length * bodyLineH;
+    let curY = startY;
+    let activeCardY = startY;
 
+    layouts.forEach((item, i) => {
+      const thresh = (i + 0.25) / Math.max(1, layouts.length + 0.5);
+      if (progress < thresh && progress < 0.92) return;
+
+      const { card, wrapped, ch, bodyLineH } = item;
       const y = curY;
-      curY += cardH + (isMobile ? 8 : 12);
-      activeCardY = y + cardH / 2;
+      curY += ch + cardGap;
+      activeCardY = y + ch / 2;
+
+      const tLow = card.title;
+      let fillBg = '#ffffff';
+      let borderClr = 'rgba(14, 165, 233, 0.38)';
+      let titleClr = '#0284c7';
+      let accentBar = '#0ea5e9';
+
+      if (/✅|🇩🇪|To'g'ri|Misol/i.test(tLow)) {
+        fillBg = '#f0fdf4';
+        borderClr = 'rgba(16, 185, 129, 0.45)';
+        titleClr = '#047857';
+        accentBar = '#10b981';
+      } else if (/❌|⚡|Xato|Diqqat|Qopqon/i.test(tLow)) {
+        fillBg = '#fef2f2';
+        borderClr = 'rgba(239, 68, 68, 0.45)';
+        titleClr = '#b91c1c';
+        accentBar = '#ef4444';
+      } else if (i === 0 || /🔑|Formula|Mohiyat|Saidov/i.test(tLow)) {
+        fillBg = '#fafaff';
+        borderClr = 'rgba(99, 102, 241, 0.45)';
+        titleClr = '#4338ca';
+        accentBar = '#6366f1';
+      }
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(leftX, y, cardW, cardH, 12);
-      ctx.fillStyle = '#ffffff';
+      ctx.roundRect(leftX, y, cardW, ch, 11);
+      ctx.fillStyle = fillBg;
       ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = i === 0 ? 'rgba(99, 102, 241, 0.45)' : 'rgba(14, 165, 233, 0.4)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = borderClr;
       ctx.stroke();
 
-      ctx.font = `bold ${cTitleFont}px Inter, sans-serif`;
-      ctx.fillStyle = i === 0 ? '#4f46e5' : '#0284c7';
-      ctx.fillText(card.title || `Qoida ${i + 1}`, leftX + (isMobile ? 11 : 15), y + (isMobile ? 19 : 24));
+      // Crisp left accent stripe
+      ctx.beginPath();
+      ctx.roundRect(leftX + 1, y + 4, 4, ch - 8, 2);
+      ctx.fillStyle = accentBar;
+      ctx.fill();
 
-      ctx.font = `500 ${cBodyFont}px Inter, sans-serif`;
+      ctx.font = `bold ${titleFont}px Inter, sans-serif`;
+      ctx.fillStyle = titleClr;
+      ctx.fillText(card.title || `Qoida ${i + 1}`, leftX + (isMobile ? 12 : 16), y + (isMobile ? 17 : 22));
+
+      ctx.font = `500 ${bodyFont}px Inter, sans-serif`;
       ctx.fillStyle = '#1e293b';
-      wrappedBody.forEach((bl, bIdx) => {
-        ctx.fillText(bl, leftX + (isMobile ? 11 : 15), y + (isMobile ? 38 : 48) + bIdx * bodyLineH);
+      wrapped.forEach((bl, bIdx) => {
+        ctx.fillText(bl, leftX + (isMobile ? 12 : 16), y + (isMobile ? 33 : 42) + bIdx * bodyLineH);
       });
       ctx.restore();
     });
+
+    if (hasResultBox && progress >= 0.78) {
+      const boxText = String(step.resultBox).replace(/\[\[\/?DE\]\]/g, '');
+      const boxH = isMobile ? 32 : 38;
+      const boxY = Math.min(h - boxH - 8, Math.max(curY + 2, startY + 20));
+      let rFont = isMobile ? 11.5 : 13.5;
+      ctx.font = `bold ${rFont}px Inter, sans-serif`;
+      while (rFont > 10 && ctx.measureText(boxText).width > cardW - 24) {
+        rFont -= 0.5;
+        ctx.font = `bold ${rFont}px Inter, sans-serif`;
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(leftX, boxY, cardW, boxH, 10);
+      ctx.fillStyle = '#ecfdf5';
+      ctx.fill();
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#065f46';
+      ctx.fillText(boxText, leftX + 14, boxY + (isMobile ? 20 : 24));
+      ctx.restore();
+    }
 
     if (isMobile) {
       state.mascot.targetX = Math.max(w - 24, leftX + cardW - 6);
@@ -3201,11 +3417,11 @@
     const playPauseBtn = document.getElementById('wbPlayPauseBtn');
 
     if (titleEl) {
-      titleEl.innerText = lesson.title || lesson.topic;
+      titleEl.innerText = String(lesson.title || lesson.topic || '').replace(/\[\[\/?DE\]\]/g, '');
       titleEl.style.color = '#ffffff';
     }
     if (stepCountEl) stepCountEl.innerText = `${step.step}-qadam / ${step.totalSteps || lesson.steps.length}`;
-    if (subTextEl) subTextEl.innerText = step.speech || step.subtitle || '';
+    if (subTextEl) subTextEl.innerText = String(step.speech || step.subtitle || '').replace(/\[\[\/?DE\]\]/g, '');
     if (playPauseBtn) playPauseBtn.innerHTML = '⏸';
 
     // Play sounds

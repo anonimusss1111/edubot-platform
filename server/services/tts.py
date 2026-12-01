@@ -182,13 +182,93 @@ def _resolve_rate(voice: str, rate: str | None) -> str:
     return "-10%" if (voice or "").lower().startswith("uz-") else "+0%"
 
 
+def _german_counterpart_voice(uz_voice: str) -> str:
+    """Match Uzbek teacher gender to authentic native German Edge voice."""
+    if "sardor" in (uz_voice or "").lower():
+        return "de-DE-ConradNeural"
+    return "de-DE-KatjaNeural"
+
+
+def _strip_id3v2(mp3_data: bytes) -> bytes:
+    """Strip ID3v2 tag header when concatenating MP3 frames cleanly."""
+    if len(mp3_data) >= 10 and mp3_data[:3] == b"ID3":
+        flags = mp3_data[5]
+        size = (
+            ((mp3_data[6] & 0x7F) << 21)
+            | ((mp3_data[7] & 0x7F) << 14)
+            | ((mp3_data[8] & 0x7F) << 7)
+            | (mp3_data[9] & 0x7F)
+        )
+        offset = 10 + size + (10 if (flags & 0x10) else 0)
+        return mp3_data[offset:] if offset < len(mp3_data) else mp3_data
+    return mp3_data
+
+
+def _join_mp3_parts(parts: list[bytes]) -> bytes:
+    non_empty = [p for p in parts if p]
+    if not non_empty:
+        return b""
+    out = [non_empty[0]]
+    for part in non_empty[1:]:
+        out.append(_strip_id3v2(part))
+    return b"".join(out)
+
+
+def _build_bilingual_jobs(text: str, base_voice: str, raw_rate: str | None):
+    """Split text with [[DE]]...[[/DE]] tags into ordered (voice, rate, spoken_text) chunks."""
+    uz_voice = base_voice or "uz-UZ-MadinaNeural"
+    de_voice = _german_counterpart_voice(uz_voice)
+    uz_rate = _resolve_rate(uz_voice, raw_rate)
+    de_rate = "-12%"
+
+    jobs: list[tuple[str, str, str]] = []
+    parts = re.split(r"(\[\[DE\]\].*?\[\[/DE\]\])", text, flags=re.S | re.I)
+    for part in parts:
+        if not part:
+            continue
+        m = re.match(r"^\[\[DE\]\](.*?)\[\[/DE\]\]$", part, flags=re.S | re.I)
+        if m:
+            de_clean = clean_generic_tts(m.group(1))
+            if de_clean:
+                for sub in split_sentences_for_parallel(de_clean, max_chunks=4):
+                    jobs.append((de_voice, de_rate, sub))
+        else:
+            uz_clean = prepare_tts_text(part, uz_voice)
+            if uz_clean:
+                for sub in split_sentences_for_parallel(uz_clean, max_chunks=4):
+                    jobs.append((uz_voice, uz_rate, sub))
+    return jobs
+
+
 async def synthesize_bytes(
     text: str,
     voice: str = "uz-UZ-MadinaNeural",
     rate: str | None = None,
     pitch: str = "+0Hz",
 ) -> bytes:
-    spoken_text = prepare_tts_text(text, voice)
+    raw = (text or "").strip()
+    if not raw:
+        return b""
+
+    if re.search(r"\[\[DE\]\].*?\[\[/DE\]\]", raw, flags=re.S | re.I):
+        eff_rate = _resolve_rate(voice, rate)
+        key = _cache_key(f"bi|{raw}", voice, eff_rate, pitch)
+        cached = _get_cached_audio(key)
+        if cached is not None:
+            return cached
+
+        jobs = _build_bilingual_jobs(raw, voice, rate)
+        if not jobs:
+            return b""
+        part_bytes = await asyncio.gather(
+            *(_synth_single_chunk(t, v, r, pitch) for v, r, t in jobs)
+        )
+        audio = _join_mp3_parts(list(part_bytes))
+        if audio:
+            _save_cached_audio(key, audio)
+        return audio
+
+    spoken_text = prepare_tts_text(raw, voice)
     if not spoken_text:
         return b""
 
@@ -205,7 +285,7 @@ async def synthesize_bytes(
         part_bytes = await asyncio.gather(
             *(_synth_single_chunk(c, voice, eff_rate, pitch) for c in chunks)
         )
-        audio = b"".join(part_bytes)
+        audio = _join_mp3_parts(list(part_bytes))
 
     if audio:
         _save_cached_audio(key, audio)
