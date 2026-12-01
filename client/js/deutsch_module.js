@@ -167,21 +167,11 @@ function renderDeutschHub(container) {
       </button>
     </div>
 
-    <div class="deutsch-pro-hub-head">
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-          <h1 class="deutsch-pro-hub-title">Deutsch AI Lehrer</h1>
-          <span class="deutsch-pro-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">
-            📚 S. Saidov darsligi • ${totalTopicsAll} ta mavzu
-          </span>
-        </div>
-        <div class="deutsch-pro-hub-sub">
-          «Deutsche Grammatik in Übungen» darsligi asosida jonli AI Doska, jadvallar, flashcard va dialog.
-        </div>
-      </div>
-      <div style="min-width:200px;">
+    <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
+      <h1 class="deutsch-pro-hub-title" style="margin:0;">Deutsch AI Lehrer</h1>
+      <div style="min-width:190px;">
         <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;margin-bottom:4px;">
-          <span>Umumiy natija</span>
+          <span>Natija</span>
           <span style="color:#0284c7;">${totalDoneAll} / ${totalTopicsAll} (${overallPct}%)</span>
         </div>
         <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
@@ -198,22 +188,13 @@ function renderDeutschHub(container) {
       <div id="deutschSavedWordsList"></div>
     </div>
 
-    <div class="telc-hub-hero">
-      <div style="flex:1;min-width:240px;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
-          <span class="deutsch-pro-badge" style="background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;">🇩🇪 REAL OVOZLI AI CHAT</span>
-          <span class="deutsch-pro-badge" style="background:#dcfce7;color:#047857;border:1px solid #86efac;">🏆 telc A1 • A2 • B1 • B2</span>
-        </div>
-        <h2 style="margin:0 0 4px;font-size:1.12rem;font-weight:950;color:#0f172a;">🎙️ Sprechen & Jonli Nemischa AI Suhbatdoshi</h2>
-        <div style="font-size:0.82rem;color:#334155;line-height:1.45;">
-          Frau Katja va Herr Conrad bilan jonli ovozda nemischa gaplashing: rasmiy <strong>telc Teil 1 / 2 / 3</strong>, jonli grammatik tekshiruv, Redemittel yordam va 25 ballik tizimli baholash!
-        </div>
-      </div>
+    <div class="telc-hub-hero" style="padding:14px 18px;">
+      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:#0f172a;">🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)</h2>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1 telc</button>
-        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2 telc</button>
-        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1 telc</button>
-        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2 telc</button>
+        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1</button>
+        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2</button>
+        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1</button>
+        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2</button>
         <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab" style="background:#ffffff;border-color:#93c5fd;color:#1d4ed8;">💬 Erkin Suhbat</button>
       </div>
     </div>
@@ -225,17 +206,11 @@ function renderDeutschHub(container) {
         const iconSvg = DEUTSCH_LEVEL_ICONS[lvl] || lData.icon;
         return `
           <div class="deutsch-pro-lvl-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div style="width:42px;height:42px;border-radius:12px;background:${lData.color}18;color:${lData.color};display:flex;align-items:center;justify-content:center;border:1px solid ${lData.color}40;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:40px;height:40px;border-radius:11px;background:${lData.color}18;color:${lData.color};display:flex;align-items:center;justify-content:center;border:1px solid ${lData.color}40;flex-shrink:0;">
                 ${iconSvg}
               </div>
-              <span class="deutsch-pro-badge" style="background:${lData.color}15;color:${lData.color};border:1px solid ${lData.color}40;">
-                ${escDe(lData.badge)}
-              </span>
-            </div>
-            <div>
-              <h3 style="margin:0 0 6px;font-size:1.05rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h3>
-              <p style="margin:0;font-size:0.82rem;color:#475569;line-height:1.45;">${escDe(lData.desc)}</p>
+              <h3 style="margin:0;font-size:1rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h3>
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:5px;color:#334155;">
