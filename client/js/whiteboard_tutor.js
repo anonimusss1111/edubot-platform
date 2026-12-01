@@ -537,30 +537,26 @@
       diagramHint: `S. Saidov darsligi: ${sr.summary || matched.titleUz}`
     };
 
-    const topicPractice = [
-      {
-        level: 'oson',
-        levelLabel: 'Oson',
-        question: `«${matched.title}» mavzusi jadvalida nechta asosiy namuna qatori berilgan? (Jadvaldan sanang: ${rows.length})`,
-        answer: String(Math.max(1, rows.length))
-      },
-      {
-        level: 'ortacha',
-        levelLabel: "O'rtacha",
-        question: `«${matched.title}» bo'yicha S. Saidov bo'limida nechta asosiy qoida bloki bor?`,
-        answer: String(Math.max(1, rules.length))
-      },
-      {
-        level: 'qiyin',
-        levelLabel: 'Sal qiyinroq',
-        question: (ex.puzzle && ex.puzzle.target)
-          ? `Mavzu misolidagi «${ex.puzzle.target}» gapida nechta so'z qatnashgan?`
-          : `Ushbu dars lug'atida nechta asosiy so'z berilgan?`,
-        answer: (ex.puzzle && ex.puzzle.target)
-          ? String(ex.puzzle.target.trim().split(/\s+/).length)
-          : String((matched.vocabulary && matched.vocabulary.length) || 5)
-      }
+    const trList = Array.isArray(ex.trainer) ? ex.trainer : [];
+    const qList = Array.isArray(matched.questions) ? matched.questions : [];
+    const lvlNames = [
+      { level: 'oson', levelLabel: 'Oson' },
+      { level: 'ortacha', levelLabel: "O'rtacha" },
+      { level: 'qiyin', levelLabel: 'Sal qiyinroq' }
     ];
+    const topicPractice = lvlNames.map((lvl, idx) => {
+      const src = trList[idx] || qList[idx] || qList[0] || {};
+      const opts = src.options || src.opts || ['Ha', "Yo'q"];
+      const ansIdx = typeof src.ans === 'number' ? src.ans : 0;
+      return {
+        level: lvl.level,
+        levelLabel: lvl.levelLabel,
+        question: src.prompt || src.q || `${matched.title}: to'g'ri shaklini tanlang`,
+        options: opts,
+        answer: String(ansIdx),
+        explain: src.explain || src.hint || ''
+      };
+    });
 
     return {
       id: `deutsch_${matchedLvl}_${matched.id}`,
@@ -2864,6 +2860,7 @@
         level: item.level || (idx === 0 ? 'oson' : idx === 1 ? 'ortacha' : 'qiyin'),
         levelLabel: item.levelLabel || (idx === 0 ? 'Oson' : idx === 1 ? "O'rtacha" : 'Sal qiyinroq'),
         question: String(item.question || '').trim(),
+        options: Array.isArray(item.options) ? item.options : null,
         answer: String(item.answer == null ? '' : item.answer).trim()
       }))
     };
@@ -2940,10 +2937,13 @@
     const pillEl = document.getElementById('wbPracticeMistakePill');
     const qEl = document.getElementById('wbPracticeQuestion');
     const tabsEl = document.getElementById('wbPracticeLevelTabs');
+    const formEl = document.getElementById('wbPracticeForm');
     const inpEl = document.getElementById('wbPracticeInput');
     const btnEl = document.getElementById('wbPracticeSubmitBtn');
     const retryEl = document.getElementById('wbPracticeRetryBtn');
     const numpadEl = document.getElementById('wbPracticeNumpad');
+    const choicesEl = document.getElementById('wbPracticeChoices');
+    const noteEl = document.getElementById('wbPracticeRuleNote');
 
     if (pillEl) {
       pillEl.innerText = `Xato: ${practiceState.mistakes} / ${practiceState.maxMistakes}`;
@@ -2958,8 +2958,30 @@
     }
 
     const cur = practiceState.items[practiceState.idx];
+    const isChoiceMode = !!(cur && Array.isArray(cur.options) && cur.options.length);
     if (qEl && cur) {
       qEl.innerText = `${practiceState.idx + 1}-misol (${cur.levelLabel}): ${cur.question}`;
+    }
+
+    if (formEl) formEl.style.display = isChoiceMode ? 'none' : 'flex';
+    if (numpadEl) numpadEl.style.display = isChoiceMode ? 'none' : 'flex';
+    if (choicesEl) {
+      choicesEl.style.display = isChoiceMode ? 'flex' : 'none';
+      if (isChoiceMode) {
+        choicesEl.innerHTML = cur.options.map((opt, idx) => `
+          <button type="button" class="deutsch-pro-opt" ${practiceState.locked ? 'disabled' : ''} onclick="window._wbCheckPracticeChoice(${idx})">
+            <span style="width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:0.75rem;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">${String.fromCharCode(65 + idx)}</span>
+            <span>${escHtml(opt)}</span>
+          </button>
+        `).join('');
+      } else {
+        choicesEl.innerHTML = '';
+      }
+    }
+    if (noteEl) {
+      noteEl.innerText = isChoiceMode
+        ? "Qoida: to'g'ri variantni tanlang. 1 ta xato hisoblanadi va boshqa yordam berilmaydi."
+        : "Qoida: faqat raqam kiriting (harf mumkin emas). 1 ta xato hisoblanadi va boshqa yordam berilmaydi.";
     }
 
     if (inpEl) inpEl.disabled = practiceState.locked;
@@ -3035,56 +3057,42 @@
     if (panel) panel.classList.add('active');
     updatePracticeUi();
 
+    const cur = practiceState.items[practiceState.idx];
+    const isChoiceMode = !!(cur && Array.isArray(cur.options) && cur.options.length);
     const inpEl = document.getElementById('wbPracticeInput');
-    if (inpEl && !practiceState.locked) {
+    if (!isChoiceMode && inpEl && !practiceState.locked) {
       setTimeout(() => { try { inpEl.focus(); } catch (e) {} }, 80);
     }
 
     if (speakPrompt && !state.isMuted) {
-      speakUzbek("Endi navbat sizga! Oson misoldan sal qiyinroq misollargacha faqat raqam yozib yechib ko'ring!");
+      speakUzbek(isChoiceMode
+        ? "Endi navbat sizga! O'rgangan mavzu bo'yicha savollarni yechib ko'ring!"
+        : "Endi navbat sizga! Oson misoldan sal qiyinroq misollargacha faqat raqam yozib yechib ko'ring!");
     }
   }
 
-  function checkPracticeAnswer() {
-    if (practiceState.locked || !practiceState.items.length) return;
-    const inpEl = document.getElementById('wbPracticeInput');
-    if (!inpEl) return;
-
-    const cleanRaw = sanitizeNumericInput(inpEl.value);
-    if (inpEl.value !== cleanRaw) inpEl.value = cleanRaw;
-
-    const userParsed = parseNumericValue(cleanRaw);
-    if (!userParsed) {
-      setPracticeFeedback('warn', "⚠️ Faqat to'g'ri raqam kiriting (harf va belgilar mumkin emas)!");
-      inpEl.focus();
-      return;
-    }
-
-    const cur = practiceState.items[practiceState.idx];
-    const expParsed = parseNumericValue(cur.answer);
-    const isMatch = expParsed
-      ? Math.abs(userParsed.val - expParsed.val) < 1e-6
-      : userParsed.norm === String(cur.answer).trim();
-
+  function applyPracticeVerdict(isMatch, inpEl) {
     if (isMatch) {
       practiceState.passed[practiceState.idx] = true;
       playPointChime();
 
       if (practiceState.idx + 1 < practiceState.items.length) {
-        setPracticeFeedback('success', `✅ To'g'ri! ${practiceState.idx + 1}-misol yechildi. Keyingi misolga o'tamiz...`);
+        setPracticeFeedback('success', `✅ To'g'ri! ${practiceState.idx + 1}-misol yechildi. Keyingisiga o'tamiz...`);
         const curIdx = practiceState.idx;
         setTimeout(() => {
           if (practiceState.idx === curIdx && !practiceState.locked) {
             practiceState.idx += 1;
-            inpEl.value = '';
+            if (inpEl) inpEl.value = '';
             setPracticeFeedback('', '');
             updatePracticeUi();
-            inpEl.focus();
+            if (inpEl && (!practiceState.items[practiceState.idx].options)) {
+              try { inpEl.focus(); } catch (e) {}
+            }
           }
         }, 700);
       } else {
         practiceState.locked = true;
-        setPracticeFeedback('success', `🎉 Ajoyib! Barcha ${practiceState.items.length} ta misolni to'g'ri yechdingiz!`);
+        setPracticeFeedback('success', `🎉 Ajoyib! Barcha ${practiceState.items.length} ta mashqni to'g'ri yechdingiz!`);
         updatePracticeUi();
         if (!state.isMuted) {
           speakUzbek("Barakalla! Barcha misollarni to'g'ri yechdingiz!");
@@ -3098,16 +3106,47 @@
     if (!state.isMuted) {
       speakUzbek("Yo'q, bunaqa emas!");
     }
-    inpEl.value = '';
+    if (inpEl) inpEl.value = '';
 
     if (practiceState.mistakes > practiceState.maxMistakes) {
       practiceState.locked = true;
       setPracticeFeedback('error', "❌ Yo'q, bunaqa emas! 1 ta xato limiti tugadi — boshqa yordam berilmaydi.");
     } else {
       setPracticeFeedback('error', "❌ Yo'q, bunaqa emas! (1 ta xato — boshqa yordam berilmaydi)");
-      setTimeout(() => { try { inpEl.focus(); } catch (e) {} }, 50);
+      if (inpEl) setTimeout(() => { try { inpEl.focus(); } catch (e) {} }, 50);
     }
     updatePracticeUi();
+  }
+
+  window._wbCheckPracticeChoice = function (optIdx) {
+    if (practiceState.locked || !practiceState.items.length) return;
+    const cur = practiceState.items[practiceState.idx];
+    if (!cur) return;
+    applyPracticeVerdict(String(optIdx) === String(cur.answer), null);
+  };
+
+  function checkPracticeAnswer() {
+    if (practiceState.locked || !practiceState.items.length) return;
+    const inpEl = document.getElementById('wbPracticeInput');
+    if (!inpEl) return;
+
+    const cleanRaw = sanitizeNumericInput(inpEl.value);
+    if (inpEl.value !== cleanRaw) inpEl.value = cleanRaw;
+
+    const userParsed = parseNumericValue(cleanRaw);
+    if (!userParsed) {
+      setPracticeFeedback('warn', "⚠️ Faqat to'g'ri raqam kiriting (harf va belgilar mumkin emas)!");
+      try { inpEl.focus(); } catch (e) {}
+      return;
+    }
+
+    const cur = practiceState.items[practiceState.idx];
+    const expParsed = parseNumericValue(cur.answer);
+    const isMatch = expParsed
+      ? Math.abs(userParsed.val - expParsed.val) < 1e-6
+      : userParsed.norm === String(cur.answer).trim();
+
+    applyPracticeVerdict(isMatch, inpEl);
   }
 
   function speakStepWithAdvance(stepIdx) {
@@ -4397,17 +4436,62 @@
     if (titleEl && newLesson.title) titleEl.innerText = newLesson.title;
     startStep(0);
   };
+  let wbMountedHost = null;
+
+  window.restoreWhiteboardHome = function () {
+    const wb = document.getElementById('whiteboardStudioView');
+    const home = document.getElementById('chatWhiteboardHome');
+    if (wb && home && wb.parentElement !== home) {
+      home.appendChild(wb);
+    }
+    const backBtn = document.getElementById('whiteboardBackBtn');
+    if (backBtn) backBtn.style.display = '';
+    const askInp = document.getElementById('whiteboardAskInput');
+    if (askInp) {
+      askInp.placeholder = "Istalgan savol yoki misolni yozing (masalan: 1+1, 2x+5=15, Pifagor, Fotosintez)...";
+    }
+    wbMountedHost = null;
+  };
+
+  window.mountWhiteboardInto = function (hostEl, topicQuery) {
+    const wb = document.getElementById('whiteboardStudioView');
+    if (!wb || !hostEl) return;
+    if (wb.parentElement !== hostEl) {
+      hostEl.appendChild(wb);
+    }
+    wbMountedHost = hostEl;
+    wb.style.display = 'flex';
+    const backBtn = document.getElementById('whiteboardBackBtn');
+    if (backBtn) backBtn.style.display = 'none';
+    const askInp = document.getElementById('whiteboardAskInput');
+    if (askInp) askInp.placeholder = "Shu mavzu bo'yicha istalgan savol yozing...";
+
+    setTimeout(resizeCanvas, 30);
+    setTimeout(resizeCanvas, 180);
+
+    const germanLesson = getGermanTopicLesson(topicQuery);
+    if (germanLesson) {
+      loadLesson(germanLesson);
+    }
+  };
+
   window.openWhiteboardWithTopic = async function (topic) {
     if (!topic || !topic.trim()) return;
     const cleanTopic = topic.trim();
 
-    // 0. Ensure we are in AI Chat page (only AI Chat houses the Whiteboard)
-    if (typeof showPage === 'function') {
-      showPage('chat');
-    }
+    const activeEmbedded = wbMountedHost
+      && document.body.contains(wbMountedHost)
+      && (!wbMountedHost.closest || (wbMountedHost.closest('.page') && wbMountedHost.closest('.page').classList.contains('active')));
 
-    // 1. Switch to whiteboard tab inside AI Chat without loading default lesson
-    window.setChatMode('whiteboard', true);
+    if (!activeEmbedded) {
+      window.restoreWhiteboardHome();
+      // 0. Ensure we are in AI Chat page (only AI Chat houses the Whiteboard)
+      if (typeof showPage === 'function') {
+        showPage('chat');
+      }
+      // 1. Switch to whiteboard tab inside AI Chat without loading default lesson
+      window.setChatMode('whiteboard', true);
+    }
 
     // 2. Check if we can solve it locally immediately (0ms instant response)
     const localSolution = solveMathLocally(cleanTopic);
@@ -4430,7 +4514,12 @@
       return;
     }
 
-    // 4. Query AI backend — show instant fallback, then upgrade when AI responds
+    // 4. Query AI backend — keep strictly on current German topic if inside Deutsch
+    const aiTopicPrompt = (activeEmbedded && state.activeLesson && state.activeLesson.topic)
+      ? `${state.activeLesson.topic} (Nemis tili — S. Saidov darsligi): ${cleanTopic}`
+      : cleanTopic;
+
+    // Show instant fallback, then upgrade when AI responds
     stopSpeech();
     state.activeLesson = null;
     state.isLoading = true;
@@ -4473,7 +4562,7 @@
           'Content-Type': 'application/json',
           'Authorization': token ? `Bearer ${token}` : ''
         },
-        body: JSON.stringify({ topic: cleanTopic }),
+        body: JSON.stringify({ topic: aiTopicPrompt }),
         signal: controller.signal
       });
 

@@ -1829,6 +1829,7 @@
           </div>
 
           <!-- 2. Interactive Whiteboard Studio View (xuddi videodagi Lampo kabi) -->
+          <div id="chatWhiteboardHome">
           <div id="whiteboardStudioView" style="display:none;">
             <!-- Whiteboard Studio Header -->
             <div class="wb-header-bar">
@@ -1900,7 +1901,8 @@
                       <button type="button" class="wb-numpad-key" data-digit="-">-</button>
                       <button type="button" class="wb-numpad-key erase" data-digit="BACK" title="O'chirish">⌫</button>
                     </div>
-                    <div class="wb-practice-rule-note">Qoida: faqat raqam kiriting (harf mumkin emas). 1 ta xato hisoblanadi va boshqa yordam berilmaydi.</div>
+                    <div id="wbPracticeChoices" style="display:none;flex-direction:column;gap:7px;"></div>
+                    <div class="wb-practice-rule-note" id="wbPracticeRuleNote">Qoida: faqat raqam kiriting (harf mumkin emas). 1 ta xato hisoblanadi va boshqa yordam berilmaydi.</div>
                     <div class="wb-practice-feedback" id="wbPracticeFeedback"></div>
                     <button type="button" class="wb-practice-retry-btn" id="wbPracticeRetryBtn">🔄 Boshidan yechish</button>
                   </div>
@@ -1963,6 +1965,7 @@
               <button class="wb-ask-voice-btn" onclick="toggleVoiceForWhiteboard()" title="Ovoz bilan kiritish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
               <button id="whiteboardAskSendBtn" class="wb-ask-submit-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -2358,10 +2361,10 @@
 <script src="js/gamification_data.js?v=20261121_v3"></script>
 <script src="js/math_data.js?v=20261121_v3"></script>
 <script src="js/deutsch_data.js?v=20261201_saidov_pro1"></script>
-<script src="js/deutsch_module.js?v=20261201_saidov_pro1"></script>
+<script src="js/deutsch_module.js?v=20261201_saidov_pro2"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261201_py_pro10"></script>
-<script src="js/whiteboard_tutor.js?v=20261201_saidov_pro1"></script>
+<script src="js/app.js?v=20261201_saidov_pro2"></script>
+<script src="js/whiteboard_tutor.js?v=20261201_saidov_pro2"></script>
 
 
 <!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->

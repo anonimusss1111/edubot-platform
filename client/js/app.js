@@ -3200,6 +3200,9 @@ function showPage(id, btn) {
   if (id === 'profile') populateProfileForm();
   if (id === 'chat') {
     document.body.classList.add('chat-page-active');
+    if (window.restoreWhiteboardHome) {
+      try { window.restoreWhiteboardHome(); } catch (e) {}
+    }
     setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 80);
     setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 300);
   } else {

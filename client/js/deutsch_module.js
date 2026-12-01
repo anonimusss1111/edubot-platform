@@ -1,7 +1,6 @@
 // ==========================================================================
-// DEUTSCH AI LEHRER PRO — S. SAIDOV DARSLIGI ASOSIDA (A1, A2, B1, B2)
-// Bitta mavzu — qat'iy izolyatsiya, Oq Daftar Doska, Artikl ranglari, Flashcard,
-// Tezkor trenajyor, Yozma AI tekshiruv, Alltagsdialog va Frau Schmidt!
+// DEUTSCH AI LEHRER PRO — TOZA INTERAKTIV AI DOSKA + S. SAIDOV DARSLIGI
+// Mavzu ochilishi bilan to'g'ridan-to'g'ri shu yerda jonli AI Doska ishga tushadi!
 // ==========================================================================
 
 const DEUTSCH_LEVEL_ICONS = {
@@ -70,10 +69,10 @@ function colorizeGermanArticles(htmlText) {
   );
 }
 
-// ===== GERMAN + UZBEK VOICE ENGINE =====
+// ===== GERMAN AUDIO =====
 function stopDeutschSpeech() {
-  if (typeof DeutschAudioTutor !== 'undefined' && DeutschAudioTutor.stop) {
-    DeutschAudioTutor.stop();
+  if (typeof window !== 'undefined' && window.stopWhiteboardSpeech) {
+    try { window.stopWhiteboardSpeech(); } catch (e) {}
   }
   if (currentDeAudioEl) {
     try {
@@ -87,150 +86,35 @@ function stopDeutschSpeech() {
   }
 }
 
-function speakTtsClip(text, voice, rate, onEnd) {
-  if (!text) return;
+function speakGermanWord(word, isSlow = false) {
+  if (!word) return;
   if (currentDeAudioEl) {
     try { currentDeAudioEl.pause(); } catch (e) {}
   }
-  const clean = String(text).replace(/[«»"'`#*]/g, '').trim();
+  const clean = String(word).replace(/[«»"'`#*]/g, '').trim();
   if (!clean) return;
-  const r = rate || '+0%';
-  const url = `/api/ai/tts?text=${encodeURIComponent(clean)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(r)}`;
+  const r = isSlow ? '-25%' : '+0%';
+  const url = `/api/ai/tts?text=${encodeURIComponent(clean)}&voice=de-DE-KatjaNeural&rate=${encodeURIComponent(r)}`;
   const audio = new Audio(url);
   currentDeAudioEl = audio;
-  if (onEnd) {
-    audio.onended = () => onEnd();
-    audio.onerror = () => onEnd();
-  }
   audio.play().catch(() => {
     if (window.speechSynthesis) {
       const utt = new SpeechSynthesisUtterance(clean);
-      utt.lang = voice.startsWith('de-') ? 'de-DE' : 'uz-UZ';
-      if (r === '-25%') utt.rate = 0.75;
-      if (onEnd) utt.onend = onEnd;
+      utt.lang = 'de-DE';
+      if (isSlow) utt.rate = 0.75;
       window.speechSynthesis.speak(utt);
-    } else if (onEnd) {
-      onEnd();
     }
   });
 }
 
-function speakGermanWord(word, isSlow = false) {
-  if (!word) return;
-  const rate = isSlow ? '-25%' : '+0%';
-  speakTtsClip(word, 'de-DE-KatjaNeural', rate);
-}
-
-const DeutschAudioTutor = {
-  topicKey: '',
-  segments: [],
-  idx: 0,
-  isPlaying: false,
-  rate: '+0%',
-
-  buildSegments(topic) {
-    if (!topic) return [];
-    const b = topic.boardData || {};
-    const segs = [];
-    if (topic.saidovRef && topic.saidovRef.summary) {
-      segs.push({
-        lang: 'uz',
-        cardIdx: -1,
-        text: `${topic.title} mavzusi. ${topic.saidovRef.summary}`,
-        label: `📖 ${topic.title} — Asosiy qoida`
-      });
-    }
-    (b.ruleSections || []).forEach((r, i) => {
-      segs.push({
-        lang: 'uz',
-        cardIdx: i,
-        text: `${r.title}. ${r.explanation || ''}`,
-        label: `📘 ${r.title}`
-      });
-      if (r.examples && r.examples[0]) {
-        segs.push({
-          lang: 'de',
-          cardIdx: i,
-          text: r.examples[0].de,
-          label: `🇩🇪 Misol: ${r.examples[0].de} (${r.examples[0].uz})`
-        });
-      }
-    });
-    return segs;
-  },
-
-  setRate(isSlow) {
-    this.rate = isSlow ? '-25%' : '+0%';
-    const btn1 = document.getElementById('deTutorRate1');
-    const btnSlow = document.getElementById('deTutorRateSlow');
-    if (btn1) btn1.style.fontWeight = isSlow ? '600' : '900';
-    if (btnSlow) btnSlow.style.fontWeight = isSlow ? '900' : '600';
-  },
-
-  togglePlay(level, topicId) {
-    if (this.isPlaying) {
-      this.stop();
-      return;
-    }
-    const topic = getCurrentDeutschTopic();
-    if (!topic) return;
-    const key = `${curDeutschLevel}_${topic.id}`;
-    if (this.topicKey !== key || !this.segments.length) {
-      this.topicKey = key;
-      this.segments = this.buildSegments(topic);
-      this.idx = 0;
-    }
-    this.isPlaying = true;
-    this.updateBtn();
-    this.playCurrent();
-  },
-
-  playCurrent() {
-    if (!this.isPlaying) return;
-    if (this.idx >= this.segments.length) {
-      this.idx = 0;
-      this.stop();
-      return;
-    }
-    const seg = this.segments[this.idx];
-    document.querySelectorAll('.deutsch-rule-paper-card').forEach((el, i) => {
-      el.classList.toggle('speaking-now', i === seg.cardIdx);
-    });
-    const subEl = document.getElementById('deAudioSubText');
-    if (subEl) subEl.textContent = seg.label;
-
-    const voice = seg.lang === 'de' ? 'de-DE-KatjaNeural' : 'uz-UZ-MadinaNeural';
-    const rate = seg.lang === 'de' ? this.rate : '-10%';
-    const myIdx = this.idx;
-    speakTtsClip(seg.text, voice, rate, () => {
-      if (this.isPlaying && this.idx === myIdx) {
-        this.idx += 1;
-        setTimeout(() => this.playCurrent(), 450);
-      }
-    });
-  },
-
-  stop() {
-    this.isPlaying = false;
-    document.querySelectorAll('.deutsch-rule-paper-card').forEach((el) => el.classList.remove('speaking-now'));
-    this.updateBtn();
-  },
-
-  updateBtn() {
-    const btn = document.getElementById('deTutorPlayBtn');
-    if (btn) btn.innerHTML = this.isPlaying ? '⏸ To\'xtatish' : '▶ AI Ustoz tushuntirsin';
-  }
-};
-
-function playDeutschSpeech() {
-  DeutschAudioTutor.togglePlay();
-}
-
-// ===== 1. HUB VIEW (A1–B2 + SAQLANGAN QIYIN SO'ZLAR) =====
+// ===== 1. HUB (A1–B2 + SAQLANGAN SO'ZLAR) =====
 function renderDeutschHub(container) {
   if (!container) container = document.getElementById('courseDetail');
   if (!container) return;
   stopDeutschSpeech();
+  if (typeof window !== 'undefined' && window.restoreWhiteboardHome) {
+    try { window.restoreWhiteboardHome(); } catch (e) {}
+  }
   container.scrollTop = 0;
 
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
@@ -258,11 +142,9 @@ function renderDeutschHub(container) {
   container.innerHTML = `
     <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
       <button class="daxshat-back-btn" onclick="backToCourses()">← Barcha Kurslar</button>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button class="deutsch-back-board-btn deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;">
-          ⭐ Qiyin so'zlar (${savedWords.length})
-        </button>
-      </div>
+      <button class="deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;">
+        ⭐ Qiyin so'zlar (${savedWords.length})
+      </button>
     </div>
 
     <div class="deutsch-pro-hub-head">
@@ -270,15 +152,14 @@ function renderDeutschHub(container) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
           <h1 class="deutsch-pro-hub-title">Deutsch AI Lehrer</h1>
           <span class="deutsch-pro-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">
-            📚 S. Saidov darsligi asosida • ${totalTopicsAll} ta dars
+            📚 S. Saidov darsligi • ${totalTopicsAll} ta mavzu
           </span>
         </div>
         <div class="deutsch-pro-hub-sub">
-          «Deutsche Grammatik in Übungen» kitobidagi har bir mavzu — sodda o'zbekcha tushuntirish, artikl ranglari, mashqlar va hayotiy dialog bilan.
+          «Deutsche Grammatik in Übungen» darsligi asosida jonli AI Doska, jadvallar, flashcard va dialog.
         </div>
       </div>
-
-      <div style="min-width:210px;">
+      <div style="min-width:200px;">
         <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;margin-bottom:4px;">
           <span>Umumiy natija</span>
           <span style="color:#0284c7;">${totalDoneAll} / ${totalTopicsAll} (${overallPct}%)</span>
@@ -345,7 +226,7 @@ function toggleSavedWordsModal() {
 
   const list = getSavedDeutschWords();
   if (!list.length) {
-    listEl.innerHTML = `<div style="font-size:0.84rem;color:#64748b;">Hali qiyin so'z saqlanmagan. Har bir darsning «2. Jadval & Flashcard» bo'limida ⭐ tugmasini bosing.</div>`;
+    listEl.innerHTML = `<div style="font-size:0.84rem;color:#64748b;">Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida ⭐ tugmasini bosing.</div>`;
     return;
   }
   listEl.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">
@@ -379,6 +260,9 @@ function removeSavedWord(idx) {
 function renderDeutschTopics(level) {
   curDeutschLevel = level || 'A1';
   stopDeutschSpeech();
+  if (typeof window !== 'undefined' && window.restoreWhiteboardHome) {
+    try { window.restoreWhiteboardHome(); } catch (e) {}
+  }
   const det = document.getElementById('courseDetail');
   if (!det) return;
   det.scrollTop = 0;
@@ -397,11 +281,11 @@ function renderDeutschTopics(level) {
     <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
       <div>
         <h2 style="margin:0 0 3px;font-size:1.2rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h2>
-        <div style="font-size:0.82rem;color:#475569;font-weight:600;">${topics.length} ta mavzu (S. Saidov darsligi) • O'zlashtirildi: <strong style="color:${lData.color};">${doneCnt} ta</strong></div>
+        <div style="font-size:0.82rem;color:#475569;font-weight:600;">${topics.length} ta mavzu (S. Saidov) • Tugallandi: <strong style="color:${lData.color};">${doneCnt} ta</strong></div>
       </div>
-      <input type="text" id="deutschTopicSearch" placeholder="Mavzuni qidirish (masalan: Passiv, Präteritum, Dativ)..."
+      <input type="text" id="deutschTopicSearch" placeholder="Mavzuni qidirish..."
              oninput="filterDeutschTopics(this.value)"
-             style="min-width:240px;flex:1;max-width:340px;padding:9px 13px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:0.84rem;outline:none;" />
+             style="min-width:220px;flex:1;max-width:320px;padding:9px 13px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:0.84rem;outline:none;" />
     </div>
 
     <div id="deutschTopicListWrap" style="display:grid;grid-template-columns:1fr;gap:9px;">
@@ -441,7 +325,7 @@ function filterDeutschTopics(query) {
   });
 }
 
-// ===== 3. MAVZUNI OCHISH: TOZA SPLIT-WORKSPACE =====
+// ===== 3. TOZA INTERAKTIV MAVZU OYNASI (AI DOSKA BIRINCHI O'RINDA!) =====
 function switchDeutschStage(stageNum) {
   curDeutschStage = stageNum;
   for (let i = 1; i <= 4; i++) {
@@ -450,11 +334,20 @@ function switchDeutschStage(stageNum) {
     if (btn) btn.classList.toggle('active', i === stageNum);
     if (stageEl) stageEl.style.display = i === stageNum ? 'block' : 'none';
   }
+  if (stageNum === 1) {
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 60);
+  } else {
+    stopDeutschSpeech();
+  }
 }
 
 function openDeutschInWhiteboard(level, topicId) {
-  window.whiteboardOriginPage = 'courses';
-  if (typeof window.openWhiteboardWithTopic === 'function') {
+  const host = document.getElementById('deutschWhiteboardHost');
+  if (host && typeof window.mountWhiteboardInto === 'function') {
+    switchDeutschStage(1);
+    window.mountWhiteboardInto(host, `DEUTSCH::${level}::${topicId}`);
+  } else if (typeof window.openWhiteboardWithTopic === 'function') {
+    window.whiteboardOriginPage = 'courses';
     window.openWhiteboardWithTopic(`DEUTSCH::${level}::${topicId}`);
   }
 }
@@ -497,328 +390,202 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
   const nextTopic = ((DEUTSCH_LEVELS[curDeutschLevel] || {}).topics || []).find((t) => t.id === topic.id + 1);
 
   det.innerHTML = `
-    <!-- TOP NAV & TABS -->
+    <!-- IXCHAM BOSH PANEL — KERAKSIZ ELEMENTLARSIZ -->
     <div class="deutsch-pro-topic-bar">
       <div style="display:flex;align-items:center;gap:10px;min-width:0;">
         <button class="daxshat-back-btn" style="padding:6px 11px;font-size:0.8rem;" onclick="renderDeutschTopics('${curDeutschLevel}')">← ${curDeutschLevel}</button>
         <div style="min-width:0;">
-          <div style="font-size:0.72rem;font-weight:800;color:#0284c7;">
-            ${curDeutschLevel} • ${escDe((topic.saidovRef && topic.saidovRef.section) || `${topic.id}-mavzu`)}
-          </div>
-          <h1 style="font-size:1.05rem;font-weight:950;color:#0f172a;margin:0;">${topic.id}. ${escDe(topic.title)}</h1>
-          <div style="font-size:0.76rem;color:#475569;">${escDe(topic.titleUz)}</div>
+          <h1 style="font-size:1.02rem;font-weight:950;color:#0f172a;margin:0;">${topic.id}. ${escDe(topic.title)}</h1>
+          <div style="font-size:0.75rem;color:#475569;">${escDe((topic.saidovRef && topic.saidovRef.section) || curDeutschLevel)}</div>
         </div>
       </div>
 
       <div class="deutsch-pro-tabs">
-        <button id="stageBtn_1" class="deutsch-pro-tab ${curDeutschStage === 1 ? 'active' : ''}" onclick="switchDeutschStage(1)">📖 1. S. Saidov Qoidasi</button>
-        <button id="stageBtn_2" class="deutsch-pro-tab ${curDeutschStage === 2 ? 'active' : ''}" onclick="switchDeutschStage(2)">📊 2. Jadval & Lug'at</button>
-        <button id="stageBtn_3" class="deutsch-pro-tab ${curDeutschStage === 3 ? 'active' : ''}" onclick="switchDeutschStage(3)">✍️ 3. Mashqlar</button>
-        <button id="stageBtn_4" class="deutsch-pro-tab ${curDeutschStage === 4 ? 'active' : ''}" onclick="switchDeutschStage(4)">🗣️ 4. Dialog</button>
+        <button id="stageBtn_1" class="deutsch-pro-tab ${curDeutschStage === 1 ? 'active' : ''}" onclick="switchDeutschStage(1)">🎨 AI Doska</button>
+        <button id="stageBtn_2" class="deutsch-pro-tab ${curDeutschStage === 2 ? 'active' : ''}" onclick="switchDeutschStage(2)">📊 Jadval & Lug'at</button>
+        <button id="stageBtn_3" class="deutsch-pro-tab ${curDeutschStage === 3 ? 'active' : ''}" onclick="switchDeutschStage(3)">✍️ Mashqlar</button>
+        <button id="stageBtn_4" class="deutsch-pro-tab ${curDeutschStage === 4 ? 'active' : ''}" onclick="switchDeutschStage(4)">🗣️ Dialog</button>
       </div>
 
-      <div style="display:flex;align-items:center;gap:6px;">
-        <button onclick="openDeutschInWhiteboard('${curDeutschLevel}', ${topic.id})" style="background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;border-radius:9px;padding:6px 10px;font-size:0.76rem;font-weight:800;cursor:pointer;">
-          🎨 AI Doska
-        </button>
-        <span id="deutschLessonStatusBadge" style="font-size:0.74rem;font-weight:800;padding:5px 9px;border-radius:9px;background:${isDone ? '#dcfce7' : '#fef3c7'};color:${isDone ? '#047857' : '#b45309'};">
-          ${isDone ? '✓ +'+topic.xp+' XP' : '🏆 +'+topic.xp+' XP'}
-        </span>
-      </div>
+      <span id="deutschLessonStatusBadge" style="font-size:0.74rem;font-weight:800;padding:5px 9px;border-radius:9px;background:${isDone ? '#dcfce7' : '#fef3c7'};color:${isDone ? '#047857' : '#b45309'};">
+        ${isDone ? '✓ +' + topic.xp + ' XP' : '🏆 +' + topic.xp + ' XP'}
+      </span>
     </div>
 
-    <!-- SPLIT WORKSPACE: LEFT CONTENT + RIGHT PERSISTENT AI LEHRER -->
-    <div class="deutsch-workspace">
-      <div>
-        <!-- STAGE 1: OQ DAFTAR DOSKADAGI S. SAIDOV QOIDALARI -->
-        <div id="deutschStage_1" style="display:${curDeutschStage === 1 ? 'block' : 'none'}">
-          <div class="deutsch-saidov-board">
-            <div class="deutsch-saidov-ref-banner">
-              <strong style="color:#1d4ed8;display:block;margin-bottom:2px;">📚 S. Saidov («Deutsche Grammatik in Übungen») — ${escDe((topic.saidovRef && topic.saidovRef.section) || topic.title)}:</strong>
-              ${escDe((topic.saidovRef && topic.saidovRef.summary) || topic.titleUz)}
-            </div>
+    <!-- 1-OYNA: HAQIQIY ANIMATSIYALI AI DOSKA TO'G'RIDAN-TO'G'RI SHU YERDA -->
+    <div id="deutschStage_1" style="display:${curDeutschStage === 1 ? 'block' : 'none'}">
+      <div id="deutschWhiteboardHost"></div>
+    </div>
 
-            <div class="deutsch-audio-bar">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <button id="deTutorPlayBtn" onclick="DeutschAudioTutor.togglePlay()" style="background:linear-gradient(135deg,#0284c7,#059669);border:none;border-radius:9px;padding:7px 13px;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">
-                  ▶ AI Ustoz tushuntirsin
-                </button>
-                <button id="deTutorRate1" class="deutsch-tts-mini" style="font-weight:900;" onclick="DeutschAudioTutor.setRate(false)">1.0x</button>
-                <button id="deTutorRateSlow" class="deutsch-tts-mini slow" onclick="DeutschAudioTutor.setRate(true)">🐢 0.75x Sekin</button>
-              </div>
-              <div id="deAudioSubText" style="font-size:0.76rem;color:#475569;font-weight:600;flex:1;min-width:160px;">
-                Faqat «${escDe(topic.title)}» bo'yicha sodda tushuntirish
-              </div>
-            </div>
+    <!-- 2-OYNA: S. SAIDOV JADVALI VA FLASHCARD LUG'AT -->
+    <div id="deutschStage_2" style="display:${curDeutschStage === 2 ? 'block' : 'none'}">
+      <div class="deutsch-paper-ex-card">
+        <h3 style="margin:0 0 4px;font-size:1rem;font-weight:900;">📊 «${escDe(topic.title)}» — S. Saidov Jadvali</h3>
+        <p style="margin:0 0 10px;font-size:0.82rem;color:#475569;">${escDe(topic.titleUz)}</p>
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:0.74rem;font-weight:700;">
-              <span>Artikl ranglari:</span>
-              <span class="de-art-pill de-art-der">der (Erkak)</span>
-              <span class="de-art-pill de-art-die">die (Ayol)</span>
-              <span class="de-art-pill de-art-das">das (O'rta)</span>
-            </div>
-
-            ${(b.ruleSections || []).map((r, i) => `
-              <div class="deutsch-rule-paper-card" style="border-left-color:${i % 2 === 0 ? '#0284c7' : '#10b981'};">
-                <h3 style="margin:0 0 6px;font-size:0.98rem;font-weight:900;color:#0f172a;">${escDe(r.title)}</h3>
-                ${r.formula ? `<div class="deutsch-paper-formula">🔑 Formula: ${escDe(r.formula)}</div>` : ''}
-                ${r.explanation ? `<p style="margin:0 0 8px;font-size:0.86rem;line-height:1.55;color:#1e293b;">${escDe(r.explanation).replace(/\n/g, '<br/>')}</p>` : ''}
-                ${(r.examples || []).map((e) => {
-                  const safeDe = escDe(e.de).replace(/'/g, "\\'");
-                  return `
-                    <div class="deutsch-ex-strip">
-                      <div>
-                        <div style="font-size:0.92rem;font-weight:800;color:#0f172a;">${colorizeGermanArticles(e.de)}</div>
-                        <div style="font-size:0.79rem;color:#475569;margin-top:2px;">→ ${escDe(e.uz)}</div>
-                      </div>
-                      <div style="display:flex;gap:4px;flex-shrink:0;">
-                        <button class="deutsch-tts-mini" onclick="speakGermanWord('${safeDe}', false)" title="Normal talaffuz">🔊</button>
-                        <button class="deutsch-tts-mini slow" onclick="speakGermanWord('${safeDe}', true)" title="Sekin talaffuz">🐢</button>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            `).join('')}
-
-            <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-              <button onclick="switchDeutschStage(2)" style="padding:9px 16px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;">
-                2. Jadval va Flashcard lug'atga o'tish →
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- STAGE 2: HAQIQIY MAVZU JADVALI + FLASHCARD LUG'AT -->
-        <div id="deutschStage_2" style="display:${curDeutschStage === 2 ? 'block' : 'none'}">
-          <div class="deutsch-paper-ex-card">
-            <h3 style="margin:0 0 4px;font-size:1rem;font-weight:900;">📊 «${escDe(topic.title)}» — S. Saidov Qiyosiy Jadvali</h3>
-            <p style="margin:0 0 12px;font-size:0.82rem;color:#475569;">${escDe(topic.titleUz)}</p>
-
-            <div class="deutsch-light-table-wrap">
-              <table class="deutsch-light-table">
-                <thead>
-                  <tr>${(b.tableHeaders || []).map((h) => `<th>${escDe(h)}</th>`).join('')}</tr>
-                </thead>
-                <tbody>
-                  ${(b.tableRows || []).map((row) => `
-                    <tr>${row.map((cell, ci) => `
-                      <td>${ci > 0 && /[A-Za-zÄÖÜäöüß]{3,}/.test(cell) ? `${colorizeGermanArticles(cell)}` : escDe(cell)}</td>
-                    `).join('')}</tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          ${vocab.length ? `
-            <div class="deutsch-flashcard-stage">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                <div>
-                  <h3 style="margin:0;font-size:0.98rem;font-weight:900;">🃏 Flashcard Lug'at (Aylantirish uchun bosing!)</h3>
-                  <div style="font-size:0.78rem;color:#475569;">Artikl ranglari bilan eslab qoling va ⭐ bilan saqlang</div>
-                </div>
-                <span id="deFlashCounter" style="font-size:0.78rem;font-weight:800;color:#0284c7;background:#e0f2fe;padding:4px 10px;border-radius:999px;">1 / ${vocab.length}</span>
-              </div>
-
-              <div class="deutsch-flashcard" id="deutschFlashcardEl" onclick="flipDeutschFlashcard()"></div>
-
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
-                <div style="display:flex;gap:6px;">
-                  <button class="deutsch-pro-tab" onclick="stepDeutschFlashcard(-1)">← Oldingi</button>
-                  <button class="deutsch-pro-tab" onclick="stepDeutschFlashcard(1)">Keyingi →</button>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <button class="deutsch-tts-mini" onclick="speakCurrentFlash(false)">🔊 1.0x</button>
-                  <button class="deutsch-tts-mini slow" onclick="speakCurrentFlash(true)">🐢 0.75x</button>
-                  <button class="deutsch-tts-mini" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;" onclick="saveCurrentFlashWord()">⭐ Qiyin so'z</button>
-                </div>
-              </div>
-
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:14px;">
-                ${vocab.map((v) => {
-                  const full = (v.article ? v.article + ' ' : '') + v.word;
-                  const safe = escDe(full).replace(/'/g, "\\'");
-                  return `
-                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <span class="de-art-pill ${getArticleClass(v.article)}">${escDe(v.article || "fe'l/so'z")}</span>
-                        <button class="deutsch-tts-mini" onclick="speakGermanWord('${safe}', false)">🔊</button>
-                      </div>
-                      <div style="font-weight:900;font-size:0.92rem;color:#0f172a;margin-top:3px;">${escDe(v.word)}</div>
-                      <div style="font-size:0.73rem;color:#64748b;">${escDe(v.plural || '—')}</div>
-                      <div style="font-size:0.8rem;font-weight:800;color:#047857;margin-top:2px;">→ ${escDe(v.uz)}</div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          <div style="display:flex;justify-content:space-between;margin-top:12px;">
-            <button class="deutsch-pro-tab" onclick="switchDeutschStage(1)">← 1. Qoida</button>
-            <button onclick="switchDeutschStage(3)" style="padding:9px 16px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;">3. S. Saidov Mashqlariga →</button>
-          </div>
-        </div>
-
-        <!-- STAGE 3: INTERAKTIV MASHQLAR + YOZMA TEKSHIRISH + TEST -->
-        <div id="deutschStage_3" style="display:${curDeutschStage === 3 ? 'block' : 'none'}">
-          ${ex.trainer && ex.trainer.length ? `
-            <div class="deutsch-paper-ex-card">
-              <h3 style="margin:0 0 4px;font-size:0.98rem;font-weight:900;">⚡ 1-Mashq: «${escDe(topic.title)}» Tezkor Trenajyor</h3>
-              <p style="margin:0 0 10px;font-size:0.8rem;color:#475569;">To'g'ri artikl, kelishik yoki fe'l shaklini tez tanlang:</p>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
-                ${ex.trainer.map((tr, tIdx) => `
-                  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:11px;">
-                    <div style="font-size:0.85rem;font-weight:800;color:#0f172a;margin-bottom:8px;">${tIdx + 1}. ${escDe(tr.prompt)}</div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      ${tr.options.map((opt, oIdx) => `
-                        <button class="deutsch-pro-opt" id="trOpt_${tIdx}_${oIdx}" style="padding:5px 10px;font-size:0.78rem;" onclick="selectTrainerOpt(${tIdx}, ${oIdx}, ${tr.ans})">${escDe(opt)}</button>
-                      `).join('')}
-                    </div>
-                    <div id="trFb_${tIdx}" style="display:none;margin-top:6px;font-size:0.77rem;font-weight:700;"></div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          ${ex.puzzle ? `
-            <div class="deutsch-paper-ex-card">
-              <h3 style="margin:0 0 4px;font-size:0.98rem;font-weight:900;">🧩 2-Mashq: Satzbau — So'zlardan to'g'ri gap tuzing</h3>
-              <p style="margin:0 0 8px;font-size:0.82rem;color:#475569;">Ma'nosi: <strong>«${escDe(ex.puzzle.uz)}»</strong></p>
-              <div id="deutschPuzzleSlot" style="min-height:46px;background:#f0f9ff;border:1.5px dashed #38bdf8;border-radius:10px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;"></div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-                ${ex.puzzle.words.map((w, wIdx) => `
-                  <button class="deutsch-pro-opt" id="puzzleWordBtn_${wIdx}" style="padding:6px 11px;" onclick="handlePuzzleWordClick('${escDe(w).replace(/'/g, "\\'")}', ${wIdx})">${escDe(w)}</button>
-                `).join('')}
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button onclick="checkPuzzleAnswer()" style="padding:8px 15px;border:none;border-radius:9px;background:#059669;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Tekshirish ✓</button>
-                <button class="deutsch-pro-tab" onclick="resetPuzzle()">Tozalash ↺</button>
-                <span id="deutschPuzzleFeedback" style="font-size:0.82rem;font-weight:800;"></span>
-              </div>
-            </div>
-          ` : ''}
-
-          ${ex.gapFill ? `
-            <div class="deutsch-paper-ex-card">
-              <h3 style="margin:0 0 6px;font-size:0.98rem;font-weight:900;">📝 3-Mashq: Lückentext (S. Saidov bo'sh o'rin mashqi)</h3>
-              <div style="font-size:1rem;font-weight:900;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:11px 14px;margin-bottom:10px;color:#0f172a;">
-                ${escDe(ex.gapFill.sentence).replace('______', '<span style="color:#0284c7;border-bottom:2px dashed #0284c7;padding:0 10px;">______</span>')}
-              </div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
-                ${ex.gapFill.options.map((opt, oIdx) => `
-                  <button class="deutsch-pro-opt" id="gapOpt_${oIdx}" onclick="handleGapOptionClick(${oIdx}, ${ex.gapFill.correct})">${escDe(opt)}</button>
-                `).join('')}
-              </div>
-              <div id="deutschGapFeedback" style="font-size:0.83rem;font-weight:800;margin-top:8px;"></div>
-            </div>
-          ` : ''}
-
-          ${ex.writingPrompt ? `
-            <div class="deutsch-paper-ex-card">
-              <h3 style="margin:0 0 4px;font-size:0.98rem;font-weight:900;">✍️ 4-Mashq: O'zingiz nemischa gap yozing (AI Tekshiruvchi)</h3>
-              <p style="margin:0 0 8px;font-size:0.82rem;color:#475569;">Topshiriq: <strong>${escDe(ex.writingPrompt.uz)}</strong></p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                <input id="deutschWriteInput" type="text" placeholder="Nemischa gap yozing..."
-                       onkeydown="if(event.key==='Enter') checkDeutschWriting()"
-                       style="flex:1;min-width:210px;padding:9px 12px;border:1.5px solid #94a3b8;border-radius:10px;font-size:0.9rem;font-weight:700;color:#0f172a;outline:none;" />
-                <button onclick="checkDeutschWriting()" style="padding:9px 16px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;">AI Tekshirsin ✓</button>
-                <button class="deutsch-pro-tab" onclick="showWritingSample()">Namuna</button>
-              </div>
-              <div id="deutschWriteFeedback" style="display:none;padding:9px 12px;border-radius:10px;font-size:0.82rem;line-height:1.45;"></div>
-            </div>
-          ` : ''}
-
-          ${topic.questions && topic.questions.length ? `
-            <div class="deutsch-paper-ex-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-                <h3 style="margin:0;font-size:0.98rem;font-weight:900;">🎯 5-Mashq: Mavzu Testi (${topic.questions.length} ta savol)</h3>
-                <span id="deutschQuizScoreBadge" style="font-size:0.78rem;font-weight:800;background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;">0 / ${topic.questions.length}</span>
-              </div>
-              ${topic.questions.map((q, qIdx) => `
-                <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
-                  <div style="font-weight:800;font-size:0.88rem;margin-bottom:7px;"><span style="color:#0284c7;">${qIdx + 1}.</span> ${escDe(q.q)}</div>
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;">
-                    ${(q.opts || []).map((opt, oIdx) => `
-                      <div class="deutsch-pro-opt" id="inlineOpt_${qIdx}_${oIdx}" onclick="selectInlineQuizAnswer(${qIdx}, ${oIdx}, ${q.ans})">
-                        <span style="width:20px;height:20px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">${String.fromCharCode(65 + oIdx)}</span>
-                        <span>${escDe(opt)}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                  <div id="inlineExpl_${qIdx}" style="display:none;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;"></div>
-                </div>
+        <div class="deutsch-light-table-wrap">
+          <table class="deutsch-light-table">
+            <thead>
+              <tr>${(b.tableHeaders || []).map((h) => `<th>${escDe(h)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${(b.tableRows || []).map((row) => `
+                <tr>${row.map((cell, ci) => `
+                  <td>${ci > 0 && /[A-Za-zÄÖÜäöüß]{3,}/.test(cell) ? colorizeGermanArticles(cell) : escDe(cell)}</td>
+                `).join('')}</tr>
               `).join('')}
-
-              <div style="text-align:center;margin-top:14px;">
-                <button onclick="completeDeutschLesson(${topic.id}, ${topic.xp})" style="padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);color:#fff;font-weight:900;font-size:0.9rem;cursor:pointer;">
-                  🏆 Mavzuni Yakunlash va +${topic.xp} XP Olish
-                </button>
-                <div id="deutschCompleteSuccessBanner" style="display:none;margin-top:10px;color:#047857;font-weight:800;">
-                  ✅ «${escDe(topic.title)}» muvaffaqiyatli tugatildi!
-                  ${nextTopic ? `<button class="deutsch-pro-tab" style="margin-left:8px;background:#0284c7;color:#fff;" onclick="goToNextDeutschTopic(${topic.id})">Keyingi: ${escDe(nextTopic.title)} →</button>` : ''}
-                </div>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- STAGE 4: HAYOTIY DIALOG (ALLTAGSDIALOG + OVOZ) -->
-        <div id="deutschStage_4" style="display:${curDeutschStage === 4 ? 'block' : 'none'}">
-          <div class="deutsch-paper-ex-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <div>
-                <h3 style="margin:0;font-size:1rem;font-weight:900;">🗣️ Hayotiy Dialog: ${escDe(dialog.titleUz)}</h3>
-                <div style="font-size:0.8rem;color:#475569;">Topshiriq: ${escDe(dialog.taskUz)}</div>
-              </div>
-              <button class="deutsch-tts-mini slow" onclick="speakCurrentDialogLast(true)">🐢 Oxirgi gapni sekin eshitish</button>
-            </div>
-
-            <div id="deutschDialogChatLog" style="max-height:310px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;"></div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="deutschDialogInput" type="text" placeholder="Nemis tilida javob yozing..."
-                     onkeydown="if(event.key==='Enter') sendDeutschDialogReply()"
-                     style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #94a3b8;border-radius:10px;font-size:0.9rem;color:#0f172a;outline:none;" />
-              <button onclick="startGermanMicForDialog()" title="Nemischa gapirish" style="padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;cursor:pointer;font-weight:800;">🎙️</button>
-              <button onclick="sendDeutschDialogReply()" style="padding:9px 16px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">Yuborish →</button>
-              ${dialog.sampleDe ? `<button class="deutsch-pro-tab" onclick="fillDialogSample()">Namuna</button>` : ''}
-            </div>
-          </div>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <!-- RIGHT PERSISTENT PANEL: FRAU SCHMIDT STRICTLY SCOPED TO THIS TOPIC -->
-      <aside class="deutsch-side-tutor">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:40px;height:40px;border-radius:12px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-size:1.35rem;">👩‍🏫</div>
-          <div>
-            <div style="font-weight:900;font-size:0.95rem;color:#0f172a;">Frau Schmidt (AI Lehrer)</div>
-            <div style="font-size:0.73rem;color:#4f46e5;font-weight:800;">Faqat: «${escDe(topic.title)}»</div>
+      ${vocab.length ? `
+        <div class="deutsch-flashcard-stage">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:0.96rem;font-weight:900;">🃏 Lug'at (Aylantirish uchun bosing)</h3>
+            <span id="deFlashCounter" style="font-size:0.78rem;font-weight:800;color:#0284c7;background:#e0f2fe;padding:4px 10px;border-radius:999px;">1 / ${vocab.length}</span>
+          </div>
+
+          <div class="deutsch-flashcard" id="deutschFlashcardEl" onclick="flipDeutschFlashcard()"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <div style="display:flex;gap:6px;">
+              <button class="deutsch-pro-tab" onclick="stepDeutschFlashcard(-1)">← Oldingi</button>
+              <button class="deutsch-pro-tab" onclick="stepDeutschFlashcard(1)">Keyingi →</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="deutsch-tts-mini" onclick="speakCurrentFlash(false)">🔊 1.0x</button>
+              <button class="deutsch-tts-mini slow" onclick="speakCurrentFlash(true)">🐢 0.75x</button>
+              <button class="deutsch-tts-mini" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;" onclick="saveCurrentFlashWord()">⭐ Saqlash</button>
+            </div>
           </div>
         </div>
+      ` : ''}
+    </div>
 
-        <div style="font-size:0.79rem;color:#475569;line-height:1.4;">
-          Boshqa mavzularga o'tmasdan, faqat shu dars bo'yicha sodda va aniq yordam beraman:
+    <!-- 3-OYNA: S. SAIDOV MASHQLARI VA TEST -->
+    <div id="deutschStage_3" style="display:${curDeutschStage === 3 ? 'block' : 'none'}">
+      ${ex.trainer && ex.trainer.length ? `
+        <div class="deutsch-paper-ex-card">
+          <h3 style="margin:0 0 8px;font-size:0.98rem;font-weight:900;">⚡ Tezkor Trenajyor</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+            ${ex.trainer.map((tr, tIdx) => `
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:11px;">
+                <div style="font-size:0.85rem;font-weight:800;color:#0f172a;margin-bottom:8px;">${tIdx + 1}. ${escDe(tr.prompt)}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${tr.options.map((opt, oIdx) => `
+                    <button class="deutsch-pro-opt" id="trOpt_${tIdx}_${oIdx}" style="padding:5px 10px;font-size:0.78rem;" onclick="selectTrainerOpt(${tIdx}, ${oIdx}, ${tr.ans})">${escDe(opt)}</button>
+                  `).join('')}
+                </div>
+                <div id="trFb_${tIdx}" style="display:none;margin-top:6px;font-size:0.77rem;font-weight:700;"></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${ex.puzzle ? `
+        <div class="deutsch-paper-ex-card">
+          <h3 style="margin:0 0 4px;font-size:0.98rem;font-weight:900;">🧩 Gap tuzish: «${escDe(ex.puzzle.uz)}»</h3>
+          <div id="deutschPuzzleSlot" style="min-height:44px;background:#f0f9ff;border:1.5px dashed #38bdf8;border-radius:10px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            ${ex.puzzle.words.map((w, wIdx) => `
+              <button class="deutsch-pro-opt" id="puzzleWordBtn_${wIdx}" style="padding:6px 11px;" onclick="handlePuzzleWordClick('${escDe(w).replace(/'/g, "\\'")}', ${wIdx})">${escDe(w)}</button>
+            `).join('')}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button onclick="checkPuzzleAnswer()" style="padding:8px 15px;border:none;border-radius:9px;background:#059669;color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">Tekshirish ✓</button>
+            <button class="deutsch-pro-tab" onclick="resetPuzzle()">Tozalash ↺</button>
+            <span id="deutschPuzzleFeedback" style="font-size:0.82rem;font-weight:800;"></span>
+          </div>
+        </div>
+      ` : ''}
+
+      ${ex.gapFill ? `
+        <div class="deutsch-paper-ex-card">
+          <h3 style="margin:0 0 8px;font-size:0.98rem;font-weight:900;">📝 Bo'sh o'rinni to'ldiring</h3>
+          <div style="font-size:1rem;font-weight:900;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:11px 14px;margin-bottom:10px;color:#0f172a;">
+            ${escDe(ex.gapFill.sentence).replace('______', '<span style="color:#0284c7;border-bottom:2px dashed #0284c7;padding:0 10px;">______</span>')}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+            ${ex.gapFill.options.map((opt, oIdx) => `
+              <button class="deutsch-pro-opt" id="gapOpt_${oIdx}" onclick="handleGapOptionClick(${oIdx}, ${ex.gapFill.correct})">${escDe(opt)}</button>
+            `).join('')}
+          </div>
+          <div id="deutschGapFeedback" style="font-size:0.83rem;font-weight:800;margin-top:8px;"></div>
+        </div>
+      ` : ''}
+
+      ${ex.writingPrompt ? `
+        <div class="deutsch-paper-ex-card">
+          <h3 style="margin:0 0 4px;font-size:0.98rem;font-weight:900;">✍️ Gap yozing: ${escDe(ex.writingPrompt.uz)}</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;">
+            <input id="deutschWriteInput" type="text" placeholder="Nemischa gap yozing..."
+                   onkeydown="if(event.key==='Enter') checkDeutschWriting()"
+                   style="flex:1;min-width:210px;padding:9px 12px;border:1.5px solid #94a3b8;border-radius:10px;font-size:0.9rem;font-weight:700;color:#0f172a;outline:none;" />
+            <button onclick="checkDeutschWriting()" style="padding:9px 16px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;">Tekshirish ✓</button>
+            <button class="deutsch-pro-tab" onclick="showWritingSample()">Namuna</button>
+          </div>
+          <div id="deutschWriteFeedback" style="display:none;padding:9px 12px;border-radius:10px;font-size:0.82rem;line-height:1.45;"></div>
+        </div>
+      ` : ''}
+
+      ${topic.questions && topic.questions.length ? `
+        <div class="deutsch-paper-ex-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+            <h3 style="margin:0;font-size:0.98rem;font-weight:900;">🎯 Mavzu Testi (${topic.questions.length} ta savol)</h3>
+            <span id="deutschQuizScoreBadge" style="font-size:0.78rem;font-weight:800;background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;">0 / ${topic.questions.length}</span>
+          </div>
+          ${topic.questions.map((q, qIdx) => `
+            <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
+              <div style="font-weight:800;font-size:0.88rem;margin-bottom:7px;"><span style="color:#0284c7;">${qIdx + 1}.</span> ${escDe(q.q)}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;">
+                ${(q.opts || []).map((opt, oIdx) => `
+                  <div class="deutsch-pro-opt" id="inlineOpt_${qIdx}_${oIdx}" onclick="selectInlineQuizAnswer(${qIdx}, ${oIdx}, ${q.ans})">
+                    <span style="width:20px;height:20px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">${String.fromCharCode(65 + oIdx)}</span>
+                    <span>${escDe(opt)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div id="inlineExpl_${qIdx}" style="display:none;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:0.79rem;font-weight:700;"></div>
+            </div>
+          `).join('')}
+
+          <div style="text-align:center;margin-top:14px;">
+            <button onclick="completeDeutschLesson(${topic.id}, ${topic.xp})" style="padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);color:#fff;font-weight:900;font-size:0.9rem;cursor:pointer;">
+              🏆 Mavzuni Yakunlash va +${topic.xp} XP Olish
+            </button>
+            <div id="deutschCompleteSuccessBanner" style="display:none;margin-top:10px;color:#047857;font-weight:800;">
+              ✅ «${escDe(topic.title)}» tugatildi!
+              ${nextTopic ? `<button class="deutsch-pro-tab" style="margin-left:8px;background:#0284c7;color:#fff;" onclick="goToNextDeutschTopic(${topic.id})">Keyingi: ${escDe(nextTopic.title)} →</button>` : ''}
+            </div>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- 4-OYNA: HAYOTIY DIALOG -->
+    <div id="deutschStage_4" style="display:${curDeutschStage === 4 ? 'block' : 'none'}">
+      <div class="deutsch-paper-ex-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0;font-size:1rem;font-weight:900;">🗣️ Dialog: ${escDe(dialog.titleUz)}</h3>
+            <div style="font-size:0.8rem;color:#475569;">${escDe(dialog.taskUz)}</div>
+          </div>
+          <button class="deutsch-tts-mini slow" onclick="speakCurrentDialogLast(true)">🐢 Sekin eshitish</button>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:5px;">
-          <button class="deutsch-side-chip" onclick="quickAskLesson('Shu mavzuning eng asosiy 1 ta qoidasini juda sodda tushuntir.')">💡 Eng asosiy 1 ta qoida nima?</button>
-          <button class="deutsch-side-chip" onclick="quickAskLesson('Talabalar aynan shu mavzuda qayerda eng ko\\'p xato qilishadi?')">⚠️ Ko'p qilinadigan xato qayerda?</button>
-          <button class="deutsch-side-chip" onclick="quickAskLesson('S. Saidov uslubida yana 3 ta juda sodda misol keltir.')">📝 Yana 3 ta sodda misol</button>
-        </div>
+        <div id="deutschDialogChatLog" style="max-height:310px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;"></div>
 
-        <div style="display:flex;gap:6px;">
-          <input id="deutschLessonAskInput" type="text" placeholder="Shu mavzudan so'rang..."
-                 onkeydown="if(event.key==='Enter') submitLessonAsk()"
-                 style="flex:1;min-width:0;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:0.82rem;color:#0f172a;outline:none;" />
-          <button onclick="submitLessonAsk()" style="padding:8px 12px;border:none;border-radius:9px;background:#4f46e5;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">So'rash</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="deutschDialogInput" type="text" placeholder="Nemis tilida javob yozing..."
+                 onkeydown="if(event.key==='Enter') sendDeutschDialogReply()"
+                 style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #94a3b8;border-radius:10px;font-size:0.9rem;color:#0f172a;outline:none;" />
+          <button onclick="startGermanMicForDialog()" title="Mikrofon" style="padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;cursor:pointer;font-weight:800;">🎙️</button>
+          <button onclick="sendDeutschDialogReply()" style="padding:9px 16px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">Yuborish →</button>
+          ${dialog.sampleDe ? `<button class="deutsch-pro-tab" onclick="fillDialogSample()">Namuna</button>` : ''}
         </div>
-
-        <div id="deutschLessonAskReply" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font-size:0.81rem;line-height:1.5;color:#1e293b;max-height:260px;overflow-y:auto;"></div>
-      </aside>
+      </div>
     </div>
   `;
 
@@ -826,10 +593,16 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
     renderPuzzleSlot();
     renderDeutschFlashcard();
     renderDeutschDialogLog();
+    if (curDeutschStage === 1) {
+      const host = document.getElementById('deutschWhiteboardHost');
+      if (host && typeof window.mountWhiteboardInto === 'function') {
+        window.mountWhiteboardInto(host, `DEUTSCH::${curDeutschLevel}::${topic.id}`);
+      }
+    }
   }, 20);
 }
 
-// ===== 4. INTERAKTIV FLASHCARD, TRENAJYOR, PUZZLE, DIALOG VA AI =====
+// ===== 4. FLASHCARD, TRENAJYOR, PUZZLE, DIALOG VA TEST FUNKSIYALARI =====
 function renderDeutschFlashcard() {
   const topic = getCurrentDeutschTopic();
   const card = document.getElementById('deutschFlashcardEl');
@@ -844,7 +617,7 @@ function renderDeutschFlashcard() {
       <span class="de-art-pill ${getArticleClass(v.article)}">${escDe(v.article || "fe'l/so'z")}</span>
       <div style="font-size:1.45rem;font-weight:950;color:#0f172a;">${escDe(v.word)}</div>
       <div style="font-size:0.78rem;color:#64748b;">Ko'pligi/shakli: ${escDe(v.plural || '—')}</div>
-      <div style="font-size:0.74rem;color:#0284c7;font-weight:700;margin-top:4px;">👆 Tarjimasini ko'rish uchun bosing</div>
+      <div style="font-size:0.74rem;color:#0284c7;font-weight:700;margin-top:4px;">👆 Tarjima uchun bosing</div>
     `;
   } else {
     card.innerHTML = `
@@ -873,8 +646,7 @@ function speakCurrentFlash(isSlow) {
   const topic = getCurrentDeutschTopic();
   if (!topic || !topic.vocabulary) return;
   const v = topic.vocabulary[curFlashIndex];
-  if (!v) return;
-  speakGermanWord((v.article ? v.article + ' ' : '') + v.word, isSlow);
+  if (v) speakGermanWord((v.article ? v.article + ' ' : '') + v.word, isSlow);
 }
 
 function saveCurrentFlashWord() {
@@ -938,7 +710,7 @@ function renderPuzzleSlot() {
   const slot = document.getElementById('deutschPuzzleSlot');
   if (!slot) return;
   if (!curPuzzleSelected.length) {
-    slot.innerHTML = `<span style="color:#64748b;font-size:0.82rem;">Yuqoridagi so'zlarni tartib bilan bosing...</span>`;
+    slot.innerHTML = `<span style="color:#64748b;font-size:0.82rem;">So'zlarni tartib bilan bosing...</span>`;
     return;
   }
   slot.innerHTML = curPuzzleSelected.map((it, i) => `
@@ -963,7 +735,7 @@ function checkPuzzleAnswer() {
     if (typeof recordServerXP === 'function') recordServerXP(10, 'exercise', 'Deutsch Puzzle');
   } else {
     fb.style.color = '#b91c1c';
-    fb.textContent = `❌ Noto'g'ri! «${p.explanation || p.target}» — Tozalash ↺ tugmasini bosib qayta tuzing.`;
+    fb.textContent = `❌ Noto'g'ri! «${p.explanation || p.target}» — Tozalash ↺ tugmasini bosing.`;
   }
 }
 
@@ -1026,10 +798,10 @@ async function checkDeutschWriting() {
   fb.style.display = 'block';
   fb.style.background = '#eff6ff';
   fb.style.color = '#1e40af';
-  fb.textContent = '⏳ Frau Schmidt gapingizni tekshirmoqda...';
+  fb.textContent = '⏳ Tekshirilmoqda...';
 
   const wp = (topic.exercises && topic.exercises.writingPrompt) || {};
-  const sys = `Sen S. Saidov darsligi asosida o'qituvchi «Frau Schmidt»san. FAQAT «${topic.title} (${topic.titleUz})» mavzusi qoidasi bo'yicha o'quvchining yozgan nemischa gapini tekshir (boshqa mavzularga o'tma!). Topshiriq: «${wp.uz || ''}». Javobni O'ZBEK TILIDA qisqa (2-3 gap), aniq qilib ber: 1) ✅ To'g'ri yoki ❌ Xato (qaysi so'z/artikl/fe'l o'rni xatoligini ko'rsat), 2) To'g'rilangan namuna gapni yoz.`;
+  const sys = `Sen S. Saidov darsligi bo'yicha o'qituvchisan. FAQAT «${topic.title} (${topic.titleUz})» mavzusi qoidasi bo'yicha o'quvchi gapini tekshir (boshqa mavzularga o'tma!). Topshiriq: «${wp.uz || ''}». O'zbek tilida qisqa (2-3 gap): ✅/❌ va to'g'ri namunani yoz.`;
   try {
     const reply = await callTopicAiHelper(sys, txt);
     const bad = /xato|noto'g'ri|❌/i.test(reply) && !/✅\s*to'g'ri/i.test(reply);
@@ -1067,11 +839,10 @@ function selectInlineQuizAnswer(qIdx, selectedOpt, correctAns) {
   }
 }
 
-// ===== DIALOG SIMULYATORI =====
 function renderDeutschDialogLog() {
   const logEl = document.getElementById('deutschDialogChatLog');
   if (!logEl) return;
-  logEl.innerHTML = curDialogHistory.map((m, idx) => {
+  logEl.innerHTML = curDialogHistory.map((m) => {
     const safe = escDe(m.text).replace(/'/g, "\\'");
     if (m.role === 'ai') {
       return `
@@ -1131,7 +902,7 @@ async function sendDeutschDialogReply() {
   curDialogHistory.push({ role: 'user', text: userText });
   renderDeutschDialogLog();
 
-  const sys = `Sen «Frau Schmidt» — S. Saidov darsligi asosida nemis tili dialog o'qituvchisisan. Hozirgi mavzu FAQAT: «${topic.title} (${topic.titleUz})» (boshqa grammatik mavzularga o'tma!). O'quvchi nemischa javob yozdi. Javobingni AYNAN shu JSON formatda emas, 2 aniq qismda ber:\nDE: <1 ta tabiiy nemischa davom ettiruvchi gap (shu mavzu darajasida)>\nUZ: <O'zbek tilida: o'quvchi gapidagi xato/artikl/fe'l o'rni bormi, to'g'ri bo'lsa maqtov va 1 qisqa maslahat>`;
+  const sys = `Sen «Frau Schmidt» — S. Saidov darsligi bo'yicha nemis tili dialog o'qituvchisisisan. Hozirgi mavzu FAQAT: «${topic.title} (${topic.titleUz})». Javobni AYNAN shunday formatda ber:\nDE: <1 ta tabiiy nemischa gap>\nUZ: <O'zbek tilida xato tahlili va qisqa maslahat>`;
   try {
     const reply = await callTopicAiHelper(sys, userText);
     const deM = reply.match(/DE:\s*([^\n]+)/i);
@@ -1142,44 +913,14 @@ async function sendDeutschDialogReply() {
     renderDeutschDialogLog();
     speakGermanWord(deLine, false);
   } catch (e) {
-    curDialogHistory.push({ role: 'ai', text: 'Sehr gut! Kannst du noch ein Beispiel sagen?', uz: "Serverga ulanib bo'lmadi, qaytadan urinib ko'ring." });
+    curDialogHistory.push({ role: 'ai', text: 'Sehr gut! Kannst du noch ein Beispiel sagen?', uz: "Serverga ulanib bo'lmadi." });
     renderDeutschDialogLog();
   }
 }
 
-// ===== YON PANEL: FRAU SCHMIDT QAT'IY MAVZU MASLAHATCHISI =====
-function submitLessonAsk() {
-  const inp = document.getElementById('deutschLessonAskInput');
-  if (!inp) return;
-  const q = inp.value.trim();
-  if (!q) return;
-  inp.value = '';
-  quickAskLesson(q);
-}
-
-async function quickAskLesson(question) {
-  const topic = getCurrentDeutschTopic();
-  const box = document.getElementById('deutschLessonAskReply');
-  if (!topic || !box) return;
-  box.style.display = 'block';
-  box.innerHTML = `<span style="color:#0284c7;font-weight:700;">⏳ «${escDe(topic.title)}» bo'yicha javob tayyorlanmoqda...</span>`;
-
-  const sSummary = (topic.saidovRef && topic.saidovRef.summary) || topic.titleUz;
-  const sys = `Sen «Frau Schmidt» — S. Saidovning «Deutsche Grammatik in Übungen» darsligi bo'yicha nemis tili o'qituvchisisisan. QAT'IY QOIDA: FAQAT «${topic.title} (${topic.titleUz})» mavzusini tushuntir! Aslo boshqa mavzularga o'tma. S. Saidov qoidasi: «${sSummary}». O'zbek tilida juda sodda, qisqa (3-4 gap) va aniq misollar bilan tushuntir.`;
-  try {
-    const reply = await callTopicAiHelper(sys, question);
-    box.innerHTML = `<strong style="color:#4f46e5;">👩‍🏫 Frau Schmidt:</strong><div style="margin-top:4px;">${escDe(reply).replace(/\n/g, '<br/>')}</div>`;
-    speakTtsClip(reply, 'uz-UZ-MadinaNeural', '-10%');
-  } catch (e) {
-    box.innerHTML = `<span style="color:#b91c1c;">Javob olishda xatolik yuz berdi.</span>`;
-  }
-}
-
-// ===== MAVZUNI TUGATISH VA KEYINGI MAVZU =====
 function completeDeutschLesson(topicId, xpReward) {
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
-  const key = `${curDeutschLevel}_${topicId}`;
-  dp[key] = { passed: true, score: 5, total: 5, at: new Date().toISOString() };
+  dp[`${curDeutschLevel}_${topicId}`] = { passed: true, score: 5, total: 5, at: new Date().toISOString() };
   if (typeof saveDeutschProgress === 'function') saveDeutschProgress(dp);
   if (typeof recordServerXP === 'function') {
     recordServerXP(xpReward || 50, 'course', `Deutsch S. Saidov: ${curDeutschLevel} #${topicId}`);
