@@ -179,19 +179,19 @@ TEXTBOOK_KB = {
 
 _PRACTICE_BANK = {
     "place_value": [
-        {"level": "oson", "levelLabel": "Oson", "question": "240 sonidagi o'nliklar raqami nechiga teng?", "answer": "4"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "8050 sonidagi yuzliklar raqami nechiga teng?", "answer": "0"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "47392 sonidagi o'n mingliklar raqami nechiga teng?", "answer": "4"},
+        {"level": "oson", "levelLabel": "Oson", "question": "240 sonidagi o'nliklar raqami nechaga teng?", "answer": "4"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "8050 sonidagi yuzliklar raqami nechaga teng?", "answer": "0"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "47392 sonidagi o'n mingliklar raqami nechaga teng?", "answer": "4"},
     ],
     "consec_natural": [
-        {"level": "oson", "levelLabel": "Oson", "question": "3 ta ketma-ket natural sonning eng kichigi 8 bo'lsa, eng kattasi nechchi?", "answer": "10"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "7 ta ketma-ket natural sonning eng kichigi 15 bo'lsa, eng kattasi nechchi?", "answer": "21"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "6 ta ketma-ket natural sonning eng kattasi 30 bo'lsa, eng kichigi nechchi?", "answer": "25"},
+        {"level": "oson", "levelLabel": "Oson", "question": "3 ta ketma-ket natural sonning eng kichigi 8 bo'lsa, eng kattasi nechaga teng?", "answer": "10"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "7 ta ketma-ket natural sonning eng kichigi 15 bo'lsa, eng kattasi nechaga teng?", "answer": "21"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "6 ta ketma-ket natural sonning eng kattasi 30 bo'lsa, eng kichigi nechaga teng?", "answer": "25"},
     ],
     "next_prev_natural": [
-        {"level": "oson", "levelLabel": "Oson", "question": "49 dan keyingi natural son nechiga teng?", "answer": "50"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "199 dan keyingi natural son nechiga teng?", "answer": "200"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "1000 dan oldingi natural son nechiga teng?", "answer": "999"},
+        {"level": "oson", "levelLabel": "Oson", "question": "49 dan keyingi natural son nechaga teng?", "answer": "50"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "199 dan keyingi natural son nechaga teng?", "answer": "200"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "1000 dan oldingi natural son nechaga teng?", "answer": "999"},
     ],
     "zero_count": [
         {"level": "oson", "levelLabel": "Oson", "question": "100 sonida nechta nol raqami bor?", "answer": "2"},
@@ -204,19 +204,19 @@ _PRACTICE_BANK = {
         {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "7499 sonini mingliklarga yaxlitlang:", "answer": "7000"},
     ],
     "number_line_dist": [
-        {"level": "oson", "levelLabel": "Oson", "question": "A(2) va B(8) nuqtalari orasidagi masofa nechchi?", "answer": "6"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "C(15) va D(27) nuqtalari orasidagi masofa nechchi?", "answer": "12"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "M(-4) va N(9) nuqtalari orasidagi masofa nechchi?", "answer": "13"},
+        {"level": "oson", "levelLabel": "Oson", "question": "A(2) va B(8) nuqtalari orasidagi masofa nechaga teng?", "answer": "6"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "C(15) va D(27) nuqtalari orasidagi masofa nechaga teng?", "answer": "12"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "M(-4) va N(9) nuqtalari orasidagi masofa nechaga teng?", "answer": "13"},
     ],
     "percentage": [
-        {"level": "oson", "levelLabel": "Oson", "question": "100 ning 15% i nechiga teng?", "answer": "15"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "200 ning 25% i nechiga teng?", "answer": "50"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "150 ning 12% i nechiga teng?", "answer": "18"},
+        {"level": "oson", "levelLabel": "Oson", "question": "100 ning 15% i nechaga teng?", "answer": "15"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "200 ning 25% i nechaga teng?", "answer": "50"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "150 ning 12% i nechaga teng?", "answer": "18"},
     ],
     "gcd_lcm": [
-        {"level": "oson", "levelLabel": "Oson", "question": "EKUB(6, 9) nechiga teng?", "answer": "3"},
-        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "EKUB(18, 24) nechiga teng?", "answer": "6"},
-        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "EKUK(12, 18) nechiga teng?", "answer": "36"},
+        {"level": "oson", "levelLabel": "Oson", "question": "EKUB(6, 9) nechaga teng?", "answer": "3"},
+        {"level": "ortacha", "levelLabel": "O'rtacha", "question": "EKUB(18, 24) nechaga teng?", "answer": "6"},
+        {"level": "qiyin", "levelLabel": "Sal qiyinroq", "question": "EKUK(12, 18) nechaga teng?", "answer": "36"},
     ],
     "linear_eq": [
         {"level": "oson", "levelLabel": "Oson", "question": "x + 7 = 15 tenglamadan x ni toping:", "answer": "8"},
@@ -258,6 +258,12 @@ def _build_3step_plan(
     """Unified builder for 3-step pedagogical plan + textbook reference + progressive practice."""
     tb = TEXTBOOK_KB.get(kind, TEXTBOOK_KB["arithmetic"])
     practice = _PRACTICE_BANK.get(kind, _PRACTICE_BANK["arithmetic"])
+    s2_lines = list(step2_lines or [])
+    if verified_answer and not any(isinstance(l, dict) and l.get("type") == "result" for l in s2_lines):
+        s2_lines.append({"label": "To'g'ri natija:", "text": f"{verified_answer} ✅", "type": "result"})
+    s2_speech = str(step2_speech or "").strip()
+    if verified_answer and "aniq javob" not in s2_speech.lower() and f"javob — {verified_answer}".lower() not in s2_speech.lower():
+        s2_speech = f"{s2_speech} Demak, aniq javob — {verified_answer}!"
     plan = {
         "topic": question,
         "title": title,
@@ -279,10 +285,10 @@ def _build_3step_plan(
                 "step": 2,
                 "totalSteps": 3,
                 "stepTitle": "2-qadam: Aniq yechish va o'xshash misollar",
-                "speech": step2_speech,
+                "speech": s2_speech,
                 "subtitle": step2_sub,
                 "boardType": "equation",
-                "lines": step2_lines,
+                "lines": s2_lines,
             },
             {
                 "step": 3,
@@ -447,17 +453,18 @@ def _solve_place_value(q, q_norm, user_ans, correct_ans, subject, lesson):
             _, ex2_vis, ex2_exp, _ = _describe_places(ex2)
 
             step2_speech = (
-                f"Endi «{num_str}» sonini o'ngdan chapga qarab donalab sanab chiqamiz: {spoken_rtl}. "
-                f"Yozma yoyilmasi: {num_str} = {expanded_str}. Ko'rib turganingizdek, o'ngdan {ord_word}da aynan {ans_val} raqami turibdi! "
-                f"Bilimingizni mustahkamlash uchun ikkita o'xshash misol ko'ramiz. "
-                f"Birinchi misol: {ex1} sonida o'ngdan {ord_word}da {ex1_d} raqami turibdi, yoyilmasi {ex1_exp}, demak {short_place} raqami {ex1_d}. "
-                f"Ikkinchi misol: {ex2} sonida esa o'ngdan {ord_word}da {ex2_d} turibdi, demak {short_place} raqami {ex2_d} dir!"
+                f"Endi «{num_str}» sonini o'ngdan chapga sanaymiz: {spoken_rtl}. "
+                f"Demak, bu sonning {canon} xonasi aniq {ans_val} ga teng — to'g'ri javob: {ans_val}! "
+                f"Yozma yoyilmasi: {num_str} = {expanded_str}. "
+                f"Tekshirish uchun 2 ta o'xshash misol: {ex1} sonida {short_place} raqami {ex1_d}; "
+                f"{ex2} sonida esa {short_place} raqami {ex2_d}. Shunday qilib, aniq javob — {ans_val}!"
             )
             step2_lines = [
                 {"label": "O'ngdan sanash:", "text": visual_rtl, "highlight": True},
                 {"label": "Xona yoyilmasi:", "text": f"{num_str} = {expanded_str} → {short_place} = {ans_val}"},
-                {"label": "1-o'xshash misol:", "text": f"{ex1} → {short_place} = {ex1_d} ({ex1_vis})"},
-                {"label": "2-o'xshash misol:", "text": f"{ex2} → {short_place} = {ex2_d} ({ex2_vis})"},
+                {"label": "1-o'xshash misol:", "text": f"{ex1} → {short_place} = {ex1_d}"},
+                {"label": "2-o'xshash misol:", "text": f"{ex2} → {short_place} = {ex2_d}"},
+                {"label": "To'g'ri natija:", "text": f"{ans_val} ✅", "type": "result"},
             ]
             step3_check = f"O'ngdan {target_pos}-o'rin ({label}) = {ans_val} | {num_str} = {expanded_str} ✅"
             prompt_facts = (

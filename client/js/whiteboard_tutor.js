@@ -2833,18 +2833,18 @@
     const safeNodes = (Array.isArray(nodes) ? nodes : []).slice(0, 4);
     if (!safeNodes.length) return '';
     const boxW = 152;
-    const boxH = 68;
+    const boxH = 70;
     const gap = 30;
     const padX = 12;
     const padY = 12;
     const totalW = padX * 2 + safeNodes.length * boxW + (safeNodes.length - 1) * gap;
     const totalH = boxH + padY * 2;
-    const colors = ['#38bdf8', '#818cf8', '#00ff88', '#f59e0b'];
+    const colors = ['#3b82f6', '#6366f1', '#10b981', '#f59e0b'];
 
     let inner = `
       <defs>
         <marker id="wbTbArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
         </marker>
       </defs>
     `;
@@ -2857,16 +2857,17 @@
       const val = escHtml(String(node.value || '').slice(0, 22));
 
       inner += `
-        <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="10" fill="#0f172a" stroke="${stroke}" stroke-width="1.8" />
-        <text x="${x + boxW / 2}" y="${y + 24}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" font-family="Inter, sans-serif">${lbl}</text>
-        <text x="${x + boxW / 2}" y="${y + 47}" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="800" font-family="Inter, monospace">${val}</text>
+        <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+        <rect x="${x}" y="${y}" width="${boxW}" height="6" rx="3" fill="${stroke}" />
+        <text x="${x + boxW / 2}" y="${y + 27}" text-anchor="middle" fill="#475569" font-size="11" font-weight="700" font-family="Inter, sans-serif">${lbl}</text>
+        <text x="${x + boxW / 2}" y="${y + 50}" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800" font-family="Inter, monospace">${val}</text>
       `;
 
       if (i < safeNodes.length - 1) {
         const ax1 = x + boxW + 2;
         const ax2 = x + boxW + gap - 4;
         const ay = y + boxH / 2;
-        inner += `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#38bdf8" stroke-width="2" marker-end="url(#wbTbArrow)" />`;
+        inner += `<line x1="${ax1}" y1="${ay}" x2="${ax2}" y2="${ay}" stroke="#0284c7" stroke-width="2.2" marker-end="url(#wbTbArrow)" />`;
       }
     });
 
@@ -2902,6 +2903,7 @@
     const inpEl = document.getElementById('wbPracticeInput');
     const btnEl = document.getElementById('wbPracticeSubmitBtn');
     const retryEl = document.getElementById('wbPracticeRetryBtn');
+    const numpadEl = document.getElementById('wbPracticeNumpad');
 
     if (pillEl) {
       pillEl.innerText = `Xato: ${practiceState.mistakes} / ${practiceState.maxMistakes}`;
@@ -2922,6 +2924,11 @@
 
     if (inpEl) inpEl.disabled = practiceState.locked;
     if (btnEl) btnEl.disabled = practiceState.locked;
+    if (numpadEl) {
+      Array.from(numpadEl.querySelectorAll('.wb-numpad-key')).forEach((k) => {
+        k.disabled = practiceState.locked;
+      });
+    }
     if (retryEl) {
       retryEl.classList.toggle('visible', practiceState.locked || practiceState.mistakes > 0);
     }
@@ -4681,6 +4688,7 @@
     const practiceForm = document.getElementById('wbPracticeForm');
     const practiceInput = document.getElementById('wbPracticeInput');
     const practiceRetryBtn = document.getElementById('wbPracticeRetryBtn');
+    const practiceNumpad = document.getElementById('wbPracticeNumpad');
 
     if (openPracticeBtn) {
       openPracticeBtn.onclick = () => openEndPracticePanel(false);
@@ -4708,6 +4716,22 @@
           e.preventDefault();
           checkPracticeAnswer();
         }
+      });
+    }
+    if (practiceNumpad && practiceInput) {
+      practiceNumpad.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.wb-numpad-key') : null;
+        if (!btn || practiceState.locked) return;
+        const d = btn.getAttribute('data-digit');
+        if (!d) return;
+        if (d === 'BACK') {
+          practiceInput.value = practiceInput.value.slice(0, -1);
+        } else {
+          if (d === '-' && practiceInput.value.length > 0) return;
+          if (d === '.' && practiceInput.value.includes('.')) return;
+          practiceInput.value += d;
+        }
+        try { practiceInput.focus(); } catch (err) {}
       });
     }
     if (practiceRetryBtn) {

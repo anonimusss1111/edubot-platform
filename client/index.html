@@ -1361,22 +1361,31 @@
             margin-top: 1px;
           }
 
-          /* End-of-lesson Practice & Textbook/Diagram Overlay inside #wbCanvasWrap */
+          /* End-of-lesson Practice & Textbook/Diagram Seamlessly Inside White Lined Whiteboard */
           .wb-end-practice-panel {
             position: absolute;
             inset: 0;
             z-index: 25;
-            background: rgba(15, 23, 42, 0.97);
-            backdrop-filter: blur(14px);
-            padding: 16px 18px;
+            background-color: #f8fafc;
+            background-image:
+              linear-gradient(to right, transparent 47px, rgba(239, 68, 68, 0.22) 47px, rgba(239, 68, 68, 0.22) 49px, transparent 49px),
+              repeating-linear-gradient(to bottom, transparent 0 33px, rgba(203, 213, 225, 0.42) 33px 34px);
+            padding: 18px 24px 20px 66px;
             overflow-y: auto;
             display: none;
             flex-direction: column;
-            gap: 12px;
-            color: #f8fafc;
+            gap: 14px;
+            color: #0f172a;
           }
           .wb-end-practice-panel.active {
             display: flex;
+          }
+          @media (max-width: 640px) {
+            .wb-end-practice-panel {
+              background-image: repeating-linear-gradient(to bottom, transparent 0 33px, rgba(203, 213, 225, 0.4) 33px 34px);
+              padding: 12px 14px 16px;
+              gap: 10px;
+            }
           }
           .wb-practice-top {
             display: flex;
@@ -1384,103 +1393,108 @@
             justify-content: space-between;
             gap: 10px;
             flex-wrap: wrap;
-            border-bottom: 1px solid rgba(99, 102, 241, 0.25);
+            border-bottom: 1.5px dashed rgba(148, 163, 184, 0.45);
             padding-bottom: 10px;
           }
           .wb-practice-title-wrap {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
             flex-wrap: wrap;
           }
           .wb-practice-heading {
-            font-size: 1rem;
+            font-size: 1.05rem;
             font-weight: 800;
-            color: #00ff88;
+            color: #0f172a;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
           }
           .wb-mistake-pill {
             font-size: 0.76rem;
-            font-weight: 700;
-            padding: 4px 10px;
+            font-weight: 800;
+            padding: 4px 11px;
             border-radius: 999px;
-            background: rgba(245, 158, 11, 0.16);
-            border: 1px solid rgba(245, 158, 11, 0.45);
-            color: #fbbf24;
+            background: #fef3c7;
+            border: 1.5px solid #f59e0b;
+            color: #b45309;
           }
           .wb-mistake-pill.danger {
-            background: rgba(239, 68, 68, 0.22);
-            border-color: rgba(239, 68, 68, 0.7);
-            color: #fca5a5;
+            background: #fee2e2;
+            border-color: #ef4444;
+            color: #b91c1c;
           }
           .wb-back-board-btn {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #e2e8f0;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            color: #334155;
             border-radius: 10px;
-            padding: 5px 11px;
-            font-size: 0.78rem;
-            font-weight: 600;
+            padding: 6px 13px;
+            font-size: 0.8rem;
+            font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+            transition: all 0.18s;
           }
           .wb-back-board-btn:hover {
-            background: rgba(99, 102, 241, 0.28);
-            border-color: #818cf8;
-            color: #fff;
+            background: #eef2ff;
+            border-color: #6366f1;
+            color: #4338ca;
           }
           .wb-practice-grid {
             display: grid;
-            grid-template-columns: 1.05fr 1fr;
-            gap: 14px;
+            grid-template-columns: 1.04fr 1fr;
+            gap: 16px;
             align-items: start;
           }
-          @media (max-width: 900px) {
+          @media (max-width: 920px) {
             .wb-practice-grid {
               grid-template-columns: 1fr;
             }
           }
           .wb-practice-card, .wb-textbook-card {
-            background: rgba(30, 41, 59, 0.88);
-            border: 1px solid rgba(99, 102, 241, 0.3);
-            border-radius: 14px;
-            padding: 14px;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 15px 16px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 11px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
           }
           .wb-level-tabs {
             display: flex;
-            gap: 6px;
+            gap: 7px;
             flex-wrap: wrap;
           }
           .wb-level-pill {
-            font-size: 0.74rem;
+            font-size: 0.76rem;
             font-weight: 700;
-            padding: 4px 9px;
-            border-radius: 8px;
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            color: #94a3b8;
+            padding: 5px 11px;
+            border-radius: 9px;
+            background: #f1f5f9;
+            border: 1.5px solid #e2e8f0;
+            color: #64748b;
           }
           .wb-level-pill.current {
-            background: rgba(56, 189, 248, 0.18);
-            border-color: #38bdf8;
-            color: #e0f2fe;
+            background: #e0f2fe;
+            border-color: #0284c7;
+            color: #0369a1;
           }
           .wb-level-pill.passed {
-            background: rgba(16, 185, 129, 0.2);
+            background: #dcfce7;
             border-color: #10b981;
-            color: #6ee7b7;
+            color: #047857;
           }
           .wb-practice-question {
-            font-size: 0.96rem;
+            font-size: 1rem;
             font-weight: 700;
-            line-height: 1.45;
-            color: #ffffff;
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px solid rgba(56, 189, 248, 0.25);
-            border-radius: 10px;
-            padding: 10px 12px;
+            line-height: 1.48;
+            color: #0f172a;
+            background: linear-gradient(135deg, #f0f9ff, #eff6ff);
+            border: 1.5px solid #bae6fd;
+            border-radius: 12px;
+            padding: 12px 14px;
           }
           .wb-practice-form {
             display: flex;
@@ -1490,81 +1504,126 @@
           .wb-practice-num-input {
             flex: 1;
             min-width: 0;
-            background: #0f172a;
-            border: 2px solid rgba(56, 189, 248, 0.45);
-            border-radius: 10px;
-            padding: 9px 12px;
-            color: #fff;
-            font-size: 1rem;
-            font-weight: 700;
+            background: #ffffff;
+            border: 2px solid #94a3b8;
+            border-radius: 11px;
+            padding: 10px 13px;
+            color: #0f172a;
+            font-size: 1.06rem;
+            font-weight: 800;
             outline: none;
             font-family: 'JetBrains Mono', monospace, inherit;
+            transition: all 0.18s;
+          }
+          .wb-practice-num-input::placeholder {
+            color: #94a3b8;
+            font-weight: 500;
+            font-size: 0.9rem;
           }
           .wb-practice-num-input:focus {
-            border-color: #00ff88;
-            box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.16);
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
           }
           .wb-practice-num-input:disabled {
-            opacity: 0.6;
+            background: #f1f5f9;
+            opacity: 0.72;
             cursor: not-allowed;
           }
           .wb-practice-check-btn {
-            background: linear-gradient(135deg, #10b981, #059669);
+            background: linear-gradient(135deg, #059669, #0284c7);
             border: none;
-            border-radius: 10px;
-            padding: 10px 14px;
-            color: #fff;
-            font-size: 0.86rem;
-            font-weight: 700;
+            border-radius: 11px;
+            padding: 11px 17px;
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 800;
             cursor: pointer;
             flex-shrink: 0;
-            transition: transform 0.15s;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+            transition: transform 0.15s, box-shadow 0.15s;
           }
           .wb-practice-check-btn:hover:not(:disabled) {
             transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
           }
           .wb-practice-check-btn:disabled {
             opacity: 0.5;
             cursor: not-allowed;
           }
+          .wb-numpad-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+          }
+          .wb-numpad-key {
+            flex: 1 1 30px;
+            min-width: 28px;
+            height: 32px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            color: #0f172a;
+            font-size: 0.88rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.12s;
+          }
+          .wb-numpad-key:hover:not(:disabled) {
+            background: #e0f2fe;
+            border-color: #0284c7;
+            color: #0369a1;
+          }
+          .wb-numpad-key.erase {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #dc2626;
+          }
+          .wb-numpad-key:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+          }
           .wb-practice-rule-note {
-            font-size: 0.74rem;
-            color: #94a3b8;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
           }
           .wb-practice-feedback {
-            font-size: 0.84rem;
+            font-size: 0.86rem;
             font-weight: 700;
-            padding: 8px 11px;
+            padding: 9px 12px;
             border-radius: 10px;
             display: none;
-            line-height: 1.35;
+            line-height: 1.38;
           }
           .wb-practice-feedback.error {
             display: block;
-            background: rgba(239, 68, 68, 0.18);
-            border: 1px solid rgba(239, 68, 68, 0.65);
-            color: #fecaca;
+            background: #fef2f2;
+            border: 1.5px solid #ef4444;
+            color: #b91c1c;
           }
           .wb-practice-feedback.success {
             display: block;
-            background: rgba(16, 185, 129, 0.18);
-            border: 1px solid rgba(16, 185, 129, 0.65);
-            color: #a7f3d0;
+            background: #ecfdf5;
+            border: 1.5px solid #10b981;
+            color: #047857;
           }
           .wb-practice-feedback.warn {
             display: block;
-            background: rgba(245, 158, 11, 0.16);
-            border: 1px solid rgba(245, 158, 11, 0.55);
-            color: #fde68a;
+            background: #fffbeb;
+            border: 1.5px solid #f59e0b;
+            color: #b45309;
           }
           .wb-practice-retry-btn {
             align-self: flex-start;
-            background: rgba(99, 102, 241, 0.22);
-            border: 1px solid rgba(99, 102, 241, 0.5);
-            color: #c7d2fe;
+            background: #eef2ff;
+            border: 1.5px solid #6366f1;
+            color: #4338ca;
             border-radius: 9px;
-            padding: 6px 12px;
-            font-size: 0.8rem;
+            padding: 7px 14px;
+            font-size: 0.82rem;
             font-weight: 700;
             cursor: pointer;
             display: none;
@@ -1573,35 +1632,48 @@
             display: inline-block;
           }
           .wb-tb-section-title {
-            font-size: 0.88rem;
+            font-size: 0.92rem;
             font-weight: 800;
-            color: #38bdf8;
+            color: #4f46e5;
+            display: flex;
+            align-items: center;
+            gap: 6px;
           }
           .wb-tb-box {
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid #3b82f6;
             border-radius: 10px;
-            padding: 9px 11px;
-            font-size: 0.81rem;
-            line-height: 1.45;
-            color: #e2e8f0;
+            padding: 10px 12px;
+            font-size: 0.82rem;
+            line-height: 1.48;
+            color: #1e293b;
+          }
+          .wb-tb-box.theorem {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            border-left-color: #10b981;
           }
           .wb-tb-box strong {
-            color: #00ff88;
+            color: #1d4ed8;
             display: block;
             margin-bottom: 3px;
-            font-size: 0.78rem;
+            font-size: 0.79rem;
+          }
+          .wb-tb-box.theorem strong {
+            color: #047857;
           }
           .wb-tb-diagram-wrap {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid rgba(56, 189, 248, 0.28);
-            border-radius: 10px;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
             padding: 10px;
             overflow-x: auto;
           }
           .wb-tb-diagram-hint {
-            font-size: 0.74rem;
-            color: #94a3b8;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
             margin-top: 6px;
           }
           .wb-open-practice-pill {
@@ -1783,11 +1855,11 @@
             <div class="wb-canvas-container" id="wbCanvasWrap">
               <canvas id="whiteboardCanvas"></canvas>
 
-              <!-- End-of-Lesson Interactive Self-Solve + Textbook & Diagram Panel -->
+              <!-- End-of-Lesson Interactive Self-Solve + Textbook & Diagram Panel Inside White Board -->
               <div class="wb-end-practice-panel" id="wbEndPracticePanel" aria-live="polite">
                 <div class="wb-practice-top">
                   <div class="wb-practice-title-wrap">
-                    <span class="wb-practice-heading">✍️ Endi o'zingiz yeching (Faqat raqam!)</span>
+                    <span class="wb-practice-heading">📐 O'zingiz yechib ko'ring (Faqat raqam!)</span>
                     <span class="wb-mistake-pill" id="wbPracticeMistakePill">Xato: 0 / 1</span>
                   </div>
                   <button type="button" class="wb-back-board-btn" id="wbBackToBoardBtn">← Doskaga qaytish</button>
@@ -1809,11 +1881,26 @@
                         type="text"
                         inputmode="decimal"
                         autocomplete="off"
-                        placeholder="Faqat raqam kiriting (masalan: 15)"
+                        placeholder="Faqat raqam yozing (masalan: 15)"
                       />
-                      <button type="submit" class="wb-practice-check-btn" id="wbPracticeSubmitBtn">Tekshirish</button>
+                      <button type="submit" class="wb-practice-check-btn" id="wbPracticeSubmitBtn">Tekshirish ✓</button>
                     </form>
-                    <div class="wb-practice-rule-note">Qoida: faqat raqam yozing (harf mumkin emas). 1 ta xato hisoblanadi va yordam berilmaydi.</div>
+                    <div class="wb-numpad-row" id="wbPracticeNumpad" aria-label="Raqamlar paneli">
+                      <button type="button" class="wb-numpad-key" data-digit="1">1</button>
+                      <button type="button" class="wb-numpad-key" data-digit="2">2</button>
+                      <button type="button" class="wb-numpad-key" data-digit="3">3</button>
+                      <button type="button" class="wb-numpad-key" data-digit="4">4</button>
+                      <button type="button" class="wb-numpad-key" data-digit="5">5</button>
+                      <button type="button" class="wb-numpad-key" data-digit="6">6</button>
+                      <button type="button" class="wb-numpad-key" data-digit="7">7</button>
+                      <button type="button" class="wb-numpad-key" data-digit="8">8</button>
+                      <button type="button" class="wb-numpad-key" data-digit="9">9</button>
+                      <button type="button" class="wb-numpad-key" data-digit="0">0</button>
+                      <button type="button" class="wb-numpad-key" data-digit=".">.</button>
+                      <button type="button" class="wb-numpad-key" data-digit="-">-</button>
+                      <button type="button" class="wb-numpad-key erase" data-digit="BACK" title="O'chirish">⌫</button>
+                    </div>
+                    <div class="wb-practice-rule-note">Qoida: faqat raqam kiriting (harf mumkin emas). 1 ta xato hisoblanadi va boshqa yordam berilmaydi.</div>
                     <div class="wb-practice-feedback" id="wbPracticeFeedback"></div>
                     <button type="button" class="wb-practice-retry-btn" id="wbPracticeRetryBtn">🔄 Boshidan yechish</button>
                   </div>
@@ -1825,7 +1912,7 @@
                       <strong>📖 Ta'rif (Maktab darsligidan):</strong>
                       <span id="wbTextbookDef">...</span>
                     </div>
-                    <div class="wb-tb-box">
+                    <div class="wb-tb-box theorem">
                       <strong>📐 Teorema va asosiy qoida:</strong>
                       <span id="wbTextbookTheorem">...</span>
                     </div>
@@ -2273,8 +2360,8 @@
 <script src="js/deutsch_data.js?v=20261126_katak_doska_v1"></script>
 <script src="js/deutsch_module.js?v=20261126_katak_doska_v1"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261201_py_pro9"></script>
-<script src="js/whiteboard_tutor.js?v=20261201_py_pro9"></script>
+<script src="js/app.js?v=20261201_py_pro10"></script>
+<script src="js/whiteboard_tutor.js?v=20261201_py_pro10"></script>
 
 
 <!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->
