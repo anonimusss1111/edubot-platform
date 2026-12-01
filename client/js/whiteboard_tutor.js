@@ -441,95 +441,135 @@
   // ===== DYNAMIC GERMAN TOPIC LESSON BUILDER (100% TEXTBOOK STRICT) =====
   function getGermanTopicLesson(query) {
     if (!query) return null;
-    const cleanQ = query.toLowerCase().trim();
+    const cleanQ = query.trim();
+    const lowQ = cleanQ.toLowerCase();
 
-    // Check DEUTSCH_LEVELS from global/window
     const levels = (typeof window !== 'undefined' && window.DEUTSCH_LEVELS) ? window.DEUTSCH_LEVELS : (typeof DEUTSCH_LEVELS !== 'undefined' ? DEUTSCH_LEVELS : null);
     if (!levels) return null;
 
     let matched = null;
     let matchedLvl = 'A1';
 
-    for (const lvl of ['A1', 'A2', 'B1', 'B2']) {
-      if (!levels[lvl] || !levels[lvl].topics) continue;
-      for (const t of levels[lvl].topics) {
-        const tTitle = (t.title || '').toLowerCase();
-        const tUz = (t.titleUz || '').toLowerCase();
-        if (cleanQ === tTitle || cleanQ.includes(tTitle) || tTitle.includes(cleanQ) || (tUz && (cleanQ.includes(tUz) || tUz.includes(cleanQ)))) {
-          matched = t;
-          matchedLvl = lvl;
-          break;
+    // Exact level::id key from Deutsch AI Lehrer ("DEUTSCH::A2::12")
+    const exactMatch = cleanQ.match(/^DEUTSCH::(A1|A2|B1|B2)::(\d+)$/i);
+    if (exactMatch) {
+      matchedLvl = exactMatch[1].toUpperCase();
+      const targetId = parseInt(exactMatch[2], 10);
+      matched = ((levels[matchedLvl] && levels[matchedLvl].topics) || []).find((t) => t.id === targetId) || null;
+    }
+
+    if (!matched) {
+      for (const lvl of ['A1', 'A2', 'B1', 'B2']) {
+        if (!levels[lvl] || !levels[lvl].topics) continue;
+        for (const t of levels[lvl].topics) {
+          const tTitle = (t.title || '').toLowerCase();
+          const tUz = (t.titleUz || '').toLowerCase();
+          if (lowQ === tTitle || lowQ.includes(tTitle) || (lowQ.length >= 6 && tTitle.includes(lowQ)) || (tUz && lowQ.includes(tUz))) {
+            matched = t;
+            matchedLvl = lvl;
+            break;
+          }
         }
+        if (matched) break;
       }
-      if (matched) break;
     }
 
     if (!matched) return null;
 
-    // If it's Der einfache Satz, return preset directly
-    if (matched.id === 1 && matchedLvl === 'A1') {
-      return PRESET_LESSONS.der_einfache_satz;
-    }
-
     const b = matched.boardData || {};
     const rules = b.ruleSections || [];
+    const sr = matched.saidovRef || {};
+    const rows = b.tableRows || [];
     const steps = [];
 
     if (rules.length > 0) {
       rules.forEach((r, i) => {
         const cards = [];
-        if (r.formula) {
-          cards.push({ title: "Qoida va Formula:", text: r.formula });
-        } else if (r.explanation) {
-          cards.push({ title: "Asosiy Qoida:", text: r.explanation });
-        }
-        if (r.examples && r.examples.length > 0) {
-          r.examples.forEach((ex, exI) => {
-            cards.push({
-              title: `Darslikdagi misol ${exI + 1}:`,
-              text: `«${ex.de}» — ${ex.uz}`
-            });
-          });
-        }
-        let sp = `Salom! ${matched.title} mavzusi bo'yicha ${r.title} qoidasi bilan tanishamiz. `;
-        if (r.explanation) sp += r.explanation + ' ';
+        if (r.formula) cards.push({ title: '🔑 Qoida / Formula:', text: r.formula });
+        if (r.explanation) cards.push({ title: '📖 Sodda izoh (S. Saidov):', text: r.explanation });
+        (r.examples || []).forEach((ex, exI) => {
+          cards.push({ title: `🇩🇪 Misol ${exI + 1}:`, text: `«${ex.de}» — ${ex.uz}` });
+        });
+        let sp = `${i === 0 ? `Assalomu alaykum! Hozir faqat «${matched.title}» (${matched.titleUz}) mavzusini sodda ko'ramiz. ` : ''}${r.title}. ${r.explanation || ''} `;
         if (r.examples && r.examples[0]) {
-          sp += `Darslikdagi misol: ${r.examples[0].de}. O'zbekcha ma'nosi: ${r.examples[0].uz}.`;
+          sp += `Misol: ${r.examples[0].de} — o'zbekchasi: ${r.examples[0].uz}.`;
         }
         steps.push({
           step: i + 1,
-          totalSteps: rules.length,
+          totalSteps: 1,
           stepTitle: `${i + 1}-qadam: ${r.title.replace(/^[0-9]+\.\s*/, '')}`,
-          speech: sp,
-          subtitle: r.formula || r.explanation || matched.titleUz,
+          speech: sp.trim(),
+          subtitle: r.formula || matched.titleUz,
           boardType: 'concept',
-          conceptCards: cards
+          conceptCards: cards.slice(0, 5)
         });
-      });
-    } else if (b.tableRows && b.tableRows.length > 0) {
-      const cards = b.tableRows.slice(0, 3).map((row, idx) => ({
-        title: `Darslikdagi misol ${idx + 1}:`,
-        text: `«${row[1] || row[0]}» — ${row[row.length - 1]}`
-      }));
-      steps.push({
-        step: 1,
-        totalSteps: 1,
-        stepTitle: `1-qadam: ${matched.title} qoidalari va misollari`,
-        speech: `${matched.title} mavzusi bo'yicha darslikdagi asosiy qoidalar va misollar bilan tanishamiz.`,
-        subtitle: matched.titleUz || matched.title,
-        boardType: 'concept',
-        conceptCards: cards
       });
     }
 
-    if (steps.length === 0) return null;
+    if (rows.length > 0) {
+      const tableCards = rows.slice(0, 4).map((row, idx) => ({
+        title: `${idx + 1}. ${row[0] || 'Qoida'}`,
+        text: row.slice(1).filter(Boolean).join('  →  ')
+      }));
+      steps.push({
+        step: steps.length + 1,
+        totalSteps: 1,
+        stepTitle: `${steps.length + 1}-qadam: Jadval va amaliy xulosa`,
+        speech: `Endi «${matched.title}» mavzusining S. Saidov jadvalidagi asosiy shakllarini mustahkamlaymiz. ${sr.summary || ''}`.trim(),
+        subtitle: sr.summary || matched.titleUz,
+        boardType: 'concept',
+        conceptCards: tableCards
+      });
+    }
+
+    if (!steps.length) return null;
+
+    const ex = matched.exercises || {};
+    const tb = {
+      title: `S. Saidov (${sr.section || matchedLvl}) — ${matched.title}`,
+      definition: sr.summary || matched.titleUz,
+      theorem: (rules[0] && rules[0].formula) || (rules[0] && rules[0].explanation) || matched.titleUz,
+      diagramNodes: [
+        { label: 'Mavzu', value: matched.title.slice(0, 22) },
+        { label: 'Asosiy qoida', value: ((rules[0] && rules[0].formula) || matched.titleUz).slice(0, 22) },
+        { label: 'Namuna', value: ((rules[0] && rules[0].examples && rules[0].examples[0] && rules[0].examples[0].de) || matched.title).slice(0, 22) }
+      ],
+      diagramHint: `S. Saidov darsligi: ${sr.summary || matched.titleUz}`
+    };
+
+    const topicPractice = [
+      {
+        level: 'oson',
+        levelLabel: 'Oson',
+        question: `«${matched.title}» mavzusi jadvalida nechta asosiy namuna qatori berilgan? (Jadvaldan sanang: ${rows.length})`,
+        answer: String(Math.max(1, rows.length))
+      },
+      {
+        level: 'ortacha',
+        levelLabel: "O'rtacha",
+        question: `«${matched.title}» bo'yicha S. Saidov bo'limida nechta asosiy qoida bloki bor?`,
+        answer: String(Math.max(1, rules.length))
+      },
+      {
+        level: 'qiyin',
+        levelLabel: 'Sal qiyinroq',
+        question: (ex.puzzle && ex.puzzle.target)
+          ? `Mavzu misolidagi «${ex.puzzle.target}» gapida nechta so'z qatnashgan?`
+          : `Ushbu dars lug'atida nechta asosiy so'z berilgan?`,
+        answer: (ex.puzzle && ex.puzzle.target)
+          ? String(ex.puzzle.target.trim().split(/\s+/).length)
+          : String((matched.vocabulary && matched.vocabulary.length) || 5)
+      }
+    ];
 
     return {
       id: `deutsch_${matchedLvl}_${matched.id}`,
       topic: matched.title,
-      title: `Nemis tili: ${matched.title} (${matched.titleUz})`,
-      subject: `Nemis tili (${matchedLvl})`,
+      title: `Nemis tili (${matchedLvl}): ${matched.title}`,
+      subject: `S. Saidov • ${sr.section || matchedLvl}`,
       boardType: 'concept',
+      textbook: tb,
+      practice: topicPractice,
       steps: steps.map((s, idx) => ({ ...s, step: idx + 1, totalSteps: steps.length }))
     };
   }
