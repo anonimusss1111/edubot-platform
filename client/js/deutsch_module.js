@@ -156,22 +156,86 @@ function renderDeutschHub(container) {
     };
   });
 
+function deLangCode() {
+  const l = (typeof currentLang !== 'undefined' ? currentLang : localStorage.getItem('edubot_lang')) || 'uz';
+  return ['uz', 'en', 'de'].includes(l) ? l : 'uz';
+}
+
+function deUi() {
+  const l = deLangCode();
+  const dict = {
+    uz: {
+      backCourses: '← Barcha Kurslar',
+      backLevels: '← Darajalar ro‘yxati',
+      savedWords: "Qiyin so'zlar",
+      result: 'Natija',
+      savedHeader: "⭐ Takrorlash uchun saqlangan so'zlar",
+      noSaved: "Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida ⭐ tugmasini bosing.",
+      liveVoiceTitle: '🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)',
+      freeChat: '💬 Erkin Suhbat',
+      lessonsWord: 'dars',
+      openTopics: 'Mavzularni ochish',
+      liveTopicBtn: 'telc Sprechen & Jonli Chat →',
+      topicsDone: 'ta mavzu • Tugallandi:',
+      searchTopic: 'Mavzuni qidirish...',
+      donePill: '✓ Tugallangan',
+      openBtn: 'Ochish →'
+    },
+    en: {
+      backCourses: '← All Courses',
+      backLevels: '← Levels Overview',
+      savedWords: 'Saved Words',
+      result: 'Progress',
+      savedHeader: '⭐ Saved Words for Review',
+      noSaved: 'No saved words yet. Tap ⭐ inside any lesson vocabulary card.',
+      liveVoiceTitle: '🎙️ Live German AI Conversation (telc A1–B2)',
+      freeChat: '💬 Free Talk',
+      lessonsWord: 'lessons',
+      openTopics: 'Open Topics',
+      liveTopicBtn: 'telc Speaking & Live Chat →',
+      topicsDone: 'topics • Completed:',
+      searchTopic: 'Search topics...',
+      donePill: '✓ Done',
+      openBtn: 'Open →'
+    },
+    de: {
+      backCourses: '← Alle Kurse',
+      backLevels: '← Stufenübersicht',
+      savedWords: 'Merkliste',
+      result: 'Fortschritt',
+      savedHeader: '⭐ Gespeicherte Wörter zum Wiederholen',
+      noSaved: 'Noch keine Wörter gespeichert. Tippe bei Vokabeln auf ⭐.',
+      liveVoiceTitle: '🎙️ Live Deutsch-Gespräch mit KI (telc A1–B2)',
+      freeChat: '💬 Freies Gespräch',
+      lessonsWord: 'Lektionen',
+      openTopics: 'Themen öffnen',
+      liveTopicBtn: 'telc Sprechen & Live-Chat →',
+      topicsDone: 'Themen • Abgeschlossen:',
+      searchTopic: 'Thema suchen...',
+      donePill: '✓ Erledigt',
+      openBtn: 'Öffnen →'
+    }
+  };
+  return dict[l] || dict.uz;
+}
+
   const overallPct = totalTopicsAll ? Math.round((totalDoneAll / totalTopicsAll) * 100) : 0;
   const savedWords = getSavedDeutschWords();
+  const ui = deUi();
 
   container.innerHTML = `
     <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <button class="daxshat-back-btn" onclick="backToCourses()">← Barcha Kurslar</button>
+      <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
       <button class="deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;">
-        ⭐ Qiyin so'zlar (${savedWords.length})
+        ⭐ ${ui.savedWords} (${savedWords.length})
       </button>
     </div>
 
-    <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
+    <div class="deutsch-pro-hub-head" style="padding:14px 18px;" data-hub="deutsch">
       <h1 class="deutsch-pro-hub-title" style="margin:0;">Deutsch AI Lehrer</h1>
       <div style="min-width:190px;">
         <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;margin-bottom:4px;">
-          <span>Natija</span>
+          <span>${ui.result}</span>
           <span style="color:#0284c7;">${totalDoneAll} / ${totalTopicsAll} (${overallPct}%)</span>
         </div>
         <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
@@ -182,20 +246,20 @@ function renderDeutschHub(container) {
 
     <div id="deutschSavedWordsBox" style="display:none;background:#ffffff;border:1.5px solid #fcd34d;border-radius:14px;padding:14px 16px;margin-bottom:16px;color:#0f172a;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="color:#b45309;">⭐ Takrorlash uchun saqlangan so'zlar</strong>
+        <strong style="color:#b45309;">${ui.savedHeader}</strong>
         <button onclick="document.getElementById('deutschSavedWordsBox').style.display='none'" style="background:none;border:none;font-weight:800;cursor:pointer;">✕</button>
       </div>
       <div id="deutschSavedWordsList"></div>
     </div>
 
     <div class="telc-hub-hero" style="padding:14px 18px;">
-      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:var(--de-text);">🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)</h2>
+      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:var(--de-text);">${ui.liveVoiceTitle}</h2>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
         <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1</button>
         <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2</button>
         <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1</button>
         <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2</button>
-        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab">💬 Erkin Suhbat</button>
+        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab">${ui.freeChat}</button>
       </div>
     </div>
 
@@ -214,14 +278,14 @@ function renderDeutschHub(container) {
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:5px;color:var(--de-muted);">
-                <span>${stat.done} / ${stat.total} dars</span>
+                <span>${stat.done} / ${stat.total} ${ui.lessonsWord}</span>
                 <span style="color:${lData.color};font-weight:900;">${stat.pct}%</span>
               </div>
               <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:10px;">
                 <div style="width:${stat.pct}%;height:100%;background:${lData.color};"></div>
               </div>
               <button style="width:100%;padding:9px;border:none;border-radius:10px;background:${lData.color};color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;" onclick="event.stopPropagation();renderDeutschTopics('${lvl}')">
-                Mavzularni ochish (${stat.total} ta) →
+                ${ui.openTopics} (${stat.total}) →
               </button>
             </div>
           </div>
@@ -240,8 +304,9 @@ function toggleSavedWordsModal() {
   if (!open) return;
 
   const list = getSavedDeutschWords();
+  const ui = deUi();
   if (!list.length) {
-    listEl.innerHTML = `<div style="font-size:0.84rem;color:#64748b;">Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida ⭐ tugmasini bosing.</div>`;
+    listEl.innerHTML = `<div style="font-size:0.84rem;color:#64748b;">${ui.noSaved}</div>`;
     return;
   }
   listEl.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">
@@ -284,24 +349,25 @@ function renderDeutschTopics(level) {
 
   const lData = DEUTSCH_LEVELS[curDeutschLevel];
   if (!lData) return;
+  const ui = deUi();
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
   const topics = lData.topics || [];
   const doneCnt = topics.filter((t) => dp[`${curDeutschLevel}_${t.id}`] && dp[`${curDeutschLevel}_${t.id}`].passed).length;
 
   det.innerHTML = `
     <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <button class="daxshat-back-btn" onclick="renderDeutschHub(document.getElementById('courseDetail'))">← Darajalar ro'yxati</button>
+      <button class="daxshat-back-btn" onclick="renderDeutschHub(document.getElementById('courseDetail'))">${ui.backLevels}</button>
       <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;box-shadow:0 4px 12px rgba(2,132,199,0.22);">
-        🎙️ ${curDeutschLevel} telc Sprechen & Jonli Chat →
+        🎙️ ${curDeutschLevel} ${ui.liveTopicBtn}
       </button>
     </div>
 
     <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
       <div>
         <h2 style="margin:0 0 3px;font-size:1.2rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h2>
-        <div style="font-size:0.82rem;color:#475569;font-weight:600;">${topics.length} ta mavzu (S. Saidov) • Tugallandi: <strong style="color:${lData.color};">${doneCnt} ta</strong></div>
+        <div style="font-size:0.82rem;color:#475569;font-weight:600;">${topics.length} ${ui.topicsDone} <strong style="color:${lData.color};">${doneCnt}</strong></div>
       </div>
-      <input type="text" id="deutschTopicSearch" placeholder="Mavzuni qidirish..."
+      <input type="text" id="deutschTopicSearch" placeholder="${ui.searchTopic}"
              oninput="filterDeutschTopics(this.value)"
              style="min-width:220px;flex:1;max-width:320px;padding:9px 13px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:0.84rem;outline:none;" />
     </div>
@@ -319,14 +385,14 @@ function renderDeutschTopics(level) {
               <div style="min-width:0;">
                 <div style="font-weight:900;font-size:0.94rem;color:#0f172a;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span>${t.id}. ${escDe(t.title)}</span>
-                  ${isDone ? '<span style="font-size:0.7rem;background:#dcfce7;color:#047857;padding:2px 7px;border-radius:999px;font-weight:800;">✓ Tugallangan</span>' : ''}
+                  ${isDone ? `<span style="font-size:0.7rem;background:#dcfce7;color:#047857;padding:2px 7px;border-radius:999px;font-weight:800;">${ui.donePill}</span>` : ''}
                 </div>
                 <div style="font-size:0.8rem;color:#475569;margin-top:2px;">${escDe(t.titleUz)}</div>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               <span style="font-size:0.74rem;font-weight:800;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:8px;">+${t.xp} XP</span>
-              <button style="padding:7px 12px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">Ochish →</button>
+              <button style="padding:7px 12px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">${ui.openBtn}</button>
             </div>
           </div>
         `;

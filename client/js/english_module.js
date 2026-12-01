@@ -1,0 +1,667 @@
+// ==========================================================================
+// ENGLISH AI TEACHER PRO — CEFR A1–B2 + IELTS SPEAKING & LIVE VOICE AI
+// ==========================================================================
+
+const ENGLISH_LEVEL_ICONS = {
+  A1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
+  A2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+  B1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+  B2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+};
+
+let curEnglishLevel = 'A1';
+let curEnglishTopicId = 1;
+let curEnglishStage = 1;
+let curEnFlashIdx = 0;
+let curEnFlashFlipped = false;
+let curEnQuizState = {};
+let curEnAudioEl = null;
+
+function enLangCode() {
+  const l = (typeof currentLang !== 'undefined' ? currentLang : localStorage.getItem('edubot_lang')) || 'uz';
+  return ['uz', 'en', 'de'].includes(l) ? l : 'uz';
+}
+
+function enUi() {
+  const l = enLangCode();
+  const dict = {
+    uz: {
+      backCourses: '← Barcha Kurslar',
+      backLevels: '← Darajalar ro‘yxati',
+      backTopics: '← Mavzular',
+      subtitle: 'CEFR A1–B2 grammatika, IELTS Speaking Part 1–3, jonli lug‘at va real ovozli suhbat.',
+      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
+      overall: 'Umumiy natija',
+      topicsWord: 'ta mavzu',
+      doneWord: 'Tugallangan',
+      donePill: '✓ Tugallandi',
+      openLevel: 'Mavzularni ochish',
+      openBtn: 'Ochish →',
+      searchPlaceholder: 'Mavzuni qidirish...',
+      stageLabel: 'bosqich',
+      voiceBadge: 'REAL OVOZLI AI CHAT',
+      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
+      voiceTitle: 'Jonli Inglizcha AI Suhbatdosh & IELTS',
+      voiceDesc: 'Emma va Brian bilan haqiqiy odamdek jonli ovozda gaplashing: A1 oson suhbat, IELTS Speaking Part 1–3, xatolarni tushuntirish va real baholash!',
+      freeChat: 'Erkin Suhbat',
+      ieltsBtn: 'IELTS Part 1–3',
+      s1: '1. Qoida & AI Doska',
+      s2: '2. Lug‘at (Flashcard)',
+      s3: '3. Mavzu Testi',
+      s4: '4. Jonli Speaking →',
+      formulaLabel: 'Oltin Formula',
+      ruleLabel: 'Qoida va tushuntirish',
+      aiDoskaBtn: 'AI Doskada tushuntir',
+      tableLabel: 'Misollar va Taqqoslash',
+      listen: 'Tinglash',
+      slow: 'Sekin',
+      cardTap: 'Tarjima va misolni ko‘rish uchun kartani bosing',
+      prev: '← Oldingi',
+      next: 'Keyingi →',
+      nextStage: 'Keyingi bosqich →',
+      quizTitle: 'Mavzu bo‘yicha qisqa test',
+      quizCorrect: 'To‘g‘ri!',
+      quizWrong: 'Noto‘g‘ri — maslahatga qarang:',
+      completeBtn: 'Darsni yakunlash (+XP)',
+      completedMsg: 'Ajoyib! Mavzu muvaffaqiyatli yakunlandi va XP qo‘shildi!',
+      nextTopicBtn: 'Keyingi mavzu →'
+    },
+    en: {
+      backCourses: '← All Courses',
+      backLevels: '← Level Overview',
+      backTopics: '← Topics',
+      subtitle: 'CEFR A1–B2 grammar, IELTS Speaking Part 1–3, interactive vocabulary & real-time voice conversation.',
+      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
+      overall: 'Overall Progress',
+      topicsWord: 'topics',
+      doneWord: 'Completed',
+      donePill: '✓ Done',
+      openLevel: 'Explore topics',
+      openBtn: 'Open →',
+      searchPlaceholder: 'Search topics...',
+      stageLabel: 'Level',
+      voiceBadge: 'REAL-TIME VOICE AI',
+      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
+      voiceTitle: 'Live English Voice Partner & IELTS Coach',
+      voiceDesc: 'Talk naturally with Emma & Brian like a real human coach: easy A1 chat, IELTS Part 1–3 practice, gentle grammar feedback & instant band evaluation!',
+      freeChat: 'Free Talk',
+      ieltsBtn: 'IELTS Part 1–3',
+      s1: '1. Rule & AI Board',
+      s2: '2. Flashcards',
+      s3: '3. Quick Quiz',
+      s4: '4. Live Speaking →',
+      formulaLabel: 'Key Structure',
+      ruleLabel: 'Grammar Explanation',
+      aiDoskaBtn: 'Explain on AI Board',
+      tableLabel: 'Examples & Comparison',
+      listen: 'Listen',
+      slow: 'Slow',
+      cardTap: 'Tap card to flip for meaning & example',
+      prev: '← Previous',
+      next: 'Next →',
+      nextStage: 'Next stage →',
+      quizTitle: 'Topic Check Quiz',
+      quizCorrect: 'Correct!',
+      quizWrong: 'Not quite — check the hint:',
+      completeBtn: 'Complete Lesson (+XP)',
+      completedMsg: 'Awesome! Lesson completed and XP awarded!',
+      nextTopicBtn: 'Next Topic →'
+    },
+    de: {
+      backCourses: '← Alle Kurse',
+      backLevels: '← Stufenübersicht',
+      backTopics: '← Themen',
+      subtitle: 'CEFR A1–B2 Grammatik, IELTS Speaking Teil 1–3, interaktiver Wortschatz & echte Sprach-KI.',
+      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
+      overall: 'Gesamtfortschritt',
+      topicsWord: 'Themen',
+      doneWord: 'Abgeschlossen',
+      donePill: '✓ Erledigt',
+      openLevel: 'Themen öffnen',
+      openBtn: 'Öffnen →',
+      searchPlaceholder: 'Thema suchen...',
+      stageLabel: 'Stufe',
+      voiceBadge: 'ECHTE SPRACH-KI',
+      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
+      voiceTitle: 'Live Englisch-Gesprächspartner & IELTS-Trainer',
+      voiceDesc: 'Sprich mit Emma & Brian wie mit echten Menschen: einfaches A1-Gespräch, IELTS Teil 1–3 Training, verständliche Korrekturen & Live-Bewertung!',
+      freeChat: 'Freies Gespräch',
+      ieltsBtn: 'IELTS Part 1–3',
+      s1: '1. Regel & KI-Tafel',
+      s2: '2. Lernkarten',
+      s3: '3. Kurztest',
+      s4: '4. Live-Gespräch →',
+      formulaLabel: 'Schlüsselstruktur',
+      ruleLabel: 'Grammatik-Erklärung',
+      aiDoskaBtn: 'Auf KI-Tafel erklären',
+      tableLabel: 'Beispiele & Vergleich',
+      listen: 'Anhören',
+      slow: 'Langsam',
+      cardTap: 'Karte antippen für Bedeutung & Beispiel',
+      prev: '← Zurück',
+      next: 'Weiter →',
+      nextStage: 'Nächster Schritt →',
+      quizTitle: 'Kurzer Thementest',
+      quizCorrect: 'Richtig!',
+      quizWrong: 'Nicht ganz — siehe Tipp:',
+      completeBtn: 'Lektion abschließen (+XP)',
+      completedMsg: 'Super! Lektion abgeschlossen und XP gutgeschrieben!',
+      nextTopicBtn: 'Nächstes Thema →'
+    }
+  };
+  return dict[l] || dict.uz;
+}
+
+function escEn(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function getEnglishProgress() {
+  try {
+    return JSON.parse(localStorage.getItem('edubot_english_progress') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveEnglishProgress(dp) {
+  try {
+    localStorage.setItem('edubot_english_progress', JSON.stringify(dp));
+  } catch (e) {}
+}
+
+function getCurrentEnglishTopic() {
+  const lData = typeof ENGLISH_LEVELS !== 'undefined' ? ENGLISH_LEVELS[curEnglishLevel] : null;
+  if (!lData || !Array.isArray(lData.topics)) return null;
+  return lData.topics.find((t) => t.id === curEnglishTopicId) || lData.topics[0] || null;
+}
+
+function stopEnglishSpeech() {
+  if (typeof window !== 'undefined' && window.stopWhiteboardSpeech) {
+    try { window.stopWhiteboardSpeech(); } catch (e) {}
+  }
+  if (typeof stopTelcAudio === 'function') {
+    try { stopTelcAudio(); } catch (e) {}
+  }
+  if (typeof stopTelcMic === 'function') {
+    try { stopTelcMic(true); } catch (e) {}
+  }
+  if (curEnAudioEl) {
+    try {
+      curEnAudioEl.pause();
+      curEnAudioEl.src = '';
+    } catch (e) {}
+    curEnAudioEl = null;
+  }
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+}
+
+function speakEnglishWord(text, isSlow = false) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  if (curEnAudioEl) {
+    try { curEnAudioEl.pause(); curEnAudioEl.src = ''; } catch (e) {}
+    curEnAudioEl = null;
+  }
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  const rate = isSlow ? '-25%' : '+0%';
+  fetch(`/api/ai/tts?voice=en-GB-SoniaNeural&rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(clean)}`)
+    .then(r => {
+      if (!r.ok) throw new Error('TTS HTTP ' + r.status);
+      return r.blob();
+    })
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      curEnAudioEl = audio;
+      audio.onended = () => { try { URL.revokeObjectURL(url); } catch (e) {} };
+      audio.play().catch(() => {});
+    })
+    .catch(() => {
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'en-GB';
+        u.rate = isSlow ? 0.78 : 0.96;
+        window.speechSynthesis.speak(u);
+      }
+    });
+}
+
+function openEnglishVoiceStudio(level = 'A1', partId = 'teil1') {
+  if (typeof openLanguageVoiceStudio === 'function') {
+    openLanguageVoiceStudio('en', level, partId);
+  }
+}
+
+// ===== 1. ENGLISH HUB =====
+function renderEnglishHub(container) {
+  const det = container || document.getElementById('courseDetail');
+  if (!det || typeof ENGLISH_LEVELS === 'undefined') return;
+  stopEnglishSpeech();
+  det.scrollTop = 0;
+
+  const ui = enUi();
+  const dp = getEnglishProgress();
+  const levels = ['A1', 'A2', 'B1', 'B2'];
+  let totalTopics = 0;
+  let totalDone = 0;
+  levels.forEach((lv) => {
+    const arr = (ENGLISH_LEVELS[lv] && ENGLISH_LEVELS[lv].topics) || [];
+    totalTopics += arr.length;
+    arr.forEach((t) => {
+      if (dp[`${lv}_${t.id}`] && dp[`${lv}_${t.id}`].passed) totalDone++;
+    });
+  });
+  const totalPct = totalTopics ? Math.round((totalDone / totalTopics) * 100) : 0;
+
+  det.innerHTML = `
+    <div class="deutsch-hub-wrap" data-hub="english" style="animation:fadeIn .25s ease;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
+      </div>
+
+      <div class="deutsch-pro-hub-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:0.86rem;">EN</span>
+            <h2 style="margin:0;font-size:1.35rem;font-weight:900;">English AI Teacher</h2>
+            <span class="deutsch-hub-pill">${ui.badgeLessons}</span>
+          </div>
+          <p class="deutsch-hub-subtitle">${ui.subtitle}</p>
+        </div>
+        <div class="deutsch-hub-progress-box">
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
+            <span>${ui.overall}</span>
+            <span style="color:var(--accent);">${totalDone} / ${totalTopics} (${totalPct}%)</span>
+          </div>
+          <div class="deutsch-hub-track">
+            <div style="width:${totalPct}%;height:100%;background:linear-gradient(90deg,#0284c7,#10b981);border-radius:999px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deutsch-telc-banner">
+        <div style="min-width:250px;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+            <span class="deutsch-badge-blue">EN ${ui.voiceBadge}</span>
+            <span class="deutsch-badge-green">${ui.voiceMeta}</span>
+          </div>
+          <div style="font-weight:900;font-size:1.05rem;">${ui.voiceTitle}</div>
+          <div class="deutsch-hub-subtitle" style="margin-top:2px;">${ui.voiceDesc}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;">
+          <button onclick="openEnglishVoiceStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">A1 Easy Chat</button>
+          <button onclick="openEnglishVoiceStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">A2 Everyday</button>
+          <button onclick="openEnglishVoiceStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">B1 Fluency</button>
+          <button onclick="openEnglishVoiceStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">${ui.ieltsBtn}</button>
+          <button class="deutsch-free-btn" onclick="openEnglishVoiceStudio('B1','teil2')">${ui.freeChat}</button>
+        </div>
+      </div>
+
+      <div class="deutsch-lvl-grid">
+        ${levels.map((lv, idx) => {
+          const info = ENGLISH_LEVELS[lv];
+          const tList = info.topics || [];
+          const done = tList.filter((t) => dp[`${lv}_${t.id}`] && dp[`${lv}_${t.id}`].passed).length;
+          const pct = tList.length ? Math.round((done / tList.length) * 100) : 0;
+          return `
+            <div class="deutsch-lvl-card" style="border-top-color:${info.color};" onclick="renderEnglishTopics('${lv}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span class="deutsch-lvl-icon" style="color:${info.color};">${ENGLISH_LEVEL_ICONS[lv]}</span>
+                <span style="background:${info.color}18;color:${info.color};padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:800;">${lv} • ${info.badge || ''}</span>
+              </div>
+              <h3 style="margin:0 0 6px;font-size:1.06rem;font-weight:900;">${escEn(info.title)}</h3>
+              <p style="margin:0 0 12px;font-size:0.82rem;line-height:1.45;opacity:0.82;">${tList.map(x => x.title).join(' • ')}</p>
+              <div style="margin-top:auto;">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;margin-bottom:5px;">
+                  <span>${done} / ${tList.length} ${ui.topicsWord}</span>
+                  <span style="color:${info.color};">${pct}%</span>
+                </div>
+                <div class="deutsch-hub-track" style="margin-bottom:10px;">
+                  <div style="width:${pct}%;height:100%;background:${info.color};border-radius:999px;"></div>
+                </div>
+                <button style="width:100%;padding:9px 12px;border:none;border-radius:10px;background:${info.color};color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">
+                  ${ui.openLevel} (${tList.length}) →
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ===== 2. TOPICS LIST =====
+function renderEnglishTopics(level) {
+  curEnglishLevel = level || 'A1';
+  stopEnglishSpeech();
+  const det = document.getElementById('courseDetail');
+  if (!det || typeof ENGLISH_LEVELS === 'undefined') return;
+  det.scrollTop = 0;
+
+  const ui = enUi();
+  const lData = ENGLISH_LEVELS[curEnglishLevel];
+  if (!lData) return;
+  const dp = getEnglishProgress();
+  const topics = lData.topics || [];
+  const doneCnt = topics.filter((t) => dp[`${curEnglishLevel}_${t.id}`] && dp[`${curEnglishLevel}_${t.id}`].passed).length;
+
+  det.innerHTML = `
+    <div style="animation:fadeIn .25s ease;">
+      <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <button class="daxshat-back-btn" onclick="renderEnglishHub(document.getElementById('courseDetail'))">${ui.backLevels}</button>
+        <button onclick="openEnglishVoiceStudio('${curEnglishLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">
+          🎙️ ${curEnglishLevel} ${ui.voiceTitle} →
+        </button>
+      </div>
+
+      <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
+        <div>
+          <h2 style="margin:0 0 3px;font-size:1.2rem;font-weight:900;">${escEn(lData.title)}</h2>
+          <div style="font-size:0.82rem;opacity:0.8;font-weight:600;">${topics.length} ${ui.topicsWord} • ${ui.doneWord}: <strong style="color:${lData.color};">${doneCnt}</strong></div>
+        </div>
+        <input type="text" id="englishTopicSearch" placeholder="${ui.searchPlaceholder}"
+               oninput="filterEnglishTopics(this.value)"
+               style="min-width:210px;flex:1;max-width:320px;padding:9px 13px;border:1.5px solid var(--de-border,#cbd5e1);border-radius:10px;background:var(--de-surface-soft,#f8fafc);color:var(--de-text,#0f172a);font-size:0.84rem;outline:none;" />
+      </div>
+
+      <div id="englishTopicListWrap" style="display:grid;grid-template-columns:1fr;gap:9px;">
+        ${topics.map((t) => {
+          const isDone = dp[`${curEnglishLevel}_${t.id}`] && dp[`${curEnglishLevel}_${t.id}`].passed;
+          return `
+            <div class="english-topic-row" data-title="${escEn((t.title + ' ' + (t.titleUz || '')).toLowerCase())}"
+                 onclick="openEnglishTopic('${curEnglishLevel}', ${t.id}, 1)"
+                 style="background:var(--de-surface,#fff);border:1.5px solid ${isDone ? '#10b981' : 'var(--de-border,#cbd5e1)'};border-radius:13px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;color:var(--de-text,#0f172a);">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+                <span style="min-width:36px;height:34px;border-radius:9px;background:${t.color}18;color:${t.color};font-weight:900;font-size:0.84rem;display:inline-flex;align-items:center;justify-content:center;">#${t.id}</span>
+                <div style="min-width:0;">
+                  <div style="font-weight:900;font-size:0.94rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span>${t.id}. ${escEn(t.title)}</span>
+                    ${isDone ? `<span style="font-size:0.7rem;background:#dcfce7;color:#047857;padding:2px 7px;border-radius:999px;font-weight:800;">${ui.donePill}</span>` : ''}
+                  </div>
+                  <div style="font-size:0.8rem;opacity:0.76;margin-top:2px;">${escEn(t.titleUz || '')}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span style="font-size:0.74rem;font-weight:800;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:8px;">+${t.xp} XP</span>
+                <button style="padding:7px 12px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openEnglishTopic('${curEnglishLevel}', ${t.id}, 1)">${ui.openBtn}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function filterEnglishTopics(query) {
+  const q = (query || '').toLowerCase().trim();
+  document.querySelectorAll('.english-topic-row').forEach((r) => {
+    const text = r.getAttribute('data-title') || '';
+    r.style.display = (!q || text.includes(q)) ? 'flex' : 'none';
+  });
+}
+
+// ===== 3. INTERACTIVE LESSON VIEW =====
+function openEnglishTopic(level, topicId, stage = 1) {
+  curEnglishLevel = level || 'A1';
+  curEnglishTopicId = Number(topicId) || 1;
+  curEnglishStage = Number(stage) || 1;
+  curEnFlashIdx = 0;
+  curEnFlashFlipped = false;
+  curEnQuizState = {};
+  stopEnglishSpeech();
+
+  const det = document.getElementById('courseDetail');
+  const topic = getCurrentEnglishTopic();
+  if (!det || !topic) return;
+  det.scrollTop = 0;
+
+  const ui = enUi();
+  const dp = getEnglishProgress();
+  const isDone = dp[`${curEnglishLevel}_${topic.id}`] && dp[`${curEnglishLevel}_${topic.id}`].passed;
+
+  det.innerHTML = `
+    <div style="animation:fadeIn .22s ease;">
+      <div class="deutsch-lesson-topbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <button class="daxshat-back-btn" onclick="renderEnglishTopics('${curEnglishLevel}')">${ui.backTopics} (${curEnglishLevel})</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="padding:5px 10px;border-radius:8px;background:${isDone ? '#dcfce7' : 'rgba(2,132,199,0.12)'};color:${isDone ? '#047857' : '#0284c7'};font-weight:800;font-size:0.78rem;">
+            ${isDone ? ui.donePill : `+${topic.xp} XP`}
+          </span>
+        </div>
+      </div>
+
+      <div class="deutsch-inline-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:0.76rem;font-weight:800;color:${topic.color};text-transform:uppercase;">English ${curEnglishLevel} • #${topic.id}</div>
+            <h2 style="margin:2px 0;font-size:1.25rem;font-weight:900;">${escEn(topic.title)}</h2>
+            <div style="font-size:0.84rem;opacity:0.8;">${escEn(topic.titleUz || '')}</div>
+          </div>
+          <button onclick="openEnglishVoiceStudio('${curEnglishLevel}','teil1')" style="padding:9px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">
+            🎙️ ${ui.s4}
+          </button>
+        </div>
+
+        <div class="deutsch-stage-tabs">
+          <button class="deutsch-stage-tab ${curEnglishStage === 1 ? 'active' : ''}" onclick="switchEnglishStage(1)">${ui.s1}</button>
+          <button class="deutsch-stage-tab ${curEnglishStage === 2 ? 'active' : ''}" onclick="switchEnglishStage(2)">${ui.s2}</button>
+          <button class="deutsch-stage-tab ${curEnglishStage === 3 ? 'active' : ''}" onclick="switchEnglishStage(3)">${ui.s3}</button>
+        </div>
+
+        <div id="englishStageBody"></div>
+      </div>
+    </div>
+  `;
+
+  renderEnglishStageBody();
+}
+
+function switchEnglishStage(stage) {
+  curEnglishStage = stage;
+  document.querySelectorAll('.deutsch-stage-tab').forEach((btn, i) => {
+    btn.classList.toggle('active', i + 1 === stage);
+  });
+  renderEnglishStageBody();
+}
+
+function launchEnglishWhiteboard() {
+  const topic = getCurrentEnglishTopic();
+  if (!topic) return;
+  if (typeof window.startInlineWhiteboardTopic === 'function') {
+    window.startInlineWhiteboardTopic('deutschInlineBoard', `English ${curEnglishLevel}: ${topic.title}`, topic.ruleUz || topic.formula || topic.title);
+  }
+}
+
+function renderEnglishStageBody() {
+  const body = document.getElementById('englishStageBody');
+  const topic = getCurrentEnglishTopic();
+  if (!body || !topic) return;
+  const ui = enUi();
+
+  if (curEnglishStage === 1) {
+    const headers = topic.tableHeaders || [];
+    const rows = topic.tableRows || [];
+    body.innerHTML = `
+      <div style="display:grid;gap:14px;">
+        <div style="background:linear-gradient(135deg,rgba(2,132,199,0.08),rgba(99,102,241,0.06));border:1.5px solid rgba(2,132,199,0.22);border-radius:14px;padding:14px 16px;">
+          <div style="font-size:0.75rem;font-weight:900;color:#0284c7;text-transform:uppercase;margin-bottom:4px;">${ui.formulaLabel}</div>
+          <div style="font-family:ui-monospace,monospace;font-weight:800;font-size:0.94rem;">${escEn(topic.formula || '')}</div>
+        </div>
+
+        <div style="background:var(--de-surface-soft,#f8fafc);border:1.5px solid var(--de-border,#e2e8f0);border-radius:14px;padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:0.9rem;">${ui.ruleLabel}</strong>
+            ${typeof window.startInlineWhiteboardTopic === 'function'
+              ? `<button onclick="launchEnglishWhiteboard()" style="padding:6px 12px;border:none;border-radius:8px;background:#0f172a;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">🧑‍🏫 ${ui.aiDoskaBtn}</button>`
+              : ''}
+          </div>
+          <p style="margin:0;font-size:0.88rem;line-height:1.55;">${escEn(topic.ruleUz || '')}</p>
+          <div id="deutschInlineBoard" style="margin-top:10px;"></div>
+        </div>
+
+        ${rows.length ? `
+          <div style="overflow-x:auto;border:1.5px solid var(--de-border,#cbd5e1);border-radius:14px;">
+            <div style="padding:10px 14px;font-weight:900;font-size:0.88rem;border-bottom:1px solid var(--de-border,#cbd5e1);">${ui.tableLabel}</div>
+            <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+              <thead>
+                <tr style="background:rgba(2,132,199,0.08);">
+                  ${headers.map(h => `<th style="text-align:left;padding:9px 12px;font-weight:800;">${escEn(h)}</th>`).join('')}
+                  <th style="padding:9px 12px;width:54px;">🔊</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => {
+                  const speakStr = r[2] || r[0] || '';
+                  return `
+                    <tr style="border-top:1px solid var(--de-border,#e2e8f0);">
+                      ${r.map(cell => `<td style="padding:9px 12px;">${escEn(cell)}</td>`).join('')}
+                      <td style="padding:9px 12px;text-align:center;">
+                        <button class="deutsch-tts-mini" onclick="speakEnglishWord('${escEn(speakStr).replace(/'/g, "\\'")}', false)">🔊</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button onclick="switchEnglishStage(2)" style="padding:10px 18px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">${ui.nextStage}</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (curEnglishStage === 2) {
+    const vocab = topic.vocabulary || [];
+    if (!vocab.length) {
+      switchEnglishStage(3);
+      return;
+    }
+    const card = vocab[curEnFlashIdx % vocab.length];
+    body.innerHTML = `
+      <div style="max-width:540px;margin:0 auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:0.8rem;font-weight:800;opacity:0.75;">
+          <span>Word ${(curEnFlashIdx % vocab.length) + 1} / ${vocab.length}</span>
+          <span>${escEn(card.pos || 'word')}</span>
+        </div>
+
+        <div onclick="curEnFlashFlipped=!curEnFlashFlipped;renderEnglishStageBody()" style="min-height:190px;border-radius:18px;border:2px solid #0284c7;background:var(--de-surface-soft,#f8fafc);padding:24px 18px;text-align:center;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;">
+          <div style="font-size:1.75rem;font-weight:900;color:#0284c7;">${escEn(card.word)}</div>
+          ${curEnFlashFlipped ? `
+            <div style="font-size:1.1rem;font-weight:800;color:#059669;">${escEn(card.uz || '')}</div>
+            <div style="font-size:0.88rem;opacity:0.85;">“${escEn(card.example || '')}”</div>
+          ` : `<div style="font-size:0.82rem;opacity:0.65;">${ui.cardTap}</div>`}
+        </div>
+
+        <div style="display:flex;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
+          <button onclick="speakEnglishWord('${escEn(card.example || card.word).replace(/'/g, "\\'")}', false)" style="padding:8px 14px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">🔊 ${ui.listen}</button>
+          <button onclick="speakEnglishWord('${escEn(card.example || card.word).replace(/'/g, "\\'")}', true)" style="padding:8px 14px;border:1px solid #f59e0b;border-radius:10px;background:#fef3c7;color:#b45309;font-weight:800;cursor:pointer;">🐢 ${ui.slow}</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:16px;">
+          <button onclick="curEnFlashIdx=(curEnFlashIdx-1+${vocab.length})%${vocab.length};curEnFlashFlipped=false;renderEnglishStageBody()" style="padding:9px 15px;border:1px solid var(--de-border,#cbd5e1);border-radius:10px;background:var(--de-surface,#fff);color:var(--de-text,#0f172a);font-weight:800;cursor:pointer;">${ui.prev}</button>
+          <button onclick="curEnFlashIdx=(curEnFlashIdx+1)%${vocab.length};curEnFlashFlipped=false;renderEnglishStageBody()" style="padding:9px 15px;border:none;border-radius:10px;background:#0f172a;color:#fff;font-weight:800;cursor:pointer;">${ui.next}</button>
+          <button onclick="switchEnglishStage(3)" style="padding:9px 15px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:800;cursor:pointer;">${ui.nextStage}</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Stage 3: Quiz & Completion
+  const qs = topic.questions || [];
+  body.innerHTML = `
+    <div style="display:grid;gap:12px;">
+      <h3 style="margin:0;font-size:1rem;font-weight:900;">${ui.quizTitle}</h3>
+      ${qs.map((item, qIdx) => {
+        const chosen = curEnQuizState[qIdx];
+        const answered = chosen !== undefined;
+        const ok = chosen === item.ans;
+        return `
+          <div style="background:var(--de-surface-soft,#f8fafc);border:1.5px solid var(--de-border,#cbd5e1);border-radius:13px;padding:13px 15px;">
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:9px;">${qIdx + 1}. ${escEn(item.q)}</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+              ${item.opts.map((opt, oIdx) => {
+                let cls = 'deutsch-quiz-opt';
+                if (answered) {
+                  if (oIdx === item.ans) cls += ' correct';
+                  else if (oIdx === chosen) cls += ' wrong';
+                }
+                return `<button class="${cls}" style="text-align:left;padding:9px 12px;border-radius:9px;border:1.5px solid var(--de-border,#cbd5e1);background:var(--de-surface,#fff);color:var(--de-text,#0f172a);font-weight:700;cursor:pointer;" onclick="answerEnglishQuiz(${qIdx},${oIdx})">${escEn(opt)}</button>`;
+              }).join('')}
+            </div>
+            ${answered ? `
+              <div style="margin-top:8px;font-size:0.8rem;font-weight:700;color:${ok ? '#047857' : '#b91c1c'};">
+                ${ok ? `✅ ${ui.quizCorrect}` : `❌ ${ui.quizWrong}`} ${escEn(item.hint || '')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px;">
+        <button onclick="completeEnglishLesson(${topic.id}, ${topic.xp || 50})" style="padding:11px 18px;border:none;border-radius:11px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;font-size:0.88rem;cursor:pointer;">
+          ✅ ${ui.completeBtn}
+        </button>
+        <button onclick="goToNextEnglishTopic(${topic.id})" style="padding:10px 16px;border:none;border-radius:11px;background:#0284c7;color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;">
+          ${ui.nextTopicBtn}
+        </button>
+      </div>
+      <div id="englishCompleteBanner" style="display:none;padding:12px 15px;border-radius:12px;background:#dcfce7;border:1px solid #86efac;color:#047857;font-weight:800;font-size:0.86rem;">
+        🎉 ${ui.completedMsg}
+      </div>
+    </div>
+  `;
+}
+
+function answerEnglishQuiz(qIdx, oIdx) {
+  if (curEnQuizState[qIdx] !== undefined) return;
+  curEnQuizState[qIdx] = oIdx;
+  renderEnglishStageBody();
+}
+
+function completeEnglishLesson(topicId, xpReward) {
+  const dp = getEnglishProgress();
+  dp[`${curEnglishLevel}_${topicId}`] = { passed: true, at: new Date().toISOString() };
+  saveEnglishProgress(dp);
+
+  // Sync with main COURSES progress bar (Course #8)
+  if (typeof getCP === 'function' && typeof saveCP === 'function') {
+    const cp = getCP(8);
+    const key = `${curEnglishLevel}_${topicId}`;
+    if (Array.isArray(cp.done) && !cp.done.includes(key)) {
+      cp.done.push(key);
+      saveCP(8, cp);
+    }
+  }
+  if (typeof recordServerXP === 'function') {
+    recordServerXP(xpReward || 50, 'course', `English AI: ${curEnglishLevel} #${topicId}`);
+  }
+  const banner = document.getElementById('englishCompleteBanner');
+  if (banner) banner.style.display = 'block';
+  if (typeof playSuccessSound === 'function') playSuccessSound();
+}
+
+function goToNextEnglishTopic(currentId) {
+  const lData = typeof ENGLISH_LEVELS !== 'undefined' ? ENGLISH_LEVELS[curEnglishLevel] : null;
+  if (!lData) return;
+  const idx = (lData.topics || []).findIndex(t => t.id === currentId);
+  const next = idx >= 0 && lData.topics[idx + 1] ? lData.topics[idx + 1] : null;
+  if (next) openEnglishTopic(curEnglishLevel, next.id, 1);
+  else renderEnglishTopics(curEnglishLevel);
+}

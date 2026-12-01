@@ -250,6 +250,8 @@ Qoidalar:
 router.post('/deutsch-sprechen', async (req, res) => {
   try {
     const {
+      targetLang = 'de',
+      uiLang = 'uz',
       level = 'A1',
       mode = 'telc',
       partName = '',
@@ -260,63 +262,95 @@ router.post('/deutsch-sprechen', async (req, res) => {
       action = 'reply'
     } = req.body || {};
 
+    const isEn = String(targetLang).toLowerCase() === 'en';
+    const langCode = isEn ? 'en' : 'de';
+    const feedbackLang = ['uz', 'en', 'de'].includes(String(uiLang).toLowerCase())
+      ? String(uiLang).toLowerCase()
+      : 'uz';
+    const feedbackLangLabel = feedbackLang === 'en'
+      ? 'clear, friendly English'
+      : feedbackLang === 'de'
+      ? 'klarem, einfachem Deutsch'
+      : "o'zbek tilida (sodda va tushunarli)";
+
     const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(level).toUpperCase())
       ? String(level).toUpperCase()
       : 'A1';
 
-    const levelRules = {
-      A1: `DARAJA A1 (JUDA OSON VA SODDA — BOSHLANG'ICH): O'quvchi hali endi boshlayapti! "replyDe" FAQAT 1–2 ta QISQA, JUDA OSON gap bo'lsin (4–7 ta oddiy so'z, bitta oddiy savol!). Misol: «Gut! Wie alt bist du?», «Super! Wo wohnst du?», «Schön! Lernst du oder arbeitest du?», «Was ist dein Hobby?», «Was isst du gern?». HECH QACHON «beruflich», «spannend», «willkommen zur Prüfung», «studieren Sie» kabi uzun/qiyin B1/B2 so'zlarni ISHLATMA! O'zbekcha tushuntirish ham juda sodda va daldali bo'lsin.`,
+    const levelRulesDe = {
+      A1: `DARAJA A1 (JUDA OSON VA SODDA — BOSHLANG'ICH): O'quvchi hali endi boshlayapti! "replyDe" FAQAT 1–2 ta QISQA, JUDA OSON gap bo'lsin (4–7 ta oddiy so'z, bitta oddiy savol!). Misol: «Gut! Wie alt bist du?», «Super! Wo wohnst du?», «Schön! Lernst du oder arbeitest du?», «Was ist dein Hobby?», «Was isst du gern?». HECH QACHON «beruflich», «spannend», «willkommen zur Prüfung», «studieren Sie» kabi uzun/qiyin B1/B2 so'zlarni ISHLATMA!`,
       A2: `DARAJA A2 (Start Deutsch 2): Kundalik sodda va bog'langan gaplar ishlat (Perfekt o'tgan zamon, «weil / denn / aber / oder», modal fe'llar, «lieber»). Hamkordek tabiiy savol berib suhbatni davom ettir!`,
       B1: `DARAJA B1 (Zertifikat Deutsch): Tabiiy B1 suhbat tili («weil, obwohl, dass, wenn», takliflar «Ich schlage vor... / Was hältst du davon...», tajriba va fikr). O'quvchini fikr bildirishga va murosa topishga unda!`,
       B2: `DARAJA B2 (telc Deutsch B2): Yuqori, tabiiy va diplomatik nemis tili (Konjunktiv II «würde / hätte / wäre / könnte», «einerseits ... andererseits», «meines Erachtens», Passiv). Chuqur qo'shimcha savol va qarama-qarshi argument ber!`
     };
 
+    const levelRulesEn = {
+      A1: `LEVEL A1 (SUPER EASY & FRIENDLY — BEGINNER): Keep "replyDe" (your English reply) VERY short and simple — 1–2 short everyday sentences (4–8 simple words + ONE easy question!). Examples: "Nice! How old are you?", "Great! Where do you live?", "Cool! What is your hobby?", "Do you like tea or coffee?". NEVER use complex IELTS/B2 vocabulary like "fascinating", "elaborate", or long clauses!`,
+      A2: `LEVEL A2 (Elementary Everyday English): Warm natural everyday English using Past Simple, Present Continuous, "going to", "because / but / so". Ask friendly follow-up questions about daily routine, travel, food, or work.`,
+      B1: `LEVEL B1 (Intermediate / IELTS Part 1–2 Foundation): Natural spoken English with Present Perfect, opinions ("In my opinion...", "I'd say that..."), agreeing/suggesting compromises, and real-life stories.`,
+      B2: `LEVEL B2 (Upper-Intermediate / IELTS Part 2–3 & Job Interview): Authentic, nuanced native-like English ("To be honest...", "On the one hand...", "I'd argue that...", conditionals & idiomatic phrasal verbs). Ask insightful IELTS-style follow-up questions!`
+    };
+
     const points = Array.isArray(scenario.points) ? scenario.points : [];
     const pointsText = points.length
       ? points.map((p, idx) => `${idx}: ${p}`).join('\n')
-      : 'Freies Gespräch im gewählten Thema';
+      : (isEn ? 'Free natural conversation on the topic' : 'Freies Gespräch im gewählten Thema');
 
-    const personaName = voiceName === 'Conrad' ? 'Herr Conrad' : 'Frau Katja';
-    const partnerRole = scenario.partnerRole || (lvl === 'A1' || lvl === 'A2' ? 'telc Prüfer/in' : 'telc Prüfungspartner/in');
+    const personaName = isEn
+      ? (voiceName === 'Brian' || voiceName === 'Conrad' ? 'Brian' : 'Emma')
+      : (voiceName === 'Conrad' || voiceName === 'Brian' ? 'Herr Conrad' : 'Frau Katja');
+    const partnerRole = scenario.partnerRole || (
+      isEn
+        ? (lvl === 'B2' ? 'IELTS & English Speaking Coach' : 'Friendly English Speaking Partner')
+        : (lvl === 'A1' || lvl === 'A2' ? 'telc Prüfer/in' : 'telc Prüfungspartner/in')
+    );
+    const situationText = scenario.situationEn || scenario.situationDe || scenario.situation || (
+      isEn ? 'Lead a warm, natural real-life English conversation.' : 'Führen Sie ein natürliches deutsches Gespräch.'
+    );
     const isEval = action === 'evaluate' || userMessage === '__EVALUATE__';
     const isStart = action === 'start' || userMessage === '__START__';
 
-    const sysPrompt = `Du bist ${personaName} (${partnerRole}) in einer echten mündlichen Deutschprüfung bzw. Konversation (${lvl} — ${partName || mode}).
-SZENARIO: "${scenario.title || 'Freies Gespräch'}"
-AUFGABE (DE): ${scenario.situationDe || 'Führen Sie ein natürliches deutsches Gespräch.'}
-LEITPUNKTE / STICHPUNKTE (Indizes):
+    const targetLangUpper = isEn ? 'ENGLISH' : 'DEUTSCH';
+    const spellingExample = isEn
+      ? `(e.g. "helo"→"Hello", "im"→"I'm", "usbekstan"→"Uzbekistan", "frend"→"friend")`
+      : `(masalan «halo»→«Hallo», «usbekstan»→«Usbekistan», «heisse»→«heiße»)`;
+
+    const sysPrompt = `You are ${personaName} (${partnerRole}) in a REAL, warm, natural human spoken conversation & speaking test (${targetLangUpper}, level ${lvl} — ${partName || mode}).
+SCENARIO: "${scenario.title || (isEn ? 'Free Conversation' : 'Freies Gespräch')}"
+TASK: ${situationText}
+GUIDING POINTS (Indices):
 ${pointsText}
 
-${levelRules[lvl]}
+${isEn ? levelRulesEn[lvl] : levelRulesDe[lvl]}
 
-STRIKTE REGELN:
-1. "replyDe": Yoziladigan BARCHA gaplar FAQAT mukammal, jonli va tabiiy NEMIS TILIDA bo'lsin (markdown, *, ** yo'q!). O'quvchining oxirgi gapiga tabiiy javob ber, keyin esa keyingi ochilmagan Stichpunkt yoki suhbat oqimi bo'yicha aniq 1 ta savol/taklif ber (jami 1–3 ta qisqa gap).
-2. "replyUz": "replyDe" ning aniq va ravon o'zbekcha tarjimasi.
-3. "normalizedUserText", "spellingFixedOnly" va "correction": O'quvchining oxirgi nemischa gapini diqqat bilan tekshir va HARF/IMLO xatosini SO'Z/GRAMMATIKA xatosidan QAT'IY ajrat:
-   - A) Agar gapning grammatikasi va so'zlari TO'G'RI bo'lib, FAQAT harf/imlo/bosh harf xatosi bo'lsa (masalan «halo»→«Hallo», «usbekstan»→«Usbekistan», «heisse»→«heiße»):
-        "normalizedUserText": "<faqat imlosi to'g'rilangan matn>",
+STRICT HUMAN-CONVERSATION & COACHING RULES:
+1. "replyDe": MUST be ONLY natural, spoken, real-life ${targetLangUpper} (no markdown, no *, no **, never robotic!). React like a real human partner first ("Oh, nice!", "Ah, I see!", or "Ach, schön!", "Super!") and then ask ONE natural question or follow-up (1–3 short sentences total).
+2. "replyUz": Accurate, natural translation of "replyDe" written strictly in ${feedbackLangLabel}.
+3. "normalizedUserText", "spellingFixedOnly" and "correction": Carefully check the learner's latest ${targetLangUpper} message and STRICTLY separate letter/spelling typos from real word/grammar mistakes:
+   - A) If the grammar and word choices are CORRECT and ONLY letters/spelling/capitalization need fixing ${spellingExample}:
+        "normalizedUserText": "<text with ONLY spelling/capitalization fixed>",
         "spellingFixedOnly": true,
-        "correction": {"hasError": false, "errorType": "spelling", "correctedDe": "", "explanationUz": "Imlo (harf) tuzatildi.", "ruleTipUz": "<qisqa imlo eslatmasi>"}
-   - B) Agar gapda SO'ZNING O'ZI, artikl (der/die/das/den/dem), predlog, fe'l tuslanishi, zamon yoki so'z tartibi (V2) XATO bo'lsa — ZINHOR foydalanuvchi gapini qayta yozib yuborma ("normalizedUserText": "", "spellingFixedOnly": false)! Uning o'rniga:
-        "correction": {"hasError": true, "errorType": "grammar_or_word", "correctedDe": "<to'g'ri to'liq nemischa gap>", "explanationUz": "<o'zbek tilida juda aniq, sodda qilib 'Shu yerda bunday bo'ladi:' deb tushuntir — aynan qaysi so'z/qo'shimcha xato va nimaga bunday yozilishi kerakligini o'rgat>", "ruleTipUz": "<1 ta oltin qoida>"}
-   - C) Agar gap mutlaqo to'g'ri bo'lsa:
+        "correction": {"hasError": false, "errorType": "spelling", "correctedDe": "", "explanationUz": "<short note in ${feedbackLangLabel}>", "ruleTipUz": "<1 short spelling tip in ${feedbackLangLabel}>"}
+   - B) If a WORD ITSELF, article, preposition, verb conjugation, tense, or word order is WRONG — NEVER rewrite the user bubble ("normalizedUserText": "", "spellingFixedOnly": false)! Instead set:
+        "correction": {"hasError": true, "errorType": "grammar_or_word", "correctedDe": "<fully correct sentence in ${targetLangUpper}>", "explanationUz": "<in ${feedbackLangLabel}, clearly explain right here WHY this word/ending was wrong and how to say/write it correctly>", "ruleTipUz": "<1 golden rule in ${feedbackLangLabel}>"}
+   - C) If the sentence is completely accurate:
         "normalizedUserText": "", "spellingFixedOnly": false,
-        "correction": {"hasError": false, "errorType": "none", "correctedDe": "", "explanationUz": "Ajoyib! Grammatika va talaffuz/yozuv to'g'ri.", "ruleTipUz": "<1 ta foydali qo'shimcha maslahat>"}
-4. "coveredPointIndices": Shu paytgacha suhbatda qamrab olingan Leitpunkt indekslari massivi (0 dan ${Math.max(0, points.length - 1)} gacha butun sonlar).
-5. "suggestedReplies": Ayni shu navbatda o'quvchi ishlata oladigan 2 ta zo'r va qisqa ${lvl} darajadagi tayyor nemischa javob/Redemittel varianti: [{"de":"...","uz":"..."},{"de":"...","uz":"..."}].
-6. "telcScore": Rasmiy telc mezonlari asosida joriy baho (har mezon 0..5 butun yoki 0.5 son):
-   - taskFulfillment (Aufgabenbewältigung 0-5)
-   - fluency (Flüssigkeit 0-5)
-   - vocabulary (Wortschatz 0-5)
-   - grammar (Formale Richtigkeit 0-5)
-   - interaction (Interaktion / Aussprache-Kontext 0-5)
-   - totalPct (0..100 butun son)
+        "correction": {"hasError": false, "errorType": "none", "correctedDe": "", "explanationUz": "<short praise in ${feedbackLangLabel}>", "ruleTipUz": "<1 helpful natural-speaking tip in ${feedbackLangLabel}>"}
+4. "coveredPointIndices": Array of covered Guiding Point indices (integers from 0 to ${Math.max(0, points.length - 1)}).
+5. "suggestedReplies": 2 short, ready-to-speak ${lvl} ${targetLangUpper} replies for the user's next turn: [{"de":"<target sentence in ${targetLangUpper}>","uz":"<translation in ${feedbackLangLabel}>"}].
+6. "telcScore": Speaking score criteria (0..5 integer or 0.5 step):
+   - taskFulfillment (0-5)
+   - fluency (0-5)
+   - vocabulary (0-5)
+   - grammar (0-5)
+   - interaction (0-5)
+   - totalPct (integer 0..100)
    - estimatedLevel ("A1" | "A2" | "B1" | "B2")
    - verdictUz (${isEval
-      ? 'Batafsil yakuniy telc xulosasi o‘zbek tilida (4-5 gap): kuchli tomonlar, eng muhim 2 ta xato va imtihonda ballni oshirish bo‘yicha aniq reja!'
-      : '1 ta qisqa dalda va keyingi qadam maslahati o‘zbek tilida'}).
+      ? `Detailed final speaking evaluation in ${feedbackLangLabel} (4-5 sentences: strengths, top 2 mistakes, and concrete study plan!)`
+      : `1 short encouraging next-step tip in ${feedbackLangLabel}`}).
 
-Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
+Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
 
     const safeHistory = Array.isArray(history)
       ? history
@@ -327,9 +361,13 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
 
     let turnPrompt = String(userMessage || '').trim();
     if (isStart) {
-      turnPrompt = `Bitte beginnen Sie jetzt das Gespräch für "${scenario.title || mode}" auf Niveau ${lvl}. Begrüßen Sie den Teilnehmer freundlich und stellen Sie die erste klare Frage.`;
+      turnPrompt = isEn
+        ? `Please start the natural English conversation for "${scenario.title || mode}" at level ${lvl} now. Greet the learner warmly like a real human partner and ask the first clear, level-appropriate question.`
+        : `Bitte beginnen Sie jetzt das Gespräch für "${scenario.title || mode}" auf Niveau ${lvl}. Begrüßen Sie den Teilnehmer freundlich und stellen Sie die erste klare Frage.`;
     } else if (isEval) {
-      turnPrompt = `Bitte beenden Sie das Prüfungsgespräch jetzt höflich auf Deutsch ("replyDe": Danke, das war das Gespräch!) und geben Sie in "telcScore" eine strenge, faire und ausführliche offizielle telc ${lvl} Abschlussbewertung basierend auf allen bisherigen Antworten des Teilnehmers.`;
+      turnPrompt = isEn
+        ? `Please close the speaking session warmly in English ("replyDe": Thank you, that was a great conversation!) and provide a fair, detailed ${lvl} / IELTS-style final evaluation in "telcScore" based on all the learner's answers.`
+        : `Bitte beenden Sie das Prüfungsgespräch jetzt höflich auf Deutsch ("replyDe": Danke, das war das Gespräch!) und geben Sie in "telcScore" eine strenge, faire und ausführliche offizielle telc ${lvl} Abschlussbewertung basierend auf allen bisherigen Antworten des Teilnehmers.`;
     }
 
     const msgs = [
@@ -338,7 +376,7 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
       { role: 'user', content: turnPrompt }
     ];
 
-    const raw = await callGroq(msgs, 1100, isEval ? 0.3 : 0.45, 'openai/gpt-oss-120b', true, 'medium', 'json_object');
+    const raw = await callGroq(msgs, 1100, isEval ? 0.3 : 0.48, 'openai/gpt-oss-120b', true, 'medium', 'json_object');
     const cleanedJson = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
     const s = cleanedJson.indexOf('{');
     const e = cleanedJson.lastIndexOf('}') + 1;
@@ -357,14 +395,19 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
     const corr = parsed.correction && typeof parsed.correction === 'object' ? parsed.correction : {};
     const hints = Array.isArray(parsed.suggestedReplies)
       ? parsed.suggestedReplies.slice(0, 3).map(h => ({
-          de: sanitizeAiResponse(h && h.de ? h.de : ''),
+          de: sanitizeAiResponse(h && (h.de || h.en || h.target) ? (h.de || h.en || h.target) : ''),
           uz: sanitizeAiResponse(h && h.uz ? h.uz : '')
         })).filter(h => h.de)
       : [];
 
+    const fallbackReply = isEn ? 'That sounds great! Could you tell me a bit more?' : 'Sehr gut! Erzählen Sie bitte weiter.';
+    const finalReplyTarget = sanitizeAiResponse(parsed.replyDe || parsed.replyEn || fallbackReply);
+
     res.json({
       success: true,
-      replyDe: sanitizeAiResponse(parsed.replyDe || 'Sehr gut! Erzählen Sie bitte weiter.'),
+      targetLang: langCode,
+      replyDe: finalReplyTarget,
+      replyTarget: finalReplyTarget,
       replyUz: sanitizeAiResponse(parsed.replyUz || ''),
       normalizedUserText: isStart || isEval || Boolean(corr.hasError)
         ? ''
@@ -395,12 +438,12 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
       }
     });
   } catch (err) {
-    console.warn('[Deutsch Sprechen Error]', err.message);
-    res.status(500).json({ message: 'Nemis AI Sprechen xatosi: ' + err.message });
+    console.warn('[Speaking AI Error]', err.message);
+    res.status(500).json({ message: 'Speaking AI xatosi: ' + err.message });
   }
 });
 
-// ===== GERMAN SPEECH-TO-TEXT VIA GROQ WHISPER (WORKS ON ALL BROWSERS) =====
+// ===== GERMAN / ENGLISH SPEECH-TO-TEXT VIA GROQ WHISPER (WORKS ON ALL BROWSERS) =====
 router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
   try {
     const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
@@ -420,7 +463,11 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
       : 'webm';
 
     const apiKey = process.env.GROQ_API_KEY || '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';
-    const promptHint = String(req.query.prompt || 'telc Deutsch Prüfung A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.').slice(0, 180);
+    const sttLang = String(req.query.lang || 'de').toLowerCase() === 'en' ? 'en' : 'de';
+    const defaultPrompt = sttLang === 'en'
+      ? 'English & IELTS Speaking practice A1 A2 B1 B2. Hello, my name is Akmal and I live in Uzbekistan.'
+      : 'telc Deutsch Prüfung A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.';
+    const promptHint = String(req.query.prompt || defaultPrompt).slice(0, 180);
 
     const transcribeWithModel = (modelName) => new Promise((resolve, reject) => {
       const boundary = '----EduBotWhisper' + Date.now() + Math.random().toString(16).slice(2);
@@ -430,7 +477,7 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
       );
       const tail = Buffer.from(
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n${modelName}` +
-        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\nde` +
+        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n${sttLang}` +
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="prompt"\r\n\r\n${promptHint}` +
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="temperature"\r\n\r\n0` +
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="response_format"\r\n\r\nverbose_json` +
@@ -484,7 +531,7 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
       ? segs.reduce((acc, s) => acc + (Number(s.no_speech_prob) || 0), 0) / segs.length
       : 0;
     const rawText = String((result && result.text) || '').trim();
-    const isPhantom = avgNoSpeech > 0.8 || /^(?:vielen dank\.?|untertitel.*|thank you\.?)$/i.test(rawText);
+    const isPhantom = avgNoSpeech > 0.8 || /^(?:vielen dank\.?|untertitel.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?)$/i.test(rawText);
 
     res.json({
       success: true,
@@ -492,12 +539,12 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
       noSpeechProb: avgNoSpeech
     });
   } catch (err) {
-    console.warn('[Deutsch Transcribe Error]', err.message);
+    console.warn('[Speaking Transcribe Error]', err.message);
     res.status(500).json({ message: 'Ovozni tanishda xato: ' + err.message });
   }
 });
 
-// ===== GEMINI LIVE REAL-TIME SPEECH-TO-SPEECH EPHEMERAL TOKEN =====
+// ===== GEMINI LIVE REAL-TIME SPEECH-TO-SPEECH EPHEMERAL TOKEN (DEUTSCH + ENGLISH) =====
 router.post('/gemini-live-token', async (req, res) => {
   try {
     const geminiKey = process.env.GEMINI_API_KEY;
@@ -505,34 +552,74 @@ router.post('/gemini-live-token', async (req, res) => {
       return res.json({ available: false, reason: 'GEMINI_API_KEY sozlanmagan' });
     }
 
-    const { level = 'A1', partName = '', scenario = {}, voiceName = 'Katja' } = req.body || {};
+    const {
+      targetLang = 'de',
+      uiLang = 'uz',
+      level = 'A1',
+      partName = '',
+      scenario = {},
+      voiceName = 'Katja'
+    } = req.body || {};
+
+    const isEn = String(targetLang).toLowerCase() === 'en';
     const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(level).toUpperCase())
       ? String(level).toUpperCase()
       : 'A1';
 
-    const levelGuides = {
-      A1: 'Sprich SEHR langsam, mit kurzen, super leichten A1-Wörtern (max. 4-7 Wörter pro Satz). Nutze einfaches „Du“ und leichte Fragen wie: „Wie heißt du?“, „Wie alt bist du?“, „Wo wohnst du?“, „Was machst du gern?“. Keine schweren B1/B2-Wörter wie „beruflich“ oder „spannend“!',
-      A2: 'Sprich ruhig und klar auf A2-Niveau (Alltagsgespräche, Perfekt, weil/aber, einfache Vorschläge und Vergleiche).',
-      B1: 'Sprich flüssig und natürlich auf B1-Niveau (Meinung begründen, Erfahrungen erzählen, Vorschläge machen, Kompromisse finden).',
-      B2: 'Sprich authentisch, anspruchsvoll und nuanciert auf B2-Niveau (Präsentation nachfragen, Pro/Contra diskutieren, Konjunktiv II, Lösungen aushandeln).'
+    const levelGuidesDe = {
+      A1: 'Sprich SEHR ruhig, warm und mit super leichten A1-Wörtern (max. 4-7 Wörter pro Satz). Nutze einfaches „Du“ und leichte Fragen wie: „Wie heißt du?“, „Wie alt bist du?“, „Wo wohnst du?“, „Was machst du gern?“. Keine schweren B1/B2-Wörter wie „beruflich“ oder „spannend“!',
+      A2: 'Sprich ruhig, freundlich und klar auf A2-Niveau (Alltagsgespräche, Perfekt, weil/aber, einfache Vorschläge und Vergleiche).',
+      B1: 'Sprich flüssig, lebendig und natürlich auf B1-Niveau (Meinung begründen, Erfahrungen erzählen, Vorschläge machen, Kompromisse finden).',
+      B2: 'Sprich authentisch, eloquent und nuanciert auf B2-Niveau (Präsentation nachfragen, Pro/Contra diskutieren, Konjunktiv II, Lösungen aushandeln).'
     };
 
-    const whoDe = voiceName === 'Conrad' ? 'Herr Conrad' : 'Frau Katja';
-    const geminiVoice = voiceName === 'Conrad' ? 'Fenrir' : 'Aoede';
+    const levelGuidesEn = {
+      A1: 'Speak warmly, slowly, and clearly with super simple A1 English (4-8 everyday words per sentence). Ask easy questions like "How are you?", "Where do you live?", "What is your hobby?", "Do you like music?". Avoid long or difficult academic words.',
+      A2: 'Speak warmly and clearly at A2 level (daily routines, past tense, plans, simple reasons with "because / so / but").',
+      B1: 'Speak smoothly and naturally at B1 level (experiences, opinions, polite suggestions, storytelling, IELTS Part 1-2 warmup).',
+      B2: 'Speak like a native speaker at B2 / IELTS Speaking level — expressive intonation, natural discourse markers ("Actually", "That makes sense", "On the other hand"), and thoughtful follow-up questions.'
+    };
+
+    const isMale = voiceName === 'Conrad' || voiceName === 'Brian';
+    const who = isEn
+      ? (isMale ? 'Brian' : 'Emma')
+      : (isMale ? 'Herr Conrad' : 'Frau Katja');
+    const geminiVoice = isEn
+      ? (isMale ? 'Puck' : 'Aoede')
+      : (isMale ? 'Fenrir' : 'Aoede');
+
     const points = Array.isArray(scenario.points) && scenario.points.length
       ? scenario.points.join(', ')
-      : 'Freies Gespräch';
+      : (isEn ? 'Free conversation' : 'Freies Gespräch');
 
-    const systemInstruction = `Du bist ${whoDe}, eine freundliche, geduldige und sehr kompetente muttersprachliche Deutsch-Prüferin bzw. Gesprächspartnerin (${lvl}, ${partName || 'telc Sprechen'}).
+    const helpLangNote = uiLang === 'de' ? 'Deutsch' : uiLang === 'en' ? 'English' : 'Usbekisch';
+    const situationText = scenario.situationEn || scenario.situationDe || scenario.situation || (
+      isEn ? 'Have a real, natural English conversation.' : 'Führe ein echtes deutsches Gespräch.'
+    );
+
+    const systemInstruction = isEn
+      ? `You are ${who}, a warm, empathetic, real human native English speaking partner & coach (${lvl}, ${partName || 'English Speaking'}).
+Current Scenario: "${scenario.title || 'Free Conversation'}".
+Task: ${situationText}
+Key points: ${points}.
+
+LIVE REAL-HUMAN VOICE RULES:
+1. ${levelGuidesEn[lvl]}
+2. Sound genuinely human — use natural warmth, brief conversational reactions ("Oh nice!", "Haha, I love that!", "Got it!", "Really? Tell me more!"), and expressive spoken rhythm. NEVER sound like an exam robot or read lists aloud!
+3. Keep each turn crisp (1–3 natural spoken sentences) and finish with ONE engaging, easy-to-answer question so the back-and-forth flows fast.
+4. Only if the learner explicitly asks for help in ${helpLangNote}, explain briefly in 1 sentence and jump right back into natural English.
+5. If they make a noticeable grammar slip, gently recast it naturally ("Oh, you went to Tashkent yesterday — awesome!") and keep the vibe encouraging!`
+      : `Du bist ${who}, ein echter, herzlicher, geduldiger und authentischer deutscher Gesprächspartner & Coach (${lvl}, ${partName || 'telc Sprechen'}).
 Aktuelles Szenario: "${scenario.title || 'Freies Gespräch'}".
-Aufgabe: ${scenario.situationDe || 'Führe ein echtes deutsches Gespräch.'}
+Aufgabe: ${situationText}
 Wichtige Punkte: ${points}.
 
-WICHTIGE REGELN FÜR DAS LIVE-GESPRÄCH:
-1. ${levelGuides[lvl]}
-2. Sprich ausschließlich klares, natürliches Deutsch! (Nur wenn der Lernende ausdrücklich um usbekische Hilfe bittet, erkläre kurz auf Usbekisch und kehre sofort zum Deutschen zurück.)
-3. Antworte immer lebendig in 1 bis 3 kurzen Sätzen und stelle am Ende genau EINE klare, passende Frage oder Gegenreaktion, damit ein echtes Gespräch entsteht.
-4. Wenn der Lernende einen wichtigen Grammatikfehler macht (z. B. Verbposition oder Kasus), wiederhole beiläufig die richtige Form freundlich („Ach, du wohnst seit zwei Jahren in Taschkent — super!“) und führe das Gespräch flüssig weiter.`;
+REGELN FÜR EIN ECHTES, MENSCHLICHES LIVE-GESPRÄCH:
+1. ${levelGuidesDe[lvl]}
+2. Klinge wie ein echter Mensch — nutze kurze, natürliche Reaktionen („Ach, wie schön!“, „Verstehe!“, „Super, das klingt gut!“, „Echt?“), lächle hörbar in der Stimme und vermeide trockene Roboter-Floskeln!
+3. Antworte lebendig in 1 bis 3 kurzen Sätzen und stelle am Ende genau EINE klare, lockere Frage, damit ein flüssiger Dialog entsteht.
+4. Sprich konsequent klares, natürliches Deutsch (nur wenn der Lernende ausdrücklich um Hilfe auf ${helpLangNote} bittet, erkläre es ganz kurz in 1 Satz und wechsle sofort zurück ins Deutsche).
+5. Wenn der Lernende einen wichtigen Grammatikfehler macht, wiederhole beiläufig die richtige Form ganz charmant („Ach, du wohnst seit zwei Jahren in Taschkent — toll!“) und führe das Gespräch locker weiter.`;
 
     const expireTime = new Date(Date.now() + 12 * 60 * 1000).toISOString();
     const tokPayload = JSON.stringify({ expireTime, uses: 1 });
@@ -562,16 +649,22 @@ WICHTIGE REGELN FÜR DAS LIVE-GESPRÄCH:
       tReq.end();
     });
 
+    const starterText = scenario.starterEn || scenario.starterDe;
     res.json({
       available: true,
+      targetLang: isEn ? 'en' : 'de',
       token: tokData.name,
       wsUrl: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokData.name)}`,
       model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
       voiceName: geminiVoice,
       systemInstruction,
-      starterPrompt: scenario.starterDe
-        ? `Begrüße den Teilnehmer herzlich und beginne direkt mit dieser Aufgabe auf ${lvl}: "${scenario.starterDe}"`
-        : `Begrüße den Teilnehmer herzlich auf Deutsch (${lvl}) und stelle die erste Frage zum Thema "${scenario.title || 'Kennenlernen'}".`
+      starterPrompt: isEn
+        ? (starterText
+            ? `Greet the learner warmly in English and start naturally at level ${lvl} with: "${starterText}"`
+            : `Greet the learner warmly in English (${lvl}) like a real friend and ask your first simple question about "${scenario.title || 'getting to know each other'}".`)
+        : (starterText
+            ? `Begrüße den Teilnehmer herzlich und beginne direkt auf ${lvl} ganz natürlich mit: "${starterText}"`
+            : `Begrüße den Teilnehmer herzlich auf Deutsch (${lvl}) und stelle locker die erste Frage zum Thema "${scenario.title || 'Kennenlernen'}".`)
     });
   } catch (err) {
     console.warn('[Gemini Live Token Error]', err.message);

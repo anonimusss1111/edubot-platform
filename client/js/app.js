@@ -182,25 +182,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const courseCard = (c) => {
   const cp = getCP(c.id);
-  const progPercent = Math.round((cp.done.length / c.lessons.length) * 100);
+  let doneCnt = (cp && Array.isArray(cp.done)) ? cp.done.length : 0;
+  let totalCnt = (c.lessons && c.lessons.length) || 1;
+  if (c.id === 7 && typeof DEUTSCH_LEVELS !== 'undefined' && typeof getDeutschProgress === 'function') {
+    const dp = getDeutschProgress();
+    const dTotals = ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((DEUTSCH_LEVELS[lv]?.topics || []).length), 0);
+    if (dTotals > 0) {
+      totalCnt = dTotals;
+      doneCnt = Object.values(dp).filter(x => x && x.passed).length;
+    }
+  } else if (c.id === 8 && typeof ENGLISH_LEVELS !== 'undefined' && typeof getEnglishProgress === 'function') {
+    const ep = getEnglishProgress();
+    const eTotals = ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((ENGLISH_LEVELS[lv]?.topics || []).length), 0);
+    if (eTotals > 0) {
+      totalCnt = eTotals;
+      doneCnt = Object.values(ep).filter(x => x && x.passed).length;
+    }
+  }
+  const progPercent = Math.min(100, Math.round((doneCnt / Math.max(1, totalCnt)) * 100));
+  const catLabel = c.catKey ? t(c.catKey) : c.cat;
+  const titleLabel = c.titleKey ? t(c.titleKey) : c.title;
+  const descLabel = c.descKey ? t(c.descKey) : (c.desc || '');
+  const teacherLabel = c.teacherKey ? t(c.teacherKey) : c.teacher;
+  const g1 = c.accent || '#6366f1';
+  const g2 = c.accent2 || '#0284c7';
+  const isEnCourse = c.langKey === 'en' || c.id === 8;
+  const vectorEmblem = isEnCourse
+    ? `<svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22" stroke="rgba(255,255,255,0.35)"/><path d="M18 26c0-4 3-7 7-7h14c4 0 7 3 7 7v9c0 4-3 7-7 7h-9l-7 6v-6h-1c-3 0-4-3-4-7z" fill="rgba(255,255,255,0.16)"/><path d="M26 30h12M26 35h8"/></svg>`
+    : `<svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22" stroke="rgba(255,255,255,0.35)"/><circle cx="32" cy="32" r="14" fill="rgba(255,255,255,0.14)"/><path d="M18 32h28M32 18a18 18 0 0 1 5 14 18 18 0 0 1-5 14 18 18 0 0 1-5-14 18 18 0 0 1 5-14z"/></svg>`;
   return `
     <div class="course-card glass-neon" onclick="openCourse(${c.id})" style="position:relative;animation:fadeIn .4s ease">
-      <div style="position:relative;height:120px;overflow:hidden">
-        <img src="${c.img}" style="width:100%;height:100%;object-fit:cover;transition:.4s" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
-        <div style="position:absolute;top:10px;left:10px;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:800;color:white;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.2)">${c.cat}</div>
+      <div style="position:relative;height:132px;overflow:hidden;background:linear-gradient(135deg,${g1},${g2});display:flex;align-items:center;justify-content:space-between;padding:18px 20px;">
+        <div style="position:relative;z-index:2;">
+          <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(15,23,42,0.45);padding:5px 11px;border-radius:999px;font-size:.72rem;font-weight:800;color:#fff;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.24);margin-bottom:10px;">${catLabel}</div>
+          <div style="font-size:.78rem;font-weight:800;color:rgba(255,255,255,0.9);letter-spacing:0.4px;">${isEnCourse ? 'CEFR A1–B2 • IELTS' : 'S. Saidov • telc A1–B2'}</div>
+        </div>
+        <div style="position:relative;z-index:2;filter:drop-shadow(0 8px 18px rgba(0,0,0,0.28));">${vectorEmblem}</div>
       </div>
       <div style="padding:20px">
-        <h3 style="font-size:1.25rem;font-weight:900;margin-bottom:6px">${c.title}</h3>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:15px;color:var(--text3);font-size:.85rem">
-          <span>👨‍🏫 ${c.teacher}</span>
+        <h3 style="font-size:1.25rem;font-weight:900;margin-bottom:6px">${titleLabel}</h3>
+        <p style="font-size:0.82rem;color:var(--text3);margin:0 0 12px;line-height:1.45">${descLabel}</p>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;color:var(--text3);font-size:.84rem">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>${teacherLabel}</span>
           <span style="color:var(--yellow);font-weight:900;margin-left:auto">🏆 ${c.xpReward} XP</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;margin-bottom:8px;color:var(--text3);font-weight:700">
-          <span>${cp.done.length}/${c.lessons.length} dars</span>
+          <span>${doneCnt}/${totalCnt} ${t('lessonsUnit')}</span>
           <span>${progPercent}%</span>
         </div>
-        <div style="height:6px;background:rgba(255,255,255,0.05);border-radius:10px;overflow:hidden">
-          <div style="width:${progPercent}%;height:100%;background:linear-gradient(90deg, var(--accent), var(--cyan));box-shadow:0 0 10px var(--accent)"></div>
+        <div style="height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
+          <div style="width:${progPercent}%;height:100%;background:linear-gradient(90deg, ${g1}, ${g2});box-shadow:0 0 10px ${g1}"></div>
         </div>
       </div>
     </div>`;
@@ -1628,12 +1660,12 @@ function renderDash() {
               <circle cx="7" cy="35" r="1.8" fill="#6ee7b7" class="anim-sparkle"/>
             </svg>
           </div>
-          <span class="pro-stat-badge">Umumiy XP</span>
+          <span class="pro-stat-badge">${t('dashStatXpBadge')}</span>
         </div>
         <div>
           <div id="statXP" class="pro-stat-val">${xp.toLocaleString()}</div>
-          <div class="pro-stat-label">To'plangan Ballar</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>+50 XP bugungi maqsad</div>
+          <div class="pro-stat-label">${t('statXPLabel')}</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashDailyGoalFoot')}</div>
         </div>
       </div>
 
@@ -1684,12 +1716,12 @@ function renderDash() {
               <circle cx="24" cy="6" r="1.2" fill="#ffffff" class="anim-sparkle"/>
             </svg>
           </div>
-          <span class="pro-stat-badge">Daraja</span>
+          <span class="pro-stat-badge">${t('dashStatLevelBadge')}</span>
         </div>
         <div>
           <div id="statLevel" class="pro-stat-val">${lv}</div>
-          <div class="pro-stat-label">Hozirgi Bosqich</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>Keyingisiga: 500 XP</div>
+          <div class="pro-stat-label">${t('statLevelLabel')}</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashNextLevelFoot')}: 500 XP</div>
         </div>
       </div>
 
@@ -1740,12 +1772,12 @@ function renderDash() {
               <circle cx="24" cy="7" r="1.8" fill="#ffffff" class="anim-sparkle"/>
             </svg>
           </div>
-          <span class="pro-stat-badge">Kurslar</span>
+          <span class="pro-stat-badge">${t('courses')}</span>
         </div>
         <div>
           <div id="statCourses" class="pro-stat-val">${dc} / ${COURSES.length}</div>
-          <div class="pro-stat-label">Tugatilgan Kurslar</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>4 ta interaktiv kurs</div>
+          <div class="pro-stat-label">${t('statCoursesLabel')}</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashTwoLangFoot')}</div>
         </div>
       </div>
 
@@ -1791,12 +1823,12 @@ function renderDash() {
               <circle cx="37" cy="11" r="1.5" fill="#fef08a" class="anim-sparkle"/>
             </svg>
           </div>
-          <span class="pro-stat-badge">Testlar</span>
+          <span class="pro-stat-badge">${t('dashStatTestsBadge')}</span>
         </div>
         <div>
           <div id="statTests" class="pro-stat-val">${dt}</div>
-          <div class="pro-stat-label">O'tilgan Testlar</div>
-          <div class="pro-stat-foot"><span class="stat-live-dot"></span>Sinovga tayyor</div>
+          <div class="pro-stat-label">${t('statTestsLabel')}</div>
+          <div class="pro-stat-foot"><span class="stat-live-dot"></span>${t('dashReadyFoot')}</div>
         </div>
       </div>
     </div>
@@ -1811,15 +1843,15 @@ function renderDash() {
           <div style="display:inline-flex;gap:4px;background:rgba(0,0,0,0.55);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.08)">
             <button id="chartTabCourses" class="dash-mode-pill ${curMode === 'courses' ? 'active' : ''}" onclick="switchChartMode('courses')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-              🎯 Fanlar Progressi
+              ${t('dashTabCourses')}
             </button>
             <button id="chartTabDaily" class="dash-mode-pill ${curMode === 'daily' ? 'active' : ''}" onclick="switchChartMode('daily')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              📈 Kunlik Faollik (XP)
+              ${t('dashTabDaily')}
             </button>
             <button id="chartTabTotal" class="dash-mode-pill ${curMode === 'total' ? 'active' : ''}" onclick="switchChartMode('total')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-              🏆 Jami O'sish & Reyting
+              ${t('dashTabTotal')}
             </button>
           </div>
 
@@ -2094,15 +2126,19 @@ async function initDashboardCharts() {
 
   const mode = currentChartMode || localStorage.getItem('edubot_chart_mode') || 'courses';
 
-  // Platformaning 4 ta real fani / kursi
+  // Platformaning 2 ta asosiy til kursi (Deutsch & English)
+  const dTotal = typeof DEUTSCH_LEVELS !== 'undefined'
+    ? ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((DEUTSCH_LEVELS[lv]?.topics || []).length), 0)
+    : 56;
+  const eTotal = typeof ENGLISH_LEVELS !== 'undefined'
+    ? ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((ENGLISH_LEVELS[lv]?.topics || []).length), 0)
+    : 8;
   const courseDefs = [
-    { id: 1, title: 'Matematika (5-11 Sinf)', short: '📐 Matematika', color: '#00d2ff', total: 5, reward: 500 },
-    { id: 4, title: 'Organik Kimyo', short: '🧪 Organik Kimyo', color: '#00f59b', total: 5, reward: 480 },
-    { id: 5, title: "O'zbekiston Tarixi", short: '🏛️ O\'zbekiston Tarixi', color: '#f59e0b', total: 5, reward: 450 },
-    { id: 7, title: 'Deutsch AI Lehrer (Nemis Tili)', short: '🇩🇪 Deutsch AI Lehrer', color: '#c084fc', total: 85, reward: 4250 }
+    { id: 7, title: t('courseTitleDe'), short: 'DE • Deutsch AI Lehrer', color: '#6366f1', total: dTotal, reward: 4250 },
+    { id: 8, title: t('courseTitleEn'), short: 'EN • English AI Teacher', color: '#10b981', total: eTotal, reward: 3800 }
   ];
 
-  // 4. Status lentasi: 'courses' rejimida 4 ta fanning interaktiv kartalari, 'daily'/'total' da 7 kunlik lentalar
+  // 4. Status lentasi: 'courses' rejimida 2 ta til kursining interaktiv kartalari
   const trackEl = document.getElementById('dashWeekTrack');
   if (trackEl) {
     if (mode === 'courses') {
@@ -2113,8 +2149,11 @@ async function initDashboardCharts() {
         if (c.id === 7 && typeof getDeutschProgress === 'function') {
           const dp = getDeutschProgress();
           done = Object.values(dp).filter(x => x && x.passed).length;
+        } else if (c.id === 8 && typeof getEnglishProgress === 'function') {
+          const ep = getEnglishProgress();
+          done = Object.values(ep).filter(x => x && x.passed).length;
         }
-        const pct = Math.round((done / c.total) * 100);
+        const pct = Math.round((done / Math.max(1, c.total)) * 100);
         const isComplete = done >= c.total;
         return `
           <div class="dash-course-card" onclick="openCourse(${c.id})" style="border-top:2px solid ${c.color}">
@@ -2129,7 +2168,7 @@ async function initDashboardCharts() {
 
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0">
               <div style="font-size:0.86rem;color:#cbd5e1;font-weight:800">
-                ${done} / ${c.total} <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">Dars</span>
+                ${done} / ${c.total} <span style="font-size:0.72rem;color:#94a3b8;font-weight:600">${t('lessonsUnit')}</span>
               </div>
               <div style="font-size:0.78rem;font-weight:900;color:${done > 0 ? c.color : '#64748b'}">
                 ${pct}%
@@ -2142,10 +2181,10 @@ async function initDashboardCharts() {
 
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
               <span style="font-size:0.7rem;color:${done > 0 ? '#00f59b' : '#94a3b8'};font-weight:700">
-                ${isComplete ? '✅ Tugallangan' : (done > 0 ? '⚡ Jarayonda' : '🚀 Boshlashga tayyor')}
+                ${isComplete ? t('dashStatusDone') : (done > 0 ? t('dashStatusInProg') : t('dashStatusReady'))}
               </span>
               <button class="dash-course-chip-btn" onclick="event.stopPropagation();openCourse(${c.id})">
-                ${done > 0 ? 'Davom etish' : 'Boshlash'} ➔
+                ${done > 0 ? t('dashContinue') : t('dashStart')} ➔
               </button>
             </div>
           </div>
@@ -2804,25 +2843,28 @@ function openCourse(cid) {
   showCourseNotif(cid);
   showPage('courses', document.querySelectorAll('.nav-item')[1]);
 
-  // === MATEMATIKA — sinf tanlash tizimi ===
   const clickedC = COURSES.find(x => x.id === cid);
-  if ((cid === 1 || (clickedC && clickedC.cat && clickedC.cat.includes('MATEMATIKA'))) && typeof MATH_GRADES !== 'undefined') {
-    document.getElementById('coursesList').style.display = 'none';
-    document.getElementById('quizWrap').style.display = 'none';
-    const det = document.getElementById('courseDetail');
-    det.style.display = 'block';
-    renderMathGrades(det);
-    return;
-  }
 
-  // === DEUTSCH AI LEHRER — Nemis tili (A1 - B2, 85 ta dars, Katak Doska) ===
-  if ((cid === 7 || (clickedC && (clickedC.title.includes('Deutsch') || (clickedC.cat && clickedC.cat.includes('NEMIS'))))) && typeof DEUTSCH_LEVELS !== 'undefined') {
+  // === DEUTSCH AI LEHRER — Nemis tili (A1 - B2, S. Saidov, telc Voice AI) ===
+  if ((cid === 7 || (clickedC && (clickedC.langKey === 'de' || clickedC.title.includes('Deutsch')))) && typeof DEUTSCH_LEVELS !== 'undefined') {
     document.getElementById('coursesList').style.display = 'none';
     document.getElementById('quizWrap').style.display = 'none';
     const det = document.getElementById('courseDetail');
     det.style.display = 'block';
     if (typeof renderDeutschHub === 'function') {
       renderDeutschHub(det);
+    }
+    return;
+  }
+
+  // === ENGLISH AI TEACHER — Ingliz tili (A1 - B2, IELTS Speaking Voice AI) ===
+  if ((cid === 8 || (clickedC && (clickedC.langKey === 'en' || clickedC.title.includes('English')))) && typeof ENGLISH_LEVELS !== 'undefined') {
+    document.getElementById('coursesList').style.display = 'none';
+    document.getElementById('quizWrap').style.display = 'none';
+    const det = document.getElementById('courseDetail');
+    det.style.display = 'block';
+    if (typeof renderEnglishHub === 'function') {
+      renderEnglishHub(det);
     }
     return;
   }
@@ -3480,6 +3522,23 @@ function renderAnalyticsPage() {
           doneCount = dDone;
         }
       }
+    } else if (course.id === 8 || (course.title && course.title.includes('English'))) {
+      if (typeof ENGLISH_LEVELS !== 'undefined' && typeof getEnglishProgress === 'function') {
+        const ep = getEnglishProgress();
+        let eDone = 0;
+        let eTotal = 0;
+        ['A1', 'A2', 'B1', 'B2'].forEach(lvl => {
+          const topList = ENGLISH_LEVELS[lvl]?.topics || [];
+          eTotal += topList.length;
+          topList.forEach(t => {
+            if (ep[`${lvl}_${t.id}`] && ep[`${lvl}_${t.id}`].passed) eDone++;
+          });
+        });
+        if (eTotal > 0) {
+          total = eTotal;
+          doneCount = eDone;
+        }
+      }
     }
 
     totalLessonsDone += doneCount;
@@ -3487,29 +3546,14 @@ function renderAnalyticsPage() {
     const pct = Math.min(100, Math.round((doneCount / total) * 100));
 
     const colors = [
-      { border: 'rgba(0, 210, 255, 0.35)', bg: 'rgba(0, 210, 255, 0.12)', grad: 'linear-gradient(90deg, #00d2ff, #00f59b)', text: '#00f59b', color: '#00d2ff' },
-      { border: 'rgba(192, 132, 252, 0.35)', bg: 'rgba(192, 132, 252, 0.12)', grad: 'linear-gradient(90deg, #c084fc, #a855f7)', text: '#c084fc', color: '#c084fc' },
-      { border: 'rgba(0, 245, 155, 0.35)', bg: 'rgba(0, 245, 155, 0.12)', grad: 'linear-gradient(90deg, #00f59b, #10b981)', text: '#00f59b', color: '#00f59b' },
-      { border: 'rgba(245, 158, 11, 0.35)', bg: 'rgba(245, 158, 11, 0.12)', grad: 'linear-gradient(90deg, #f59e0b, #fbbf24)', text: '#fbbf24', color: '#f59e0b' }
+      { border: 'rgba(99, 102, 241, 0.35)', bg: 'rgba(99, 102, 241, 0.12)', grad: 'linear-gradient(90deg, #6366f1, #0284c7)', text: '#818cf8', color: '#6366f1' },
+      { border: 'rgba(0, 245, 155, 0.35)', bg: 'rgba(0, 245, 155, 0.12)', grad: 'linear-gradient(90deg, #059669, #10b981)', text: '#00f59b', color: '#10b981' }
     ];
     const theme = colors[idx % colors.length];
 
-    // Pro SVG Icons for subjects (no crossed X, real professional icons)
-    let svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
-    if (course.title.includes('Matematika')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h3l3-13 4 13h6"/><line x1="12" y1="12" x2="18" y2="12"/></svg>';
-    } else if (course.title.includes('Kimyo')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.15 19.3A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.71-2.7L14 9.31V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/></svg>';
-    } else if (course.title.includes('Tarix')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 2l10 5H2l10-5z"/></svg>';
-    } else if (course.title.includes('Deutsch') || course.title.includes('Nemis')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
-    } else if (course.title.includes('Fizika') || course.title.includes('Mexanika')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r="2.5" fill="' + theme.color + '"/></svg>';
-    } else if (course.title.includes('Ingliz') || course.title.includes('Fluency')) {
+    let svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+    if (course.langKey === 'en' || course.title.includes('English')) {
       svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
-    } else if (course.title.includes('Python') || course.title.includes('Dasturlash')) {
-      svgIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + theme.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
     }
 
     return {
@@ -3752,20 +3796,20 @@ function renderAnalyticsPage() {
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
               </div>
               <div>
-                <h4 style="font-size:1rem;font-weight:900;color:#f8fafc;margin:0">Keyingi Qadam va Tavsiya</h4>
-                <div style="font-size:0.75rem;color:#94a3b8">O'quv samaradorligini oshirish</div>
+                <h4 style="font-size:1rem;font-weight:900;color:#f8fafc;margin:0">${t('dashNextStepTitle')}</h4>
+                <div style="font-size:0.75rem;color:#94a3b8">${t('dashNextStepSub')}</div>
               </div>
             </div>
 
             <p style="font-size:0.86rem;color:#cbd5e1;line-height:1.55;margin:0 0 18px 0">
               ${totalLessonsDone === 0 
-                ? "Platformada hali birorta dars boshlanmadi. Nemis tili yoki Matematika kurslaridan boshlab, darslarni o'zlashtiring va dastlabki XP ballaringizni to'plang!"
-                : "Ajoyib boshlanish! Yangi mavzularni o'rganishda davom eting va bilimingizni testlar orqali sinab boring."}
+                ? t('dashEmptyStartMsg')
+                : t('dashKeepGoingMsg')}
             </p>
 
             <button class="daxshat-btn" onclick="showPage('courses')" style="padding:11px 24px;font-size:0.88rem;display:inline-flex;align-items:center;gap:8px;border-radius:12px;cursor:pointer">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              <span>Kurslar Ro'yxatiga O'tish</span>
+              <span>${t('dashGoCoursesBtn')}</span>
             </button>
           </div>
 
@@ -6278,22 +6322,43 @@ const TRANSLATIONS = {
     login: "KIRISH", register: "RO'YXAT", loginBtn: "🚀 KIRISH", registerBtn: "✨ RO'YXATDAN O'TISH",
     email: "EMAIL", password: "PAROL", name: "ISM",
     feat1: "Bepul boshlash imkoniyati", feat2: "AI bilan 24/7 o'qish", feat3: "Sertifikat va medallar",
-    // Nav
-    dashboard: "Bosh sahifa", courses: "Kurslar", chat: "AI Chat", quiz: "AI Quiz",
-    videos: "Video Darslar", badges: "Medallar", goals: "Maqsadlar", notes: "Eslatmalar",
-    analytics: "Tahlil", premium: "Premium", leaderboard: "Reyting", profile: "Profil",
-    server: "Server", logout: "Chiqish",
+    // Nav & Topbar
+    mainMenu: "Asosiy Menyu", settings: "Sozlamalar",
+    dashboard: "Bosh sahifa", courses: "Kurslar", mistakes: "Mening Xatolarim", arena: "1v1 Arena",
+    chat: "AI Chat", quiz: "AI Quiz", videos: "Video Darslar", badges: "Medallar",
+    goals: "Maqsadlar", notes: "Eslatmalar", analytics: "Tahlil", premium: "Premium",
+    leaderboard: "Reyting", profile: "Profil", server: "Server", logout: "Chiqish",
+    // Courses (Deutsch + English only)
+    courseCatDe: "DE • NEMIS TILI",
+    courseTitleDe: "Deutsch AI Lehrer",
+    courseDescDe: "A1 dan B2 gacha to'liq nemis tili: S. Saidov darsligi, AI Doska, jadvallar va jonli telc ovozli AI!",
+    courseTeacherDe: "Frau Katja & S. Saidov",
+    courseCatEn: "EN • INGLIZ TILI",
+    courseTitleEn: "English AI Teacher",
+    courseDescEn: "A1 dan B2 va IELTS Speaking gacha: jonli ovozli AI suhbat, grammatika jadvallari, lug'at va testlar!",
+    courseTeacherEn: "Emma & Brian (IELTS AI)",
+    lessonsUnit: "dars",
     // Dashboard
     myCourses: "🔥 KURSLARIM", allCourses: "BARCHA KURSLAR",
-    statXPLabel: "Umumiy ball", statLevelLabel: "Hozirgi daraja",
-    statCoursesLabel: "Tugatilgan", statTestsLabel: "O'tilgan testlar",
+    statXPLabel: "To'plangan Ballar", statLevelLabel: "Hozirgi Bosqich",
+    statCoursesLabel: "Tugatilgan Kurslar", statTestsLabel: "O'tilgan Testlar",
+    dashStatXpBadge: "Umumiy XP", dashStatLevelBadge: "Daraja", dashStatTestsBadge: "Testlar",
+    dashDailyGoalFoot: "+50 XP bugungi maqsad", dashNextLevelFoot: "Keyingisiga",
+    dashTwoLangFoot: "2 ta interaktiv til kursi (DE & EN)", dashReadyFoot: "Sinovga tayyor",
+    dashTabCourses: "🎯 Tillar Progressi", dashTabDaily: "📈 Kunlik Faollik (XP)", dashTabTotal: "🏆 Jami O'sish & Reyting",
+    dashStatusDone: "✅ Tugallangan", dashStatusInProg: "⚡ Jarayonda", dashStatusReady: "🚀 Boshlashga tayyor",
+    dashContinue: "Davom etish", dashStart: "Boshlash",
+    dashNextStepTitle: "Keyingi Qadam va Tavsiya", dashNextStepSub: "Tillarni o'zlashtirish samaradorligi",
+    dashEmptyStartMsg: "Hali birorta dars boshlanmadi. Nemis tili (telc) yoki Ingliz tili (IELTS) kursidan boshlab, darslarni o'zlashtiring!",
+    dashKeepGoingMsg: "Ajoyib boshlanish! Yangi til mavzularini o'rganishda va AI bilan jonli gaplashishda davom eting.",
+    dashGoCoursesBtn: "Kurslar Ro'yxatiga O'tish",
     // Chat
-    chatTitle: "🤖 DAXSHAT AI O'QITUVCHI", chatOnline: "24/7 online | Groq AI",
+    chatTitle: "🤖 AI O'QITUVCHI", chatOnline: "24/7 online | Groq + Gemini Live AI",
     chatPlaceholder: "Savolingizni yozing yoki 🎤 bosing...",
-    chatWelcome: "Assalomu alaykum! Men sizning shaxsiy AI o'qituvchingizman 🎓 Matematika, fizika, ingliz tili yoki boshqa fanlardan savol bering!",
+    chatWelcome: "Assalomu alaykum! Men sizning shaxsiy AI o'qituvchingizman 🎓 Nemis tili (telc) va Ingliz tili (IELTS) bo'yicha istalgan savol bering!",
     // Pages
     aiquizTitle: "✨ AI QUIZ GENERATOR",
-    aiquizSub: "🤖 Istalgan mavzuda AI test yaratinglar",
+    aiquizSub: "🤖 Nemis va Ingliz tillaridan AI test yarating",
     topicLabel: "MAVZU", diffLabel: "QIYINLIK", countLabel: "SONI",
     genBtn: "🚀 Quiz Yaratish", explainBtn: "💡 Mavzuni Tushuntir",
     easy: "😊 Oson", medium: "😐 O'rtacha", hard: "🔥 Qiyin",
@@ -6302,7 +6367,7 @@ const TRANSLATIONS = {
     badgesProgress: "to'plangan",
     goalsTitle: "🎯 MAQSADLARIM",
     addGoalTitle: "➕ Yangi maqsad qo'shish",
-    goalName: "MAQSAD NOMI", goalSubject: "FAN", goalDeadline: "MUDDAT",
+    goalName: "MAQSAD NOMI", goalSubject: "TIL / FAN", goalDeadline: "MUDDAT",
     goalEmoji: "EMOJI",
     addGoalBtn: "🎯 Maqsad qo'shish",
     activeGoals: "⚡ Faol maqsadlar", doneGoals: "✅ Bajarilgan",
@@ -6313,8 +6378,8 @@ const TRANSLATIONS = {
     noteTitlePh: "Sarlavha...", noteContentPh: "Eslatma matnini yozing...",
     saveBtn: "💾 Saqlash", enhanceBtn: "✨ AI bilan yaxshilash",
     noNotes: "Hali eslatma yo'q!",
-    analyticsTitle: "📊 O'QUVIN TAHLIL",
-    xpChart: "📈 XP Rivojlanish", subjectChart: "📚 Fanlar bo'yicha progress",
+    analyticsTitle: "📊 O'QUV TAHLIL",
+    xpChart: "📈 XP Rivojlanish", subjectChart: "📚 Tillar bo'yicha progress",
     resultsChart: "🏆 Natijalar taqsimoti", aiFeedbackTitle: "🤖 AI Shaxsiy Maslahat",
     refreshBtn: "🔄 Yangilash",
     paymentTitle: "💳 PREMIUM REJALAR",
@@ -6323,15 +6388,11 @@ const TRANSLATIONS = {
     leaderboardTitle: "🏆 REYTING",
     profileTitle: "PROFIL",
     serverTitle: "🖥️ ADMIN PANEL",
-    // Search
     searchPh: "Kurs, mavzu qidiring...", searchResults: "Qidiruv natijalari", noResults: "Hech narsa topilmadi",
-    // Buttons/common
     back: "← Orqaga", completed: "✅ TUGATILDI", locked: "🔒 Qulflangan",
     loading: "Yuklanmoqda...", error: "Xato", send: "➤",
-    // Profile
     profProgress: "PROGRESS", profActivity: "FAOLIYAT", profBadges: "YUTUQLAR",
     profDevice: "QURILMA", profAccount: "HISOB",
-    // Admin
     admStats: "📊 Statistika", admUsers: "👥 Foydalanuvchilar", admServer: "🖥️ Server",
     admTotalUsers: "Jami foydalanuvchi", admTotalXP: "Umumiy XP",
     admActiveToday: "Bugun faol", admNewWeek: "Bu hafta yangi",
@@ -6340,91 +6401,130 @@ const TRANSLATIONS = {
     admUpdate: "🔄 Yangilash", admDelete: "🗑 O'chirish",
     admServerStatus: "⚙️ Server holati", admMemory: "💾 Xotira",
     admCheckBtn: "💓 Server tekshirish",
-    // Payment
     payMethod: "TO'LOV USULI", cardNum: "KARTA RAQAMI",
     expiry: "MUDDATI", smsCode: "SMS KOD",
-    payConfirm: "💳 To'lash", paySuccess: "TO'LOV MUVAFFAQIYATLI!",
+    payConfirm: "💳 To'lash", paySuccess: "TO'LOV MUVAFFAQIYATLI!"
   },
-  ru: {
-    welcome: "Добро пожаловать! 👋", welcomeSub: "Войдите или зарегистрируйтесь",
-    login: "ВОЙТИ", register: "РЕГИСТРАЦИЯ", loginBtn: "🚀 ВОЙТИ", registerBtn: "✨ ЗАРЕГИСТРИРОВАТЬСЯ",
-    email: "EMAIL", password: "ПАРОЛЬ", name: "ИМЯ",
-    feat1: "Начать бесплатно", feat2: "Учиться с AI 24/7", feat3: "Сертификаты и медали",
-    dashboard: "Главная", courses: "Курсы", chat: "AI Чат", quiz: "AI Тест",
-    videos: "Видео Уроки", badges: "Медали", goals: "Цели", notes: "Заметки",
-    analytics: "Аналитика", premium: "Премиум", leaderboard: "Рейтинг", profile: "Профиль",
-    server: "Сервер", logout: "Выйти",
-    myCourses: "🔥 МОИ КУРСЫ", allCourses: "ВСЕ КУРСЫ",
-    statXPLabel: "Всего очков", statLevelLabel: "Текущий уровень",
-    statCoursesLabel: "Завершено", statTestsLabel: "Пройдено тестов",
-    chatTitle: "🤖 AI УЧИТЕЛЬ", chatOnline: "24/7 онлайн | Groq AI",
-    chatPlaceholder: "Напишите вопрос или нажмите 🎤...",
-    chatWelcome: "Привет! Я ваш личный AI учитель 🎓 Задавайте вопросы по математике, физике, английскому и другим предметам!",
-    aiquizTitle: "✨ AI ГЕНЕРАТОР ТЕСТОВ",
-    aiquizSub: "🤖 Создайте тест на любую тему с AI",
-    topicLabel: "ТЕМА", diffLabel: "СЛОЖНОСТЬ", countLabel: "КОЛ-ВО",
-    genBtn: "🚀 Создать тест", explainBtn: "💡 Объяснить тему",
-    easy: "😊 Лёгкий", medium: "😐 Средний", hard: "🔥 Сложный",
-    videosTitle: "🎬 ВИДЕО УРОКИ",
-    badgesTitle: "🏅 МЕДАЛИ & ДОСТИЖЕНИЯ",
-    badgesProgress: "получено",
-    goalsTitle: "🎯 МОИ ЦЕЛИ",
-    addGoalTitle: "➕ Добавить новую цель",
-    goalName: "НАЗВАНИЕ ЦЕЛИ", goalSubject: "ПРЕДМЕТ", goalDeadline: "СРОК",
-    goalEmoji: "ЭМОДЖИ",
-    addGoalBtn: "🎯 Добавить цель",
-    activeGoals: "⚡ Активные цели", doneGoals: "✅ Выполненные",
-    noGoals: "Целей ещё нет. Добавьте первую цель!",
-    doneBtn: "✓ Выполнено",
-    notesTitle: "📓 МОИ ЗАМЕТКИ",
-    addNoteTitle: "➕ Новая заметка",
-    noteTitlePh: "Заголовок...", noteContentPh: "Напишите заметку...",
-    saveBtn: "💾 Сохранить", enhanceBtn: "✨ Улучшить AI",
-    noNotes: "Заметок ещё нет!",
-    analyticsTitle: "📊 АНАЛИТИКА",
-    xpChart: "📈 Прогресс XP", subjectChart: "📚 По предметам",
-    resultsChart: "🏆 Результаты", aiFeedbackTitle: "🤖 AI Совет",
-    refreshBtn: "🔄 Обновить",
-    paymentTitle: "💳 ПРЕМИУМ ПЛАНЫ",
-    paymentSafe: "🔒 Безопасная оплата",
-    freePlan: "БЕСПЛАТНО", monthly: "/ в месяц", buyBtn: "💳 Купить", currentPlan: "Текущий план",
-    leaderboardTitle: "🏆 РЕЙТИНГ",
-    profileTitle: "ПРОФИЛЬ",
-    serverTitle: "🖥️ ПАНЕЛЬ АДМИНИСТРАТОРА",
-    searchPh: "Поиск курсов, тем...", searchResults: "Результаты", noResults: "Ничего не найдено",
-    back: "← Назад", completed: "✅ ЗАВЕРШЕНО", locked: "🔒 Заблокировано",
-    loading: "Загрузка...", error: "Ошибка", send: "➤",
-    profProgress: "ПРОГРЕСС", profActivity: "АКТИВНОСТЬ", profBadges: "ДОСТИЖЕНИЯ",
-    profDevice: "УСТРОЙСТВО", profAccount: "АККАУНТ",
-    admStats: "📊 Статистика", admUsers: "👥 Пользователи", admServer: "🖥️ Сервер",
-    admTotalUsers: "Всего пользователей", admTotalXP: "Общий XP",
-    admActiveToday: "Активны сегодня", admNewWeek: "Новых за неделю",
-    admRoleChart: "👤 Распределение ролей", admTop5: "🏆 Топ 5 учеников",
-    admSearchPh: "🔍 Имя или email...", admAllRoles: "Все роли",
-    admUpdate: "🔄 Обновить", admDelete: "🗑 Удалить",
-    admServerStatus: "⚙️ Состояние сервера", admMemory: "💾 Память",
-    admCheckBtn: "💓 Проверить сервер",
-    payMethod: "СПОСОБ ОПЛАТЫ", cardNum: "НОМЕР КАРТЫ",
-    expiry: "СРОК", smsCode: "SMS КОД",
-    payConfirm: "💳 Оплатить", paySuccess: "ОПЛАТА УСПЕШНА!",
+  de: {
+    welcome: "Willkommen! 👋", welcomeSub: "Melde dich an oder erstelle ein Konto",
+    login: "ANMELDEN", register: "REGISTRIEREN", loginBtn: "🚀 ANMELDEN", registerBtn: "✨ REGISTRIEREN",
+    email: "E-MAIL", password: "PASSWORT", name: "NAME",
+    feat1: "Kostenlos starten", feat2: "24/7 mit KI lernen", feat3: "Zertifikate & Abzeichen",
+    mainMenu: "Hauptmenü", settings: "Einstellungen",
+    dashboard: "Startseite", courses: "Kurse", mistakes: "Meine Fehler", arena: "1v1 Arena",
+    chat: "KI-Chat", quiz: "KI-Quiz", videos: "Videolektionen", badges: "Abzeichen",
+    goals: "Ziele", notes: "Notizen", analytics: "Analyse", premium: "Premium",
+    leaderboard: "Rangliste", profile: "Profil", server: "Server", logout: "Abmelden",
+    courseCatDe: "DE • DEUTSCHKURS",
+    courseTitleDe: "Deutsch AI Lehrer",
+    courseDescDe: "Komplettkurs A1–B2: S. Saidov Lehrbuch, KI-Tafel, Tabellen & echtes telc Sprechen per Stimme!",
+    courseTeacherDe: "Frau Katja & S. Saidov",
+    courseCatEn: "EN • ENGLISCHKURS",
+    courseTitleEn: "English AI Teacher",
+    courseDescEn: "A1 bis B2 & IELTS Speaking: Live-Sprach-KI, Grammatiktabellen, Lernkarten & Quiz!",
+    courseTeacherEn: "Emma & Brian (IELTS AI)",
+    lessonsUnit: "Lektionen",
+    myCourses: "🔥 MEINE KURSE", allCourses: "ALLE KURSE",
+    statXPLabel: "Gesammelte Punkte", statLevelLabel: "Aktuelle Stufe",
+    statCoursesLabel: "Abgeschlossen", statTestsLabel: "Bestandene Tests",
+    dashStatXpBadge: "Gesamt-XP", dashStatLevelBadge: "Stufe", dashStatTestsBadge: "Tests",
+    dashDailyGoalFoot: "+50 XP Tagesziel", dashNextLevelFoot: "Nächste Stufe",
+    dashTwoLangFoot: "2 interaktive Sprachkurse (DE & EN)", dashReadyFoot: "Bereit zum Üben",
+    dashTabCourses: "🎯 Sprach-Fortschritt", dashTabDaily: "📈 Tagesaktivität (XP)", dashTabTotal: "🏆 Gesamtwachstum",
+    dashStatusDone: "✅ Fertig", dashStatusInProg: "⚡ In Arbeit", dashStatusReady: "🚀 Bereit",
+    dashContinue: "Weiter", dashStart: "Starten",
+    dashNextStepTitle: "Nächster Schritt & Tipp", dashNextStepSub: "Lernfortschritt optimieren",
+    dashEmptyStartMsg: "Noch keine Lektion gestartet. Beginne jetzt mit Deutsch (telc) oder Englisch (IELTS)!",
+    dashKeepGoingMsg: "Toller Start! Lerne neue Themen und sprich täglich live mit deiner KI.",
+    dashGoCoursesBtn: "Zu den Sprachkursen",
+    chatTitle: "🤖 KI-SPRACHLEHRER", chatOnline: "24/7 online | Groq + Gemini Live",
+    chatPlaceholder: "Frage schreiben oder 🎤 drücken...",
+    chatWelcome: "Hallo! Ich bin dein persönlicher KI-Lehrer 🎓 Frag mich alles zu Deutsch (telc) und Englisch (IELTS)!",
+    aiquizTitle: "✨ KI-QUIZ-GENERATOR",
+    aiquizSub: "🤖 Erstelle KI-Tests für Deutsch & Englisch",
+    topicLabel: "THEMA", diffLabel: "SCHWIERIGKEIT", countLabel: "ANZAHL",
+    genBtn: "🚀 Quiz erstellen", explainBtn: "💡 Thema erklären",
+    easy: "😊 Leicht", medium: "😐 Mittel", hard: "🔥 Schwer",
+    videosTitle: "🎬 VIDEOLEKTIONEN",
+    badgesTitle: "🏅 ABZEICHEN & ERFOLGE",
+    badgesProgress: "gesammelt",
+    goalsTitle: "🎯 MEINE ZIELE",
+    addGoalTitle: "➕ Neues Ziel",
+    goalName: "ZIELNAME", goalSubject: "SPRACHE", goalDeadline: "FRIST",
+    goalEmoji: "EMOJI",
+    addGoalBtn: "🎯 Ziel hinzufügen",
+    activeGoals: "⚡ Aktive Ziele", doneGoals: "✅ Erledigt",
+    noGoals: "Noch keine Ziele. Füge dein erstes Lernziel hinzu!",
+    doneBtn: "✓ Erledigt",
+    notesTitle: "📓 MEINE NOTIZEN",
+    addNoteTitle: "➕ Neue Notiz",
+    noteTitlePh: "Titel...", noteContentPh: "Notiz hier schreiben...",
+    saveBtn: "💾 Speichern", enhanceBtn: "✨ Mit KI verbessern",
+    noNotes: "Noch keine Notizen!",
+    analyticsTitle: "📊 LERNANALYSE",
+    xpChart: "📈 XP-Entwicklung", subjectChart: "📚 Nach Sprachen",
+    resultsChart: "🏆 Ergebnisse", aiFeedbackTitle: "🤖 KI-Empfehlung",
+    refreshBtn: "🔄 Aktualisieren",
+    paymentTitle: "💳 PREMIUM-PLÄNE",
+    paymentSafe: "🔒 Sichere Zahlung",
+    freePlan: "KOSTENLOS", monthly: "/ Monat", buyBtn: "💳 Kaufen", currentPlan: "Aktiver Plan",
+    leaderboardTitle: "🏆 RANGLISTE",
+    profileTitle: "PROFIL",
+    serverTitle: "🖥️ ADMIN-BEREICH",
+    searchPh: "Kurse, Themen suchen...", searchResults: "Suchergebnisse", noResults: "Nichts gefunden",
+    back: "← Zurück", completed: "✅ FERTIG", locked: "🔒 Gesperrt",
+    loading: "Wird geladen...", error: "Fehler", send: "➤",
+    profProgress: "FORTSCHRITT", profActivity: "AKTIVITÄT", profBadges: "ERFOLGE",
+    profDevice: "GERÄT", profAccount: "KONTO",
+    admStats: "📊 Statistik", admUsers: "👥 Nutzer", admServer: "🖥️ Server",
+    admTotalUsers: "Nutzer gesamt", admTotalXP: "Gesamt-XP",
+    admActiveToday: "Heute aktiv", admNewWeek: "Neu diese Woche",
+    admRoleChart: "👤 Rollenverteilung", admTop5: "🏆 Top 5 Lernende",
+    admSearchPh: "🔍 Name oder E-Mail...", admAllRoles: "Alle Rollen",
+    admUpdate: "🔄 Aktualisieren", admDelete: "🗑 Löschen",
+    admServerStatus: "⚙️ Serverstatus", admMemory: "💾 Speicher",
+    admCheckBtn: "💓 Server prüfen",
+    payMethod: "ZAHLUNGSART", cardNum: "KARTENNUMMER",
+    expiry: "GÜLTIG BIS", smsCode: "SMS-CODE",
+    payConfirm: "💳 Bezahlen", paySuccess: "ZAHLUNG ERFOLGREICH!"
   },
   en: {
     welcome: "Welcome! 👋", welcomeSub: "Sign in or create an account",
     login: "LOGIN", register: "REGISTER", loginBtn: "🚀 LOGIN", registerBtn: "✨ REGISTER",
     email: "EMAIL", password: "PASSWORD", name: "NAME",
     feat1: "Start for free", feat2: "Learn with AI 24/7", feat3: "Certificates & badges",
-    dashboard: "Dashboard", courses: "Courses", chat: "AI Chat", quiz: "AI Quiz",
-    videos: "Video Lessons", badges: "Badges", goals: "Goals", notes: "Notes",
-    analytics: "Analytics", premium: "Premium", leaderboard: "Leaderboard", profile: "Profile",
-    server: "Server", logout: "Logout",
+    mainMenu: "Main Menu", settings: "Settings",
+    dashboard: "Dashboard", courses: "Courses", mistakes: "My Mistakes", arena: "1v1 Arena",
+    chat: "AI Chat", quiz: "AI Quiz", videos: "Video Lessons", badges: "Badges",
+    goals: "Goals", notes: "Notes", analytics: "Analytics", premium: "Premium",
+    leaderboard: "Leaderboard", profile: "Profile", server: "Server", logout: "Logout",
+    courseCatDe: "DE • GERMAN",
+    courseTitleDe: "Deutsch AI Lehrer",
+    courseDescDe: "Complete German A1–B2: S. Saidov textbook, AI Board, grammar tables & live telc Voice AI!",
+    courseTeacherDe: "Frau Katja & S. Saidov",
+    courseCatEn: "EN • ENGLISH",
+    courseTitleEn: "English AI Teacher",
+    courseDescEn: "A1 to B2 & IELTS Speaking: real-time Voice AI conversation, grammar tables, flashcards & quizzes!",
+    courseTeacherEn: "Emma & Brian (IELTS AI)",
+    lessonsUnit: "lessons",
     myCourses: "🔥 MY COURSES", allCourses: "ALL COURSES",
-    statXPLabel: "Total points", statLevelLabel: "Current level",
-    statCoursesLabel: "Completed", statTestsLabel: "Tests passed",
-    chatTitle: "🤖 AI TEACHER", chatOnline: "24/7 online | Groq AI",
+    statXPLabel: "Total Points", statLevelLabel: "Current Level",
+    statCoursesLabel: "Completed Courses", statTestsLabel: "Tests Passed",
+    dashStatXpBadge: "Total XP", dashStatLevelBadge: "Level", dashStatTestsBadge: "Tests",
+    dashDailyGoalFoot: "+50 XP daily goal", dashNextLevelFoot: "Next level",
+    dashTwoLangFoot: "2 interactive language courses (DE & EN)", dashReadyFoot: "Ready to test",
+    dashTabCourses: "🎯 Language Progress", dashTabDaily: "📈 Daily Activity (XP)", dashTabTotal: "🏆 Growth & Rank",
+    dashStatusDone: "✅ Completed", dashStatusInProg: "⚡ In Progress", dashStatusReady: "🚀 Ready to start",
+    dashContinue: "Continue", dashStart: "Start",
+    dashNextStepTitle: "Next Step & Advice", dashNextStepSub: "Optimize your language mastery",
+    dashEmptyStartMsg: "No lessons started yet. Start with German (telc) or English (IELTS) and earn your first XP!",
+    dashKeepGoingMsg: "Awesome start! Keep mastering lessons and talking live with your AI partner.",
+    dashGoCoursesBtn: "Go to Courses",
+    chatTitle: "🤖 AI LANGUAGE TEACHER", chatOnline: "24/7 online | Groq + Gemini Live AI",
     chatPlaceholder: "Type your question or press 🎤...",
-    chatWelcome: "Hello! I'm your personal AI teacher 🎓 Ask me anything about math, physics, English or other subjects!",
+    chatWelcome: "Hello! I'm your personal AI teacher 🎓 Ask me anything about German (telc) or English (IELTS)!",
     aiquizTitle: "✨ AI QUIZ GENERATOR",
-    aiquizSub: "🤖 Generate a test on any topic with AI",
+    aiquizSub: "🤖 Generate German or English quizzes with AI",
     topicLabel: "TOPIC", diffLabel: "DIFFICULTY", countLabel: "COUNT",
     genBtn: "🚀 Generate Quiz", explainBtn: "💡 Explain Topic",
     easy: "😊 Easy", medium: "😐 Medium", hard: "🔥 Hard",
@@ -6433,7 +6533,7 @@ const TRANSLATIONS = {
     badgesProgress: "collected",
     goalsTitle: "🎯 MY GOALS",
     addGoalTitle: "➕ Add new goal",
-    goalName: "GOAL NAME", goalSubject: "SUBJECT", goalDeadline: "DEADLINE",
+    goalName: "GOAL NAME", goalSubject: "LANGUAGE", goalDeadline: "DEADLINE",
     goalEmoji: "EMOJI",
     addGoalBtn: "🎯 Add goal",
     activeGoals: "⚡ Active goals", doneGoals: "✅ Completed",
@@ -6445,7 +6545,7 @@ const TRANSLATIONS = {
     saveBtn: "💾 Save", enhanceBtn: "✨ Enhance with AI",
     noNotes: "No notes yet!",
     analyticsTitle: "📊 LEARNING ANALYTICS",
-    xpChart: "📈 XP Progress", subjectChart: "📚 By subjects",
+    xpChart: "📈 XP Progress", subjectChart: "📚 By languages",
     resultsChart: "🏆 Results distribution", aiFeedbackTitle: "🤖 AI Personal Advice",
     refreshBtn: "🔄 Refresh",
     paymentTitle: "💳 PREMIUM PLANS",
@@ -6469,22 +6569,33 @@ const TRANSLATIONS = {
     admCheckBtn: "💓 Check server",
     payMethod: "PAYMENT METHOD", cardNum: "CARD NUMBER",
     expiry: "EXPIRY", smsCode: "SMS CODE",
-    payConfirm: "💳 Pay now", paySuccess: "PAYMENT SUCCESSFUL!",
+    payConfirm: "💳 Pay now", paySuccess: "PAYMENT SUCCESSFUL!"
   }
 };
 
 let currentLang = localStorage.getItem('edubot_lang') || 'uz';
+if (!TRANSLATIONS[currentLang]) currentLang = 'uz';
 
 function t(key) { return (TRANSLATIONS[currentLang] || TRANSLATIONS.uz)[key] || key; }
 
 function setLang(lang) {
-  currentLang = lang;
-  localStorage.setItem('edubot_lang', lang);
+  currentLang = TRANSLATIONS[lang] ? lang : 'uz';
+  localStorage.setItem('edubot_lang', currentLang);
   applyLang();
-  // Re-render dynamic content in current active page
+  renderAll();
   const activePage = document.querySelector('.page.active');
   if (activePage) {
     const id = activePage.id;
+    if (id === 'dashboard' && typeof renderDash === 'function') renderDash();
+    if (id === 'courses') {
+      if (document.querySelector('[data-voice-studio="1"]') && typeof renderTelcStudioShell === 'function') {
+        renderTelcStudioShell();
+      } else if (document.querySelector('[data-hub="deutsch"]') && typeof renderDeutschHub === 'function') {
+        renderDeutschHub(document.getElementById('courseDetail'));
+      } else if (document.querySelector('[data-hub="english"]') && typeof renderEnglishHub === 'function') {
+        renderEnglishHub(document.getElementById('courseDetail'));
+      }
+    }
     if (id === 'goals') loadGoals();
     if (id === 'notes') loadNotes();
     if (id === 'analytics') loadAnalytics();
@@ -6509,29 +6620,28 @@ function applyLang() {
   ph('admSearch', 'admSearchPh'); ph('noteTitle', 'noteTitlePh'); ph('noteContent', 'noteContentPh');
   ph('aiqTopic', 'topicLabel');
 
-  // 3. Lang button highlight
-  ['uz', 'ru', 'en'].forEach(l => {
+  // 3. Lang button highlight (UZ / EN / DE)
+  ['uz', 'en', 'de'].forEach(l => {
     ['ll' + l, 'tl' + l].forEach(id => {
       const b = document.getElementById(id);
       if (b) { b.classList.toggle('active-lang', l === currentLang); b.classList.toggle('active', l === currentLang); }
     });
   });
 
-  // 4. All page titles (h1, h2, h3) — map by current content
+  // 4. All page titles (h1, h2, h3)
   const h1map = new Map([
-    ['BOSH SAHIFA', tr.dashboard], ['Главная', tr.dashboard], ['Dashboard', tr.dashboard],
-    ['BARCHA KURSLAR', tr.allCourses], ['ВСЕ КУРСЫ', tr.allCourses], ['ALL COURSES', tr.allCourses],
-    ['🖥️ ADMIN PANEL', tr.serverTitle], ['🖥️ ПАНЕЛЬ АДМИНИСТРАТОРА', tr.serverTitle],
-    ['SERVER PANEL', tr.serverTitle],
-    ['🏆 REYTING', tr.leaderboardTitle], ['🏆 РЕЙТИНГ', tr.leaderboardTitle], ['🏆 LEADERBOARD', tr.leaderboardTitle],
-    ['🤖 DAXSHAT AI O\'QITUVCHI', tr.chatTitle], ['🤖 AI УЧИТЕЛЬ', tr.chatTitle], ['🤖 AI TEACHER', tr.chatTitle],
-    ['✨ AI QUIZ GENERATOR', tr.aiquizTitle], ['✨ AI ГЕНЕРАТОР ТЕСТОВ', tr.aiquizTitle],
-    ['🎬 VIDEO DARSLAR', tr.videosTitle], ['🎬 ВИДЕО УРОКИ', tr.videosTitle], ['🎬 VIDEO LESSONS', tr.videosTitle],
-    ['🏅 MEDALLAR & YUTUQLAR', tr.badgesTitle], ['🏅 МЕДАЛИ & ДОСТИЖЕНИЯ', tr.badgesTitle], ['🏅 BADGES & ACHIEVEMENTS', tr.badgesTitle],
-    ['🎯 MAQSADLARIM', tr.goalsTitle], ['🎯 МОИ ЦЕЛИ', tr.goalsTitle], ['🎯 MY GOALS', tr.goalsTitle],
-    ['📓 ESLATMALARIM', tr.notesTitle], ['📓 МОИ ЗАМЕТКИ', tr.notesTitle], ['📓 MY NOTES', tr.notesTitle],
-    ['📊 O\'QUVIN TAHLIL', tr.analyticsTitle], ['📊 АНАЛИТИКА', tr.analyticsTitle], ['📊 LEARNING ANALYTICS', tr.analyticsTitle],
-    ['💳 PREMIUM REJALAR', tr.paymentTitle], ['💳 ПРЕМИУМ ПЛАНЫ', tr.paymentTitle], ['💳 PREMIUM PLANS', tr.paymentTitle],
+    ['BOSH SAHIFA', tr.dashboard], ['Startseite', tr.dashboard], ['Dashboard', tr.dashboard],
+    ['BARCHA KURSLAR', tr.allCourses], ['ALLE KURSE', tr.allCourses], ['ALL COURSES', tr.allCourses],
+    ['🖥️ ADMIN PANEL', tr.serverTitle], ['🖥️ ADMIN-BEREICH', tr.serverTitle],
+    ['🏆 REYTING', tr.leaderboardTitle], ['🏆 RANGLISTE', tr.leaderboardTitle], ['🏆 LEADERBOARD', tr.leaderboardTitle],
+    ['🤖 AI O\'QITUVCHI', tr.chatTitle], ['🤖 DAXSHAT AI O\'QITUVCHI', tr.chatTitle], ['🤖 KI-SPRACHLEHRER', tr.chatTitle], ['🤖 AI LANGUAGE TEACHER', tr.chatTitle],
+    ['✨ AI QUIZ GENERATOR', tr.aiquizTitle], ['✨ KI-QUIZ-GENERATOR', tr.aiquizTitle],
+    ['🎬 VIDEO DARSLAR', tr.videosTitle], ['🎬 VIDEOLEKTIONEN', tr.videosTitle], ['🎬 VIDEO LESSONS', tr.videosTitle],
+    ['🏅 MEDALLAR & YUTUQLAR', tr.badgesTitle], ['🏅 ABZEICHEN & ERFOLGE', tr.badgesTitle], ['🏅 BADGES & ACHIEVEMENTS', tr.badgesTitle],
+    ['🎯 MAQSADLARIM', tr.goalsTitle], ['🎯 MEINE ZIELE', tr.goalsTitle], ['🎯 MY GOALS', tr.goalsTitle],
+    ['📓 ESLATMALARIM', tr.notesTitle], ['📓 MEINE NOTIZEN', tr.notesTitle], ['📓 MY NOTES', tr.notesTitle],
+    ['📊 O\'QUV TAHLIL', tr.analyticsTitle], ['📊 O\'QUVIN TAHLIL', tr.analyticsTitle], ['📊 LERNANALYSE', tr.analyticsTitle], ['📊 LEARNING ANALYTICS', tr.analyticsTitle],
+    ['💳 PREMIUM REJALAR', tr.paymentTitle], ['💳 PREMIUM-PLÄNE', tr.paymentTitle], ['💳 PREMIUM PLANS', tr.paymentTitle]
   ]);
   document.querySelectorAll('h1,h2,h3').forEach(el => {
     const txt = el.textContent.trim();
@@ -6556,14 +6666,6 @@ function applyLang() {
   const exBtn = document.querySelector('[onclick="explainTopic()"]');
   if (exBtn) exBtn.textContent = tr.explainBtn;
 
-  // 7. Topbar buttons
-  document.querySelectorAll('.topbar-btn').forEach(btn => {
-    const txt = btn.textContent.trim();
-    if (txt.includes('Videolar') || txt.includes('Видео') || txt.includes('Video')) btn.textContent = '🎬 ' + tr.videos;
-    if (txt.includes('Medallar') || txt.includes('Медали') || txt.includes('Badges')) btn.textContent = '🏅 ' + tr.badges;
-    if (txt.includes('Premium') || txt.includes('Премиум')) btn.textContent = '💎 ' + tr.premium;
-  });
-
 
   // 9. Difficulty options
   const diff = document.getElementById('aiqDiff');
@@ -6575,20 +6677,20 @@ function applyLang() {
   document.querySelectorAll('label').forEach(el => {
     const txt = el.textContent.trim();
     const labelMap = {
-      'MAVZU': tr.topicLabel, 'ТЕМА': tr.topicLabel, 'TOPIC': tr.topicLabel,
-      'QIYINLIK': tr.diffLabel, 'СЛОЖНОСТЬ': tr.diffLabel, 'DIFFICULTY': tr.diffLabel,
-      'SONI': tr.countLabel, 'КОЛ-ВО': tr.countLabel, 'COUNT': tr.countLabel,
-      'MAQSAD NOMI': tr.goalName, 'НАЗВАНИЕ ЦЕЛИ': tr.goalName, 'GOAL NAME': tr.goalName,
-      'FAN': tr.goalSubject, 'ПРЕДМЕТ': tr.goalSubject, 'SUBJECT': tr.goalSubject,
-      'MUDDAT': tr.goalDeadline, 'СРОК': tr.goalDeadline, 'DEADLINE': tr.goalDeadline,
-      'EMOJI': tr.goalEmoji,
+      'MAVZU': tr.topicLabel, 'ТЕМА': tr.topicLabel, 'TOPIC': tr.topicLabel, 'THEMA': tr.topicLabel,
+      'QIYINLIK': tr.diffLabel, 'СЛОЖНОСТЬ': tr.diffLabel, 'DIFFICULTY': tr.diffLabel, 'SCHWIERIGKEIT': tr.diffLabel,
+      'SONI': tr.countLabel, 'КОЛ-ВО': tr.countLabel, 'COUNT': tr.countLabel, 'ANZAHL': tr.countLabel,
+      'MAQSAD NOMI': tr.goalName, 'НАЗВАНИЕ ЦЕЛИ': tr.goalName, 'GOAL NAME': tr.goalName, 'ZIELNAME': tr.goalName,
+      'FAN': tr.goalSubject, 'TIL / FAN': tr.goalSubject, 'SUBJECT': tr.goalSubject, 'SPRACHE': tr.goalSubject,
+      'MUDDAT': tr.goalDeadline, 'СРОК': tr.goalDeadline, 'DEADLINE': tr.goalDeadline, 'FRIST': tr.goalDeadline,
+      'EMOJI': tr.goalEmoji
     };
     if (labelMap[txt]) el.textContent = labelMap[txt];
   });
 
   // 11. Back buttons
   document.querySelectorAll('.back-btn').forEach(el => {
-    if (el.textContent.includes('Orqaga') || el.textContent.includes('Назад') || el.textContent.includes('Back'))
+    if (el.textContent.includes('Orqaga') || el.textContent.includes('Zurück') || el.textContent.includes('Back'))
       el.textContent = tr.back;
   });
 
@@ -6603,8 +6705,8 @@ function applyLang() {
   // 13. Goals section titles
   document.querySelectorAll('#goalsList h3').forEach(el => {
     const txt = el.textContent.trim();
-    if (txt.includes('Faol') || txt.includes('Активн') || txt.includes('Active')) el.textContent = tr.activeGoals;
-    if (txt.includes('Bajarilgan') || txt.includes('Выполнен') || txt.includes('Completed')) el.textContent = tr.doneGoals;
+    if (txt.includes('Faol') || txt.includes('Aktiv') || txt.includes('Active')) el.textContent = tr.activeGoals;
+    if (txt.includes('Bajarilgan') || txt.includes('Erledigt') || txt.includes('Completed')) el.textContent = tr.doneGoals;
   });
 
   // 14. Admin tabs
@@ -6617,7 +6719,7 @@ function applyLang() {
 
   // 15. Admin stat titles
   [
-    { id: 'stTotalUsers', label: '.adm-stat-label-users', key: 'admTotalUsers' },
+    { id: 'stTotalUsers', label: '.adm-stat-label-users', key: 'admTotalUsers' }
   ].forEach(item => {
     const e = document.querySelector('[data-adm-label="' + item.key + '"]');
     if (e) e.textContent = tr[item.key];
@@ -6631,8 +6733,8 @@ function applyLang() {
 
   // 17. Chat welcome message
   const chatWelcome = document.querySelector('#chatMessages .msg-bubble');
-  if (chatWelcome && (chatWelcome.textContent.includes('Assalomu') || chatWelcome.textContent.includes('Привет') || chatWelcome.textContent.includes('Hello'))) {
-    const greetingHeader = '<strong>' + (currentLang === 'en' ? 'Hello!' : currentLang === 'ru' ? 'Привет!' : 'Assalomu alaykum!') + '</strong> ' + tr.chatWelcome.replace(/^(Assalomu alaykum!|Привет!|Hello!)\s*/i, '');
+  if (chatWelcome && (chatWelcome.textContent.includes('Assalomu') || chatWelcome.textContent.includes('Hallo') || chatWelcome.textContent.includes('Hello'))) {
+    const greetingHeader = '<strong>' + (currentLang === 'en' ? 'Hello!' : currentLang === 'de' ? 'Hallo!' : 'Assalomu alaykum!') + '</strong> ' + tr.chatWelcome.replace(/^(Assalomu alaykum!|Hallo!|Hello!)\s*/i, '');
     chatWelcome.innerHTML = greetingHeader;
   }
 }
