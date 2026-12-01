@@ -546,6 +546,52 @@ async function transcribeGermanAudioBlob(blob) {
   }
 }
 
+function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
+  let totalLen = 0;
+  for (let i = 0; i < pcmChunks.length; i++) totalLen += pcmChunks[i].length;
+  const targetRate = 16000;
+  const ratio = Math.max(1, (inputSampleRate || 48000) / targetRate);
+  const outLen = Math.max(1, Math.floor(totalLen / ratio));
+  const buf = new ArrayBuffer(44 + outLen * 2);
+  const view = new DataView(buf);
+
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + outLen * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, outLen * 2, true);
+
+  const merged = new Float32Array(totalLen);
+  let pos = 0;
+  for (let i = 0; i < pcmChunks.length; i++) {
+    merged.set(pcmChunks[i], pos);
+    pos += pcmChunks[i].length;
+  }
+
+  let offset = 44;
+  for (let i = 0; i < outLen; i++) {
+    const startIdx = Math.floor(i * ratio);
+    const endIdx = Math.min(totalLen, Math.max(startIdx + 1, Math.floor((i + 1) * ratio)));
+    let acc = 0;
+    for (let j = startIdx; j < endIdx; j++) acc += merged[j];
+    const sample = Math.max(-1, Math.min(1, acc / (endIdx - startIdx)));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+    offset += 2;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
 async function startRecorderMic(silentOnFail) {
   stopTelcAudio();
   stopTelcMic(true, false);
@@ -563,45 +609,45 @@ async function startRecorderMic(silentOnFail) {
     return;
   }
 
-  const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  let chosenMime = '';
-  for (const m of mimeCandidates) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) {
-      chosenMime = m;
-      break;
-    }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) {
+    showTelcNotice("⚠️ Brauzer Web Audio ni qo‘llab-quvvatlamaydi. Matn yozib yuboring.");
+    return;
   }
+
+  if (!telcAudioCtx || telcAudioCtx.state === 'closed') telcAudioCtx = new AC();
+  if (telcAudioCtx.state === 'suspended') {
+    await telcAudioCtx.resume().catch(() => {});
+  }
+
+  const src = telcAudioCtx.createMediaStreamSource(telcMicStream);
+  const proc = telcAudioCtx.createScriptProcessor(4096, 1, 1);
+  const muteGain = telcAudioCtx.createGain();
+  muteGain.gain.value = 0;
 
   telcRecordedChunks = [];
   telcShouldTranscribe = true;
   telcSpeechHeard = false;
   telcSpeechStartedAt = Date.now();
   telcLastVoiceAt = Date.now();
+  let peakRms = 0;
+  let lastMeterUi = 0;
+  const maxSamples = Math.round((telcAudioCtx.sampleRate || 48000) * 35);
+  let collectedSamples = 0;
 
-  let rec;
-  try {
-    rec = chosenMime
-      ? new MediaRecorder(telcMicStream, { mimeType: chosenMime, audioBitsPerSecond: 32000 })
-      : new MediaRecorder(telcMicStream);
-  } catch (e) {
-    rec = new MediaRecorder(telcMicStream);
-  }
-  telcRecorder = rec;
+  const finishPcmCapture = async () => {
+    if (!telcRecorder || telcRecorder.state === 'inactive') return;
+    telcRecorder.state = 'inactive';
+    telcRecorder = null;
 
-  rec.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) telcRecordedChunks.push(e.data);
-  };
+    try { proc.onaudioprocess = null; } catch (e) {}
+    try { proc.disconnect(); } catch (e) {}
+    try { src.disconnect(); } catch (e) {}
+    try { muteGain.disconnect(); } catch (e) {}
 
-  rec.onstop = async () => {
-    if (telcVadRafId) {
-      try { cancelAnimationFrame(telcVadRafId); } catch (e) {}
-      telcVadRafId = null;
-    }
     const shouldSend = telcShouldTranscribe;
     const chunks = telcRecordedChunks.slice();
-    const hadSpeech = telcSpeechHeard;
-    const recMime = rec.mimeType || chosenMime || 'audio/webm';
-    telcRecorder = null;
+    const capturedPeak = peakRms;
     telcRecordedChunks = [];
     telcState.isListening = false;
     telcState.micLevel = 0;
@@ -612,28 +658,28 @@ async function startRecorderMic(silentOnFail) {
       return;
     }
 
-    const audioBlob = new Blob(chunks, { type: recMime });
     const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
-    if (audioBlob.size < 450) {
+    if (capturedPeak < 0.0012) {
       updateTelcMicUi();
       updateTelcVoiceStage();
-      showTelcNotice("⚠️ Audio yozilmadi — qaytadan gapirib ko‘ring.", 3800);
+      const devHint = trackLabel ? ` (${trackLabel})` : '';
+      showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — Windows/naushnik mikrofonini yoqing yoki yozib yuboring.`, 5000);
       return;
     }
 
+    const wavBlob = encodePcmToWavBlob(chunks, telcAudioCtx ? telcAudioCtx.sampleRate : 48000);
     telcState.isTranscribing = true;
     updateTelcMicUi();
     updateTelcVoiceStage();
 
     try {
-      const text = await transcribeGermanAudioBlob(audioBlob);
+      const text = await transcribeGermanAudioBlob(wavBlob);
       telcState.isTranscribing = false;
       updateTelcMicUi();
       updateTelcVoiceStage();
 
       if (!text) {
-        const devHint = (!hadSpeech && trackLabel) ? ` (Mikrofon: ${trackLabel})` : '';
-        showTelcNotice(`⚠️ Ovoz aniqlanmadi${devHint} — mikrofonga yaqinroq gapiring yoki matn yozib yuboring.`, 4500);
+        showTelcNotice("⚠️ So‘zlar aniq eshitilmadi — mikrofonga yaqinroq gapiring yoki yozib yuboring.", 4000);
         return;
       }
       await sendTelcUserTurn(text);
@@ -645,55 +691,50 @@ async function startRecorderMic(silentOnFail) {
     }
   };
 
-  // Start RMS volume monitor + adaptive auto end-of-speech VAD
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) {
-      if (!telcAudioCtx || telcAudioCtx.state === 'closed') telcAudioCtx = new AC();
-      if (telcAudioCtx.state === 'suspended') await telcAudioCtx.resume().catch(() => {});
-      const src = telcAudioCtx.createMediaStreamSource(telcMicStream);
-      const analyser = telcAudioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      src.connect(analyser);
-      const dataArr = new Uint8Array(analyser.fftSize);
-      let lastMeterUi = 0;
-      let peakRms = 0;
+  telcRecorder = {
+    state: 'recording',
+    stop: finishPcmCapture
+  };
 
-      const tickMeter = () => {
-        if (!telcState.isListening || telcRecorder !== rec) return;
-        analyser.getByteTimeDomainData(dataArr);
-        let sumSq = 0;
-        for (let i = 0; i < dataArr.length; i++) {
-          const v = (dataArr[i] - 128) / 128;
-          sumSq += v * v;
-        }
-        const rms = Math.sqrt(sumSq / dataArr.length);
-        if (rms > peakRms) peakRms = rms;
-        telcState.micLevel = Math.min(1, rms * 28);
+  proc.onaudioprocess = (ev) => {
+    if (!telcState.isListening || !telcRecorder) return;
+    const input = ev.inputBuffer.getChannelData(0);
+    const copy = new Float32Array(input.length);
+    copy.set(input);
+    telcRecordedChunks.push(copy);
+    collectedSamples += copy.length;
 
-        const now = Date.now();
-        if (rms > 0.005) {
-          telcSpeechHeard = true;
-          telcLastVoiceAt = now;
-        }
+    let sumSq = 0;
+    for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
+    const rms = Math.sqrt(sumSq / copy.length);
+    if (rms > peakRms) peakRms = rms;
+    telcState.micLevel = Math.min(1, rms * 28);
 
-        if (now - lastMeterUi > 110) {
-          lastMeterUi = now;
-          updateTelcMicUi();
-        }
-
-        // Avto-yuborish faqat haqiqiy gap eshitilgandan keyin 1.8s jimlikda ishlaydi
-        if (peakRms > 0.012 && telcSpeechHeard && (now - telcLastVoiceAt > 1800) && (now - telcSpeechStartedAt > 1400)) {
-          stopTelcMic(false, false);
-          return;
-        }
-        telcVadRafId = requestAnimationFrame(tickMeter);
-      };
-      telcVadRafId = requestAnimationFrame(tickMeter);
+    const now = Date.now();
+    if (rms > 0.005) {
+      telcSpeechHeard = true;
+      telcLastVoiceAt = now;
     }
-  } catch (e) {}
 
-  rec.start(250);
+    if (now - lastMeterUi > 110) {
+      lastMeterUi = now;
+      updateTelcMicUi();
+    }
+
+    if (collectedSamples >= maxSamples) {
+      stopTelcMic(false, false);
+      return;
+    }
+
+    if (peakRms > 0.012 && telcSpeechHeard && (now - telcLastVoiceAt > 1800) && (now - telcSpeechStartedAt > 1400)) {
+      stopTelcMic(false, false);
+    }
+  };
+
+  src.connect(proc);
+  proc.connect(muteGain);
+  muteGain.connect(telcAudioCtx.destination);
+
   telcState.isListening = true;
   telcState.statusNotice = '';
   updateTelcMicUi();
@@ -715,7 +756,7 @@ function toggleTelcMic(forceStart = false, silentOnFail = false) {
     return;
   }
 
-  if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+  if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)) {
     startRecorderMic(silentOnFail);
     return;
   }

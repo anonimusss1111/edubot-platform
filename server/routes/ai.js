@@ -388,6 +388,9 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
     try {
       result = await transcribeWithModel('whisper-large-v3-turbo');
     } catch (e) {
+      if (/could not process file|invalid media/i.test(e.message || '')) {
+        return res.json({ success: true, text: '', noSpeechProb: 1 });
+      }
       result = await transcribeWithModel('whisper-large-v3');
     }
 
