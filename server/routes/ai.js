@@ -139,7 +139,80 @@ async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferred
       console.warn(`[AI Groq] Model '${model}' xato: ${err.message}. Keyingisiga...`);
     }
   }
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      return await callGeminiRest(messages, maxTokens, temperature, jsonMode, schemaCheck);
+    } catch (gemErr) {
+      console.warn('[AI Gemini Fallback Error]', gemErr.message);
+      lastError = gemErr;
+    }
+  }
   throw lastError || new Error('Barcha AI modellari band');
+}
+
+async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jsonMode = false, schemaCheck = 'whiteboard') {
+  const gemKey = process.env.GEMINI_API_KEY;
+  if (!gemKey) throw new Error('GEMINI_API_KEY mavjud emas');
+
+  const sysParts = [];
+  const contents = [];
+  for (const m of (messages || [])) {
+    if (!m || !m.content) continue;
+    if (m.role === 'system') sysParts.push(String(m.content));
+    else contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content) }] });
+  }
+  if (!contents.length) contents.push({ role: 'user', parts: [{ text: 'Hallo!' }] });
+
+  const gemModels = ['gemini-3-flash-preview', 'gemini-3.5-flash'];
+  let lastErr = null;
+  for (const gModel of gemModels) {
+    try {
+      const bodyObj = {
+        contents,
+        generationConfig: { maxOutputTokens: maxTokens, temperature }
+      };
+      if (sysParts.length) bodyObj.systemInstruction = { parts: [{ text: sysParts.join('\n\n') }] };
+      if (jsonMode) bodyObj.generationConfig.responseMimeType = 'application/json';
+
+      const bodyStr = JSON.stringify(bodyObj);
+      const txt = await new Promise((resolve, reject) => {
+        const gReq = https.request({
+          hostname: 'generativelanguage.googleapis.com',
+          path: `/v1beta/models/${gModel}:generateContent?key=${gemKey}`,
+          method: 'POST',
+          agent: keepAliveAgent,
+          headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) }
+        }, (gRes) => {
+          let data = '';
+          gRes.on('data', c => data += c);
+          gRes.on('end', () => {
+            try {
+              const p = JSON.parse(data);
+              if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
+                return reject(new Error(p.error?.message || `Gemini HTTP ${gRes.statusCode}`));
+              }
+              const out = p.candidates?.[0]?.content?.parts?.map(pt => pt.text || '').join('') || '';
+              if (!out) return reject(new Error('Gemini bo\'sh javob qaytardi'));
+              if (jsonMode && schemaCheck === 'whiteboard') {
+                const s = out.indexOf('{'), e = out.lastIndexOf('}') + 1;
+                const parsed = JSON.parse(out.slice(s, e));
+                if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) return reject(new Error('Gemini yetarli qadam qaytarmadi'));
+              }
+              resolve(out);
+            } catch (e) { reject(e); }
+          });
+        });
+        gReq.setTimeout(20000, () => gReq.destroy(new Error('Gemini javobi kechikdi')));
+        gReq.on('error', reject);
+        gReq.write(bodyStr);
+        gReq.end();
+      });
+      return txt;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Gemini modellari band');
 }
 
 function sanitizeAiResponse(text) {
@@ -409,6 +482,88 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
   } catch (err) {
     console.warn('[Deutsch Transcribe Error]', err.message);
     res.status(500).json({ message: 'Ovozni tanishda xato: ' + err.message });
+  }
+});
+
+// ===== GEMINI LIVE REAL-TIME SPEECH-TO-SPEECH EPHEMERAL TOKEN =====
+router.post('/gemini-live-token', async (req, res) => {
+  try {
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!geminiKey) {
+      return res.json({ available: false, reason: 'GEMINI_API_KEY sozlanmagan' });
+    }
+
+    const { level = 'A1', partName = '', scenario = {}, voiceName = 'Katja' } = req.body || {};
+    const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(level).toUpperCase())
+      ? String(level).toUpperCase()
+      : 'A1';
+
+    const levelGuides = {
+      A1: 'Sprich sehr langsam, deutlich und in ganz einfachen A1-Sätzen (Präsens, kurze Fragen, Name/Herkunft/Wohnort/Hobby/Alltag).',
+      A2: 'Sprich ruhig und klar auf A2-Niveau (Alltagsgespräche, Perfekt, weil/aber, einfache Vorschläge und Vergleiche).',
+      B1: 'Sprich flüssig und natürlich auf B1-Niveau (Meinung begründen, Erfahrungen erzählen, Vorschläge machen, Kompromisse finden).',
+      B2: 'Sprich authentisch, anspruchsvoll und nuanciert auf B2-Niveau (Präsentation nachfragen, Pro/Contra diskutieren, Konjunktiv II, Lösungen aushandeln).'
+    };
+
+    const whoDe = voiceName === 'Conrad' ? 'Herr Conrad' : 'Frau Katja';
+    const geminiVoice = voiceName === 'Conrad' ? 'Fenrir' : 'Aoede';
+    const points = Array.isArray(scenario.points) && scenario.points.length
+      ? scenario.points.join(', ')
+      : 'Freies Gespräch';
+
+    const systemInstruction = `Du bist ${whoDe}, eine freundliche, geduldige und sehr kompetente muttersprachliche Deutsch-Prüferin bzw. Gesprächspartnerin (${lvl}, ${partName || 'telc Sprechen'}).
+Aktuelles Szenario: "${scenario.title || 'Freies Gespräch'}".
+Aufgabe: ${scenario.situationDe || 'Führe ein echtes deutsches Gespräch.'}
+Wichtige Punkte: ${points}.
+
+WICHTIGE REGELN FÜR DAS LIVE-GESPRÄCH:
+1. ${levelGuides[lvl]}
+2. Sprich ausschließlich klares, natürliches Deutsch! (Nur wenn der Lernende ausdrücklich um usbekische Hilfe bittet, erkläre kurz auf Usbekisch und kehre sofort zum Deutschen zurück.)
+3. Antworte immer lebendig in 1 bis 3 kurzen Sätzen und stelle am Ende genau EINE klare, passende Frage oder Gegenreaktion, damit ein echtes Gespräch entsteht.
+4. Wenn der Lernende einen wichtigen Grammatikfehler macht (z. B. Verbposition oder Kasus), wiederhole beiläufig die richtige Form freundlich („Ach, du wohnst seit zwei Jahren in Taschkent — super!“) und führe das Gespräch flüssig weiter.`;
+
+    const expireTime = new Date(Date.now() + 12 * 60 * 1000).toISOString();
+    const tokPayload = JSON.stringify({ expireTime, uses: 1 });
+    const tokData = await new Promise((resolve, reject) => {
+      const tReq = https.request({
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1alpha/auth_tokens?key=${geminiKey}`,
+        method: 'POST',
+        agent: keepAliveAgent,
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(tokPayload) }
+      }, (tRes) => {
+        let out = '';
+        tRes.on('data', c => out += c);
+        tRes.on('end', () => {
+          try {
+            const p = JSON.parse(out);
+            if (tRes.statusCode < 200 || tRes.statusCode >= 300 || !p.name) {
+              return reject(new Error(p.error?.message || `AuthToken HTTP ${tRes.statusCode}`));
+            }
+            resolve(p);
+          } catch (e) { reject(e); }
+        });
+      });
+      tReq.setTimeout(10000, () => tReq.destroy(new Error('Token olish kechikdi')));
+      tReq.on('error', reject);
+      tReq.write(tokPayload);
+      tReq.end();
+    });
+
+    res.json({
+      available: true,
+      token: tokData.name,
+      wsUrl: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokData.name)}`,
+      model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+      voiceName: geminiVoice,
+      systemInstruction,
+      starterPrompt: scenario.starterDe
+        ? `Begrüße den Teilnehmer herzlich und beginne direkt mit dieser Aufgabe auf ${lvl}: "${scenario.starterDe}"`
+        : `Begrüße den Teilnehmer herzlich auf Deutsch (${lvl}) und stelle die erste Frage zum Thema "${scenario.title || 'Kennenlernen'}".`
+    });
+  } catch (err) {
+    console.warn('[Gemini Live Token Error]', err.message);
+    res.json({ available: false, reason: err.message });
   }
 });
 

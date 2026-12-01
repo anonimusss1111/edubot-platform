@@ -1,21 +1,23 @@
 // ==========================================================================
-// DEUTSCH VOICE AI — TOZA JONLI NEMISCHA AI SUHBAT VA TELC (A1 - B2)
-// MediaRecorder + Groq Whisper (de) + Edge Neural Katja/Conrad TTS
+// DEUTSCH VOICE AI — GEMINI LIVE 2.5 NATIVE AUDIO + TELC (A1 - B2)
+// Real vaqtdagi jonli ovozli AI suhbat (WebSocket) + 16 kHz PCM WAV zaxira rejimi
 // ==========================================================================
 
 const telcState = {
   level: 'A1',
   partId: 'teil1',
   scenarioId: null,
-  voice: 'Katja',       // 'Katja' (de-DE-KatjaNeural) | 'Conrad' (de-DE-ConradNeural)
-  rateMode: 'auto',     // 'slow' (-25%) | 'auto' | 'normal' (+0%)
-  autoCall: true,       // AI gapirib bo'lgach mikrofon avtomatik tinglashga o'tadi
-  showUz: false,        // Tarjimani faqat xohlaganda ko'rish
+  voice: 'Katja',        // 'Katja' (Aoede / KatjaNeural) | 'Conrad' (Fenrir / ConradNeural)
+  rateMode: 'auto',
+  autoCall: true,
+  showUz: false,
+  isLiveConnected: false,
+  isLiveConnecting: false,
   isListening: false,
   isTranscribing: false,
   isSpeaking: false,
   isBusy: false,
-  history: [],          // { role: 'assistant'|'user', text, uz, correction }
+  history: [],           // { role: 'assistant'|'user', text, uz, correction, _liveOpen }
   finalReport: null,
   statusNotice: '',
   micLevel: 0
@@ -33,6 +35,17 @@ let telcSpeechHeard = false;
 let telcSpeechStartedAt = 0;
 let telcLastVoiceAt = 0;
 let telcSpeechRecog = null;
+
+// Gemini Live WebSocket streaming state
+let liveWs = null;
+let livePlayCtx = null;
+let liveNextPlayTime = 0;
+let liveActiveSources = [];
+let liveMicProc = null;
+let liveMicSrc = null;
+let liveMicGain = null;
+let liveCurrentUserIdx = -1;
+let liveCurrentAiIdx = -1;
 
 function telcEsc(s) {
   return String(s == null ? '' : s)
@@ -74,7 +87,7 @@ function getTelcBilingualVoiceId() {
   return telcState.voice === 'Conrad' ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
 }
 
-function showTelcNotice(msg, ms = 3500) {
+function showTelcNotice(msg, ms = 3800) {
   telcState.statusNotice = msg || '';
   updateTelcMicUi();
   if (ms > 0 && msg) {
@@ -87,7 +100,59 @@ function showTelcNotice(msg, ms = 3500) {
   }
 }
 
+function clearLivePlaybackQueue() {
+  liveActiveSources.forEach((s) => {
+    try { s.stop(); } catch (e) {}
+  });
+  liveActiveSources = [];
+  if (livePlayCtx) {
+    liveNextPlayTime = livePlayCtx.currentTime;
+  } else {
+    liveNextPlayTime = 0;
+  }
+}
+
+function stopGeminiLiveCall(releaseMic = true) {
+  if (liveMicProc) {
+    try { liveMicProc.onaudioprocess = null; liveMicProc.disconnect(); } catch (e) {}
+    liveMicProc = null;
+  }
+  if (liveMicSrc) {
+    try { liveMicSrc.disconnect(); } catch (e) {}
+    liveMicSrc = null;
+  }
+  if (liveMicGain) {
+    try { liveMicGain.disconnect(); } catch (e) {}
+    liveMicGain = null;
+  }
+  clearLivePlaybackQueue();
+  if (liveWs) {
+    try {
+      liveWs.onopen = null;
+      liveWs.onmessage = null;
+      liveWs.onerror = null;
+      liveWs.onclose = null;
+      liveWs.close();
+    } catch (e) {}
+    liveWs = null;
+  }
+  liveCurrentUserIdx = -1;
+  liveCurrentAiIdx = -1;
+  telcState.isLiveConnected = false;
+  telcState.isLiveConnecting = false;
+  telcState.isSpeaking = false;
+  if (releaseMic) {
+    telcState.isListening = false;
+    telcState.micLevel = 0;
+    releaseTelcMicHardware();
+  }
+  updateLiveCallBtnUi();
+  updateTelcMicUi();
+  updateTelcVoiceStage();
+}
+
 function stopTelcAudio() {
+  clearLivePlaybackQueue();
   if (telcAudioEl) {
     try {
       telcAudioEl.onended = null;
@@ -123,6 +188,9 @@ function releaseTelcMicHardware() {
 }
 
 function stopTelcMic(abortOnly = true, releaseHardware = false) {
+  if (telcState.isLiveConnected || telcState.isLiveConnecting) {
+    stopGeminiLiveCall(releaseHardware);
+  }
   if (telcVadRafId) {
     try { cancelAnimationFrame(telcVadRafId); } catch (e) {}
     telcVadRafId = null;
@@ -217,18 +285,42 @@ function speakTelcAudio(text, options = {}) {
     });
 }
 
+function updateLiveCallBtnUi() {
+  const btn = document.getElementById('telcLiveCallBtn');
+  if (!btn) return;
+  btn.classList.toggle('active', telcState.isLiveConnected || telcState.isLiveConnecting);
+  if (telcState.isLiveConnecting) {
+    btn.innerHTML = '⏳ Gemini Live ulanmoqda...';
+  } else if (telcState.isLiveConnected) {
+    btn.innerHTML = '📵 Qo‘ng‘iroqni Tugatish (Live)';
+  } else {
+    btn.innerHTML = '⚡ Gemini Live Qo‘ng‘iroq';
+  }
+}
+
 function updateTelcVoiceStage() {
   const orb = document.getElementById('voiceAiOrb');
   const statusEl = document.getElementById('voiceAiStatusText');
   if (orb) {
     orb.classList.remove('speaking', 'listening', 'thinking');
-    if (telcState.isListening) orb.classList.add('listening');
-    else if (telcState.isBusy || telcState.isTranscribing) orb.classList.add('thinking');
-    else if (telcState.isSpeaking) orb.classList.add('speaking');
+    if (telcState.isSpeaking) orb.classList.add('speaking');
+    else if (telcState.isListening) orb.classList.add('listening');
+    else if (telcState.isBusy || telcState.isTranscribing || telcState.isLiveConnecting) orb.classList.add('thinking');
   }
   if (statusEl) {
     const who = telcState.voice === 'Conrad' ? 'Herr Conrad' : 'Frau Katja';
-    if (telcState.isListening) {
+    if (telcState.isLiveConnecting) {
+      statusEl.textContent = '⚡ Gemini Live bog‘lanmoqda...';
+      statusEl.style.color = '#d97706';
+    } else if (telcState.isLiveConnected) {
+      if (telcState.isSpeaking) {
+        statusEl.textContent = `🔊 ${who} (Gemini Live) gapirmoqda — xohlagan payt bo‘lib gapirishingiz mumkin`;
+        statusEl.style.color = '#2563eb';
+      } else {
+        statusEl.textContent = `🟢 Jonli Qo‘ng‘iroq Faol — bemalol nemischa gapiring!`;
+        statusEl.style.color = '#059669';
+      }
+    } else if (telcState.isListening) {
       statusEl.textContent = '🎙️ Sizni eshityapman... Nemischa gapiring';
       statusEl.style.color = '#ef4444';
     } else if (telcState.isTranscribing) {
@@ -253,16 +345,22 @@ function updateTelcMicUi() {
   if (btn) {
     btn.classList.toggle('listening', telcState.isListening);
     btn.disabled = telcState.isTranscribing;
-    btn.innerHTML = telcState.isTranscribing
-      ? '⏳ Kuting...'
-      : (telcState.isListening ? '⏹️ To‘xtatib yuborish' : '🎙️ Gapiring');
+    if (telcState.isLiveConnected) {
+      btn.innerHTML = '📵 Tugatish';
+    } else if (telcState.isTranscribing) {
+      btn.innerHTML = '⏳ Kuting...';
+    } else {
+      btn.innerHTML = telcState.isListening ? '⏹️ To‘xtatib yuborish' : '🎙️ Gapiring';
+    }
   }
   if (interimBox) {
     if (telcState.isListening) {
       const bars = Math.max(1, Math.min(8, Math.round(telcState.micLevel * 8)));
       const meter = '▮'.repeat(bars) + '▯'.repeat(8 - bars);
       interimBox.style.display = 'block';
-      interimBox.textContent = `🎙️ Gapiring [${meter}] — tugagach to‘xtatadi yoki «To‘xtatib yuborish» ni bosing`;
+      interimBox.textContent = telcState.isLiveConnected
+        ? `⚡ Gemini Live [${meter}] — jonli muloqot ketmoqda...`
+        : `🎙️ Gapiring [${meter}] — tugagach «To‘xtatib yuborish» ni bosing`;
     } else if (telcState.isTranscribing) {
       interimBox.style.display = 'block';
       interimBox.textContent = '⏳ Ovozingiz nemischa matnga o‘girilmoqda...';
@@ -277,6 +375,7 @@ function updateTelcMicUi() {
 }
 
 function resetTelcConversation(autoSpeak = false) {
+  stopGeminiLiveCall(true);
   stopTelcAudio();
   stopTelcMic(true, false);
   const sc = getTelcCurrentScenario();
@@ -295,17 +394,12 @@ function resetTelcConversation(autoSpeak = false) {
   }
 
   renderTelcStudioMessages();
+  updateLiveCallBtnUi();
   updateTelcMicUi();
   updateTelcVoiceStage();
 
   if (autoSpeak && sc && sc.starterDe) {
-    speakTelcAudio(sc.starterDe, {
-      onEnd: () => {
-        if (telcState.autoCall && !telcState.finalReport) {
-          setTimeout(() => toggleTelcMic(true, true), 260);
-        }
-      }
-    });
+    speakTelcAudio(sc.starterDe);
   }
 }
 
@@ -347,16 +441,21 @@ function setTelcScenario(scId) {
 }
 
 function setTelcVoice(voice) {
+  const wasLive = telcState.isLiveConnected;
   telcState.voice = voice === 'Conrad' ? 'Conrad' : 'Katja';
   renderTelcStudioShell();
-  const lastAi = [...telcState.history].reverse().find((m) => m.role === 'assistant');
-  if (lastAi && lastAi.text) speakTelcAudio(lastAi.text);
+  if (wasLive) {
+    startGeminiLiveCall();
+  } else {
+    const lastAi = [...telcState.history].reverse().find((m) => m.role === 'assistant');
+    if (lastAi && lastAi.text) speakTelcAudio(lastAi.text);
+  }
 }
 
 function toggleTelcAutoCall() {
   telcState.autoCall = !telcState.autoCall;
   renderTelcStudioShell();
-  if (!telcState.autoCall) stopTelcMic(true, true);
+  if (!telcState.autoCall && !telcState.isLiveConnected) stopTelcMic(true, true);
 }
 
 function toggleTelcUzTranslation() {
@@ -420,12 +519,10 @@ function renderTelcStudioShell() {
           <div style="font-weight:900;font-size:0.98rem;color:#0f172a;">${whoName} • telc ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
           <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:2px;color:#059669;">${whoName} • Suhbatga tayyor</div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;align-items:center;">
+          <button id="telcLiveCallBtn" onclick="toggleGeminiLiveCall()" class="voice-live-call-btn">⚡ Gemini Live Qo‘ng‘iroq</button>
           <button class="deutsch-tts-mini" onclick="speakTelcLastAi(false)">🔊 Qayta</button>
           <button class="deutsch-tts-mini slow" onclick="speakTelcLastAi(true)">🐢 Sekin</button>
-          <button class="voice-icon-btn ${telcState.autoCall ? 'on' : ''}" onclick="toggleTelcAutoCall()">
-            ${telcState.autoCall ? '📞 Avto-mikrofon: ON' : '📞 Avto-mikrofon: OFF'}
-          </button>
           <button class="voice-icon-btn" onclick="resetTelcConversation(true)">🔄 Yangidan</button>
         </div>
       </div>
@@ -445,6 +542,7 @@ function renderTelcStudioShell() {
   `;
 
   renderTelcStudioMessages();
+  updateLiveCallBtnUi();
   updateTelcVoiceStage();
   updateTelcMicUi();
 }
@@ -510,23 +608,345 @@ function speakTelcLastAi(isSlow) {
   if (lastAi) speakTelcAudio(lastAi.text, { slow: isSlow });
 }
 
+// ===== GEMINI LIVE REAL-TIME WEBSOCKET VOICE-TO-VOICE =====
+function floatTo16BitBase64(float32Chunk, inputRate) {
+  const targetRate = 16000;
+  const ratio = Math.max(1, (inputRate || 48000) / targetRate);
+  const outLen = Math.max(1, Math.floor(float32Chunk.length / ratio));
+  const bytes = new Uint8Array(outLen * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < outLen; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(float32Chunk.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let acc = 0;
+    for (let j = start; j < end; j++) acc += float32Chunk[j];
+    const s = Math.max(-1, Math.min(1, acc / (end - start)));
+    view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function playGemini24kPcmChunk(base64Pcm) {
+  try {
+    const binStr = atob(base64Pcm);
+    const len = binStr.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+    const sampleCount = Math.floor(len / 2);
+    if (!sampleCount) return;
+
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!livePlayCtx || livePlayCtx.state === 'closed') livePlayCtx = new AC();
+    if (livePlayCtx.state === 'suspended') livePlayCtx.resume().catch(() => {});
+
+    const view = new DataView(bytes.buffer);
+    const audioBuf = livePlayCtx.createBuffer(1, sampleCount, 24000);
+    const ch = audioBuf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      ch[i] = view.getInt16(i * 2, true) / 32768;
+    }
+
+    const src = livePlayCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(livePlayCtx.destination);
+    const startAt = Math.max(livePlayCtx.currentTime + 0.01, liveNextPlayTime);
+    src.start(startAt);
+    liveNextPlayTime = startAt + audioBuf.duration;
+
+    telcState.isSpeaking = true;
+    updateTelcVoiceStage();
+    liveActiveSources.push(src);
+    src.onended = () => {
+      liveActiveSources = liveActiveSources.filter((s) => s !== src);
+      if (!liveActiveSources.length) {
+        telcState.isSpeaking = false;
+        updateTelcVoiceStage();
+      }
+    };
+  } catch (e) {}
+}
+
+async function runSilentGrammarCheck(msgIdx, germanText) {
+  try {
+    const clean = String(germanText || '').trim();
+    if (!clean || clean.split(/\s+/).length < 2) return;
+    const sc = getTelcCurrentScenario();
+    const res = await fetch('/api/ai/deutsch-sprechen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: telcState.level,
+        mode: 'grammar_only',
+        scenario: sc || {},
+        voiceName: telcState.voice,
+        history: [],
+        userMessage: clean,
+        action: 'reply'
+      })
+    });
+    const d = await res.json();
+    if (res.ok && d.correction && telcState.history[msgIdx]) {
+      telcState.history[msgIdx].correction = d.correction;
+      renderTelcStudioMessages();
+    }
+  } catch (e) {}
+}
+
+async function startGeminiLiveCall() {
+  if (telcState.isLiveConnecting) return;
+  stopTelcAudio();
+  stopTelcMic(true, false);
+
+  if (typeof WebSocket === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showTelcNotice("⚠️ Brauzeringiz Jonli WebSocket ovozli qo‘ng‘iroqni qo‘llab-quvvatlamaydi — oddiy 🎙️ Gapiring tugmasini bosing.", 4500);
+    return;
+  }
+
+  telcState.isLiveConnecting = true;
+  telcState.statusNotice = '';
+  updateLiveCallBtnUi();
+  updateTelcVoiceStage();
+
+  try {
+    if (!telcMicStream || !telcMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+      telcMicStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    }
+  } catch (err) {
+    telcState.isLiveConnecting = false;
+    updateLiveCallBtnUi();
+    updateTelcVoiceStage();
+    showTelcNotice("⚠️ Mikrofonga ruxsat berilmadi. Brauzer manzil satridan mikrofonni yoqing!", 5000);
+    return;
+  }
+
+  try {
+    const part = getTelcCurrentPart();
+    const sc = getTelcCurrentScenario();
+    const tokRes = await fetch('/api/ai/gemini-live-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: telcState.level,
+        partName: part ? part.officialName : 'telc Sprechen',
+        scenario: sc || {},
+        voiceName: telcState.voice
+      })
+    });
+    const cfg = await tokRes.json();
+    if (!cfg || !cfg.available || !cfg.wsUrl) {
+      throw new Error((cfg && cfg.reason) || 'Gemini Live mavjud emas');
+    }
+
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!telcAudioCtx || telcAudioCtx.state === 'closed') telcAudioCtx = new AC();
+      if (telcAudioCtx.state === 'suspended') await telcAudioCtx.resume().catch(() => {});
+      if (!livePlayCtx || livePlayCtx.state === 'closed') livePlayCtx = new AC();
+      if (livePlayCtx.state === 'suspended') await livePlayCtx.resume().catch(() => {});
+    }
+
+    const ws = new WebSocket(cfg.wsUrl);
+    liveWs = ws;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        setup: {
+          model: cfg.model,
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voiceName || 'Aoede' } }
+            }
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          systemInstruction: { parts: [{ text: cfg.systemInstruction }] }
+        }
+      }));
+    };
+
+    ws.onmessage = async (ev) => {
+      try {
+        const rawText = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
+        const msg = JSON.parse(rawText);
+
+        if (msg.setupComplete) {
+          telcState.isLiveConnecting = false;
+          telcState.isLiveConnected = true;
+          telcState.isListening = true;
+          updateLiveCallBtnUi();
+          updateTelcMicUi();
+          updateTelcVoiceStage();
+
+          // Start streaming real-time 16kHz PCM audio from microphone
+          if (telcAudioCtx && telcMicStream) {
+            liveMicSrc = telcAudioCtx.createMediaStreamSource(telcMicStream);
+            liveMicProc = telcAudioCtx.createScriptProcessor(2048, 1, 1);
+            liveMicGain = telcAudioCtx.createGain();
+            liveMicGain.gain.value = 0;
+
+            let lastUi = 0;
+            let pcmBatch = [];
+            let batchLen = 0;
+            const inRate = telcAudioCtx.sampleRate || 48000;
+
+            liveMicProc.onaudioprocess = (e) => {
+              if (!liveWs || liveWs.readyState !== WebSocket.OPEN || !telcState.isLiveConnected) return;
+              const inp = e.inputBuffer.getChannelData(0);
+              const copy = new Float32Array(inp.length);
+              copy.set(inp);
+
+              let sumSq = 0;
+              for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
+              const rms = Math.sqrt(sumSq / copy.length);
+              telcState.micLevel = Math.min(1, rms * 28);
+
+              const now = Date.now();
+              if (now - lastUi > 120) {
+                lastUi = now;
+                updateTelcMicUi();
+              }
+
+              pcmBatch.push(copy);
+              batchLen += copy.length;
+              if (batchLen >= Math.round(inRate * 0.12)) {
+                const merged = new Float32Array(batchLen);
+                let off = 0;
+                for (let k = 0; k < pcmBatch.length; k++) {
+                  merged.set(pcmBatch[k], off);
+                  off += pcmBatch[k].length;
+                }
+                pcmBatch = [];
+                batchLen = 0;
+                const b64 = floatTo16BitBase64(merged, inRate);
+                try {
+                  liveWs.send(JSON.stringify({
+                    realtimeInput: {
+                      mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64 }]
+                    }
+                  }));
+                } catch (_) {}
+              }
+            };
+
+            liveMicSrc.connect(liveMicProc);
+            liveMicProc.connect(liveMicGain);
+            liveMicGain.connect(telcAudioCtx.destination);
+          }
+
+          // Prompt Gemini Live examiner to greet & begin
+          if (telcState.history.length <= 1) telcState.history = [];
+          liveCurrentAiIdx = -1;
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text: cfg.starterPrompt || 'Hallo! Wir können beginnen.' }] }],
+              turnComplete: true
+            }
+          }));
+          return;
+        }
+
+        const scEv = msg.serverContent;
+        if (!scEv) return;
+
+        if (scEv.interrupted) {
+          clearLivePlaybackQueue();
+          telcState.isSpeaking = false;
+          liveCurrentAiIdx = -1;
+          updateTelcVoiceStage();
+        }
+
+        if (scEv.inputTranscription && scEv.inputTranscription.text) {
+          const piece = scEv.inputTranscription.text;
+          if (liveCurrentUserIdx === -1 || !telcState.history[liveCurrentUserIdx]) {
+            telcState.history.push({ role: 'user', text: piece.trim(), correction: null });
+            liveCurrentUserIdx = telcState.history.length - 1;
+          } else {
+            telcState.history[liveCurrentUserIdx].text = (telcState.history[liveCurrentUserIdx].text + piece).replace(/\s+/g, ' ').trim();
+          }
+          renderTelcStudioMessages();
+        }
+
+        if (scEv.outputTranscription && scEv.outputTranscription.text) {
+          const piece = scEv.outputTranscription.text;
+          if (liveCurrentAiIdx === -1 || !telcState.history[liveCurrentAiIdx]) {
+            telcState.history.push({ role: 'assistant', text: piece.trimStart(), uz: '' });
+            liveCurrentAiIdx = telcState.history.length - 1;
+          } else {
+            telcState.history[liveCurrentAiIdx].text += piece;
+          }
+          renderTelcStudioMessages();
+        }
+
+        if (scEv.modelTurn && Array.isArray(scEv.modelTurn.parts)) {
+          for (const part of scEv.modelTurn.parts) {
+            if (part.inlineData && part.inlineData.data && String(part.inlineData.mimeType || '').includes('audio/pcm')) {
+              playGemini24kPcmChunk(part.inlineData.data);
+            }
+          }
+        }
+
+        if (scEv.turnComplete) {
+          if (liveCurrentUserIdx !== -1 && telcState.history[liveCurrentUserIdx]) {
+            const finalizedIdx = liveCurrentUserIdx;
+            const spoken = telcState.history[finalizedIdx].text;
+            runSilentGrammarCheck(finalizedIdx, spoken);
+          }
+          liveCurrentUserIdx = -1;
+          liveCurrentAiIdx = -1;
+        }
+      } catch (_) {}
+    };
+
+    ws.onerror = () => {
+      if (telcState.isLiveConnecting) {
+        stopGeminiLiveCall(true);
+        showTelcNotice("⚠️ Gemini Live ulana olmadi — oddiy «🎙️ Gapiring» tugmasidan foydalaning.", 4500);
+      }
+    };
+
+    ws.onclose = () => {
+      if (telcState.isLiveConnected || telcState.isLiveConnecting) {
+        stopGeminiLiveCall(true);
+      }
+    };
+  } catch (err) {
+    stopGeminiLiveCall(true);
+    showTelcNotice("⚠️ Gemini Live xatosi: " + err.message + " — pastdagi «🎙️ Gapiring» rejimidan foydalaning.", 4500);
+  }
+}
+
+function toggleGeminiLiveCall() {
+  if (telcState.isLiveConnected || telcState.isLiveConnecting) {
+    stopGeminiLiveCall(true);
+    return;
+  }
+  startGeminiLiveCall();
+}
+
+// ===== 16kHz PCM WAV + GROQ WHISPER FALLBACK ENGINE =====
 function handleTelcSendClick() {
   const inp = document.getElementById('telcChatInput');
   const typed = inp ? inp.value.trim() : '';
   if (typed) {
-    stopTelcMic(true, false);
+    if (!telcState.isLiveConnected) stopTelcMic(true, false);
     sendTelcUserTurn(typed);
     return;
   }
-  if (telcState.isListening) {
+  if (telcState.isListening && !telcState.isLiveConnected) {
     stopTelcMic(false, false);
     return;
   }
-  showTelcNotice("Avval nemis tilida gapiring («🎙️ Gapiring») yoki matn yozing!");
+  showTelcNotice("Avval nemis tilida gapiring yoki matn yozing!");
 }
 
 async function transcribeGermanAudioBlob(blob) {
-  const mime = (blob && blob.type) || 'audio/webm';
+  const mime = (blob && blob.type) || 'audio/wav';
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tid = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
   try {
@@ -742,6 +1162,10 @@ async function startRecorderMic(silentOnFail) {
 }
 
 function toggleTelcMic(forceStart = false, silentOnFail = false) {
+  if (telcState.isLiveConnected || telcState.isLiveConnecting) {
+    stopGeminiLiveCall(true);
+    return;
+  }
   if (telcState.isTranscribing || telcState.isBusy) return;
 
   if (telcState.isListening && !forceStart) {
@@ -838,12 +1262,29 @@ async function sendTelcUserTurn(overrideText = null) {
   const inp = document.getElementById('telcChatInput');
   const txt = String(overrideText != null ? overrideText : (inp ? inp.value : '')).trim();
   if (!txt) {
-    if (telcState.isListening) stopTelcMic(false, false);
+    if (telcState.isListening && !telcState.isLiveConnected) stopTelcMic(false, false);
     return;
   }
-  if (telcState.isBusy) return;
   if (inp) inp.value = '';
 
+  // If Gemini Live call is open, send text directly over WebSocket!
+  if (telcState.isLiveConnected && liveWs && liveWs.readyState === WebSocket.OPEN) {
+    const msgIdx = telcState.history.length;
+    telcState.history.push({ role: 'user', text: txt, correction: null });
+    liveCurrentUserIdx = -1;
+    liveCurrentAiIdx = -1;
+    renderTelcStudioMessages();
+    runSilentGrammarCheck(msgIdx, txt);
+    liveWs.send(JSON.stringify({
+      clientContent: {
+        turns: [{ role: 'user', parts: [{ text: txt }] }],
+        turnComplete: true
+      }
+    }));
+    return;
+  }
+
+  if (telcState.isBusy) return;
   stopTelcAudio();
   stopTelcMic(true, false);
 
@@ -896,6 +1337,7 @@ async function evaluateTelcExam() {
     return;
   }
 
+  stopGeminiLiveCall(true);
   stopTelcAudio();
   stopTelcMic(true, true);
   telcState.autoCall = false;
