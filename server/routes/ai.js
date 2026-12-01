@@ -484,7 +484,7 @@ async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
     ? 'The speaker is speaking Uzbek.'
     : 'Transcribe in the exact language spoken (Uzbek, English, German, or Russian).';
 
-  const promptTxt = `Listen carefully. ${langHint} Transcribe ONLY the exact spoken human words in this audio VERBATIM. Do NOT translate, fix grammar, rephrase, guess, or invent words. Return ONLY the clean spoken text with no quotes or explanation. If there is only silence or background noise and no human speech, reply strictly with: [SILENCE]`;
+  const promptTxt = `Strict verbatim speech transcriber. ${langHint} Listen ONLY for clear human speech. If the audio is silent, quiet static, humming, or has no clearly audible spoken words, respond ONLY with [SILENCE] — NEVER guess or invent any word. Otherwise transcribe ONLY the exact spoken human words verbatim without quotes or commentary.`;
 
   const bodyStr = JSON.stringify({
     contents: [{
@@ -538,10 +538,39 @@ async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
   throw lastErr || new Error('Gemini STT javob bermadi');
 }
 
+function isSilentWavBuffer(audioBuf) {
+  if (!Buffer.isBuffer(audioBuf) || audioBuf.length < 100) return false;
+  if (audioBuf.toString('ascii', 0, 4) !== 'RIFF' || audioBuf.toString('ascii', 8, 12) !== 'WAVE') return false;
+  const bitsPerSample = audioBuf.readUInt16LE(34);
+  if (bitsPerSample !== 16) return false;
+  let dataOffset = 44;
+  for (let off = 12; off + 8 < audioBuf.length; ) {
+    const id = audioBuf.toString('ascii', off, off + 4);
+    const sz = audioBuf.readUInt32LE(off + 4);
+    if (id === 'data') {
+      dataOffset = off + 8;
+      break;
+    }
+    off += 8 + sz;
+  }
+  const sampleCount = Math.floor((audioBuf.length - dataOffset) / 2);
+  if (sampleCount <= 0) return true;
+  let sumSq = 0;
+  for (let i = dataOffset; i + 1 < audioBuf.length; i += 2) {
+    const s = audioBuf.readInt16LE(i) / 32768;
+    sumSq += s * s;
+  }
+  const rms = Math.sqrt(sumSq / sampleCount);
+  return rms < 0.0012;
+}
+
 async function transcribeAudioBuffer(audioBuf, contentType, sttLang = 'auto', literalHint = '') {
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
   const groqAuthCool = !groqKey || (groqAuthFailedAt && Date.now() - groqAuthFailedAt < 600000);
   const cleanMime = String(contentType || 'audio/webm').split(';')[0].trim().toLowerCase();
+  if (cleanMime.includes('wav') && isSilentWavBuffer(audioBuf)) {
+    return { text: '', noSpeechProb: 1, provider: 'wav-silence-gate' };
+  }
   const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
     ? 'm4a'
     : cleanMime.includes('mpeg') || cleanMime.includes('mp3')
