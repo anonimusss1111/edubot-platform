@@ -613,10 +613,11 @@ async function startRecorderMic(silentOnFail) {
     }
 
     const audioBlob = new Blob(chunks, { type: recMime });
-    if (audioBlob.size < 600 || !hadSpeech) {
+    const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
+    if (audioBlob.size < 450) {
       updateTelcMicUi();
       updateTelcVoiceStage();
-      showTelcNotice("⚠️ Ovoz eshitilmadi — mikrofonga yaqinroq gapiring yoki yozib yuboring.", 4000);
+      showTelcNotice("⚠️ Audio yozilmadi — qaytadan gapirib ko‘ring.", 3800);
       return;
     }
 
@@ -631,7 +632,8 @@ async function startRecorderMic(silentOnFail) {
       updateTelcVoiceStage();
 
       if (!text) {
-        showTelcNotice("⚠️ So‘zlar aniq eshitilmadi. Qaytadan gapiring yoki yozib yuboring.", 3800);
+        const devHint = (!hadSpeech && trackLabel) ? ` (Mikrofon: ${trackLabel})` : '';
+        showTelcNotice(`⚠️ Ovoz aniqlanmadi${devHint} — mikrofonga yaqinroq gapiring yoki matn yozib yuboring.`, 4500);
         return;
       }
       await sendTelcUserTurn(text);
@@ -643,7 +645,7 @@ async function startRecorderMic(silentOnFail) {
     }
   };
 
-  // Start RMS volume monitor + auto end-of-speech VAD
+  // Start RMS volume monitor + adaptive auto end-of-speech VAD
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
@@ -655,6 +657,7 @@ async function startRecorderMic(silentOnFail) {
       src.connect(analyser);
       const dataArr = new Uint8Array(analyser.fftSize);
       let lastMeterUi = 0;
+      let peakRms = 0;
 
       const tickMeter = () => {
         if (!telcState.isListening || telcRecorder !== rec) return;
@@ -665,10 +668,11 @@ async function startRecorderMic(silentOnFail) {
           sumSq += v * v;
         }
         const rms = Math.sqrt(sumSq / dataArr.length);
-        telcState.micLevel = Math.min(1, rms * 8);
+        if (rms > peakRms) peakRms = rms;
+        telcState.micLevel = Math.min(1, rms * 28);
 
         const now = Date.now();
-        if (rms > 0.022) {
+        if (rms > 0.005) {
           telcSpeechHeard = true;
           telcLastVoiceAt = now;
         }
@@ -678,20 +682,16 @@ async function startRecorderMic(silentOnFail) {
           updateTelcMicUi();
         }
 
-        // Avto-yuborish: nutq eshitilgach 1.7 soniya jimlik bo'lsa o'zi yuboradi
-        if (telcSpeechHeard && (now - telcLastVoiceAt > 1700) && (now - telcSpeechStartedAt > 1100)) {
+        // Avto-yuborish faqat haqiqiy gap eshitilgandan keyin 1.8s jimlikda ishlaydi
+        if (peakRms > 0.012 && telcSpeechHeard && (now - telcLastVoiceAt > 1800) && (now - telcSpeechStartedAt > 1400)) {
           stopTelcMic(false, false);
           return;
         }
         telcVadRafId = requestAnimationFrame(tickMeter);
       };
       telcVadRafId = requestAnimationFrame(tickMeter);
-    } else {
-      telcSpeechHeard = true;
     }
-  } catch (e) {
-    telcSpeechHeard = true;
-  }
+  } catch (e) {}
 
   rec.start(250);
   telcState.isListening = true;
