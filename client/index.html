@@ -109,6 +109,9 @@
           <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 4a7 7 0 0 1 5 5l-6 6-5-5 6-6zm-7 7l-4 4 4 4 4-4-4-4zm10 4l-4 4 4 4 4-4-4-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="10" r="1.5" fill="currentColor"/></svg></span>
           Kirish
         </button>
+        <button type="button" onclick="quickGuestLogin(event)" style="width:100%;margin-top:10px;padding:13px;background:rgba(16,185,129,.14);border:1.5px solid rgba(16,185,129,.45);border-radius:14px;color:#6ee7b7;font-size:.9rem;font-weight:700;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+          ✨ Parolsiz darhol kirish (Mehmon)
+        </button>
         
         <div class="auth-divider"><span></span><b>yoki</b><span></span></div>
         <button type="button" class="google-signin-btn" onclick="continueWithGoogle()"><span aria-hidden="true">G</span> Google orqali davom etish</button>
@@ -143,6 +146,9 @@
         <button onclick="register()" style="width:100%;padding:16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;border-radius:14px;color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;box-shadow:0 6px 24px rgba(99,102,241,.35);transition:.25s;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
           <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zm6 11l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13zm-12 0l.9 2.1L9 16l-2.1.9L6 19l-.9-2.1L3 16l2.1-.9L6 13z" fill="currentColor"/></svg></span>
           Ro'yxatdan O'tish
+        </button>
+        <button type="button" onclick="quickGuestLogin(event)" style="width:100%;margin-top:10px;padding:13px;background:rgba(16,185,129,.14);border:1.5px solid rgba(16,185,129,.45);border-radius:14px;color:#6ee7b7;font-size:.9rem;font-weight:700;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+          ✨ Parolsiz darhol kirish (Mehmon)
         </button>
         <div class="auth-divider"><span></span><b>yoki</b><span></span></div>
         <button type="button" class="google-signin-btn" onclick="continueWithGoogle()"><span aria-hidden="true">G</span> Google orqali davom etish</button>
@@ -1040,8 +1046,8 @@
           /* Canvas Container (Kengaytirilgan Katta Tushuntirish Doskasi) */
           .wb-canvas-container {
             flex: 1 1 auto;
-            min-height: 380px;
-            height: clamp(380px, 58vh, 720px);
+            min-height: 450px;
+            height: clamp(450px, 66vh, 800px);
             background: #f8fafc;
             border-radius: 20px;
             border: 2px solid rgba(226, 232, 240, 0.95);
@@ -1061,23 +1067,23 @@
 
           @media (max-width: 768px) {
             .wb-canvas-container {
-              min-height: 260px;
-              height: clamp(260px, 45vh, 380px);
+              min-height: 310px;
+              height: clamp(310px, 50vh, 440px);
               border-radius: 14px;
             }
           }
 
           @media (max-width: 480px) {
             .wb-canvas-container {
-              min-height: 230px;
-              height: clamp(230px, 40vh, 330px);
+              min-height: 270px;
+              height: clamp(270px, 46vh, 390px);
               border-radius: 12px;
             }
           }
 
           @media (min-width: 1600px) {
             .wb-canvas-container {
-              height: clamp(520px, 64vh, 840px);
+              height: clamp(560px, 68vh, 880px);
             }
           }
 
@@ -1086,7 +1092,7 @@
             background: #1e293b;
             border: 1px solid rgba(99, 102, 241, 0.3);
             border-radius: 16px;
-            padding: 8px 16px;
+            padding: 10px 18px;
             display: flex;
             flex-direction: column;
             gap: 6px;
@@ -1095,20 +1101,21 @@
           }
 
           .wb-subtitle-container {
-            min-height: 30px;
+            min-height: 36px;
+            max-height: 148px;
             display: flex;
             align-items: center;
             justify-content: center;
             text-align: center;
-            overflow: hidden;
+            overflow-y: auto;
           }
 
           .wb-subtitle-text {
             color: #f1f5f9;
-            font-size: 0.96rem;
+            font-size: 0.98rem;
             font-weight: 600;
-            line-height: 1.45;
-            letter-spacing: -0.2px;
+            line-height: 1.48;
+            letter-spacing: -0.15px;
             word-break: break-word;
           }
 
@@ -1952,8 +1959,8 @@
 <script src="js/deutsch_data.js?v=20261126_katak_doska_v1"></script>
 <script src="js/deutsch_module.js?v=20261126_katak_doska_v1"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261126_katak_doska_v1"></script>
-<script src="js/whiteboard_tutor.js?v=20261123_responsive_pro"></script>
+<script src="js/app.js?v=20261201_py_pro8"></script>
+<script src="js/whiteboard_tutor.js?v=20261201_py_pro8"></script>
 
 
 <!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->

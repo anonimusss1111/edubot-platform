@@ -8,3 +8,6 @@ coverage/
 .kilo/
 
 .vercel
+__pycache__/
+*.pyc
+.tts_cache/

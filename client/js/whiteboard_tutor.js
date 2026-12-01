@@ -595,12 +595,21 @@
   // ===== SPEECH SYNTHESIS (Custom Neural Uzbek Audio ONLY - No Robot Computer Speech) =====
   let currentAudioSource = null;
   let currentAudioEl = null;
+  let speechSessionId = 0;
+  let fallbackAdvanceTimer = null;
+  const pendingAudioFetches = new Map();
 
   function stopSpeech() {
+    speechSessionId++;
+    if (fallbackAdvanceTimer) {
+      clearTimeout(fallbackAdvanceTimer);
+      fallbackAdvanceTimer = null;
+    }
     state.mascot.isSpeaking = false;
     instantVoiceVolume = 0;
     if (currentAudioSource) {
       try {
+        currentAudioSource.onended = null;
         currentAudioSource.stop();
         currentAudioSource.disconnect();
       } catch (e) {}
@@ -608,6 +617,8 @@
     }
     if (currentAudioEl) {
       try {
+        currentAudioEl.onended = null;
+        currentAudioEl.onplay = null;
         currentAudioEl.pause();
         currentAudioEl.currentTime = 0;
         currentAudioEl.src = '';
@@ -617,134 +628,176 @@
     state.currentAudio = null;
   }
 
-  function preloadStepAudio(text, voice) {
-    if (!text) return;
-    const cleanText = text.replace(/[*_#`~]/g, '').trim();
+  function cleanSpeechText(text) {
+    return String(text || '')
+      .replace(/([A-Za-z])`([A-Za-z])/g, "$1'$2")
+      .replace(/[*_#`~]/g, '')
+      .trim();
+  }
+
+  function fetchTTSAudioBytes(cleanText, voice) {
+    const encoded = encodeURIComponent(cleanText);
+    if (encoded.length <= 1000) {
+      return fetch(`/api/ai/tts?text=${encoded}&voice=${encodeURIComponent(voice)}&v=4`)
+        .then(r => {
+          if (!r.ok) throw new Error('TTS server error: ' + r.status);
+          return r.arrayBuffer();
+        });
+    }
+    return fetch('/api/ai/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: cleanText, voice })
+    }).then(r => {
+      if (!r.ok) throw new Error('TTS server error: ' + r.status);
+      return r.arrayBuffer();
+    });
+  }
+
+  function getOrDecodeAudioBuffer(cleanText, voice) {
     const v = voice || state.selectedVoice || 'uz-UZ-MadinaNeural';
     const key = `${v}_${cleanText}`;
-    if (audioBufferCache.has(key)) return;
+    if (audioBufferCache.has(key)) {
+      return Promise.resolve(audioBufferCache.get(key));
+    }
+    if (pendingAudioFetches.has(key)) {
+      return pendingAudioFetches.get(key);
+    }
 
-    const url = `/api/ai/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(v)}`;
-    fetch(url)
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.arrayBuffer();
-      })
+    const actx = getAudioCtx();
+    const job = fetchTTSAudioBytes(cleanText, v)
       .then(arr => {
-        const actx = getAudioCtx();
-        if (actx) {
-          actx.decodeAudioData(arr.slice(0), decoded => {
-            audioBufferCache.set(key, decoded);
-          }, () => {});
-        }
+        if (!actx) return null;
+        return new Promise((resolve, reject) => {
+          actx.decodeAudioData(
+            arr.slice(0),
+            decoded => {
+              audioBufferCache.set(key, decoded);
+              resolve(decoded);
+            },
+            err => reject(err || new Error('Audio decode error'))
+          );
+        });
       })
-      .catch(() => {});
+      .finally(() => {
+        pendingAudioFetches.delete(key);
+      });
+
+    pendingAudioFetches.set(key, job);
+    return job;
+  }
+
+  function preloadStepAudio(text, voice) {
+    const cleanText = cleanSpeechText(text);
+    if (!cleanText) return;
+    getOrDecodeAudioBuffer(cleanText, voice).catch(() => {});
+  }
+
+  function playDecodedBuffer(actx, buf, onEnd, mySession) {
+    if (mySession !== speechSessionId || !state.isPlaying || state.isMuted) return;
+    if (actx.state === 'suspended') {
+      actx.resume().catch(() => {});
+    }
+    const source = actx.createBufferSource();
+    source.buffer = buf;
+
+    if (analyserNode) {
+      source.connect(analyserNode);
+      analyserNode.connect(actx.destination);
+    } else {
+      source.connect(actx.destination);
+    }
+
+    currentAudioSource = source;
+    state.mascot.isSpeaking = true;
+
+    source.onended = () => {
+      if (currentAudioSource === source) {
+        currentAudioSource = null;
+      }
+      state.mascot.isSpeaking = false;
+      instantVoiceVolume = 0;
+      if (mySession === speechSessionId && onEnd) onEnd();
+    };
+
+    source.start(0);
   }
 
   function speakUzbek(text, onEnd) {
-    if (state.isMuted) {
-      if (onEnd) setTimeout(onEnd, 2000);
-      return;
-    }
-
     stopSpeech();
-    if (!text || !text.trim()) {
-      if (onEnd) setTimeout(onEnd, 1500);
+    const mySession = speechSessionId;
+
+    if (state.isMuted) {
+      if (onEnd) {
+        fallbackAdvanceTimer = setTimeout(() => {
+          if (mySession === speechSessionId) onEnd();
+        }, 2000);
+      }
       return;
     }
 
-    const cleanText = text.replace(/[*_#`~]/g, '').trim();
-    const voice = state.selectedVoice || 'uz-UZ-MadinaNeural';
-    const key = `${voice}_${cleanText}`;
+    const cleanText = cleanSpeechText(text);
+    if (!cleanText) {
+      if (onEnd) {
+        fallbackAdvanceTimer = setTimeout(() => {
+          if (mySession === speechSessionId) onEnd();
+        }, 1500);
+      }
+      return;
+    }
 
+    const voice = state.selectedVoice || 'uz-UZ-MadinaNeural';
     const actx = getAudioCtx();
     if (actx && actx.state === 'suspended') {
       actx.resume().catch(() => {});
     }
 
-    // 1. If decoded audio buffer is already in memory: play with 0ms delay!
-    if (actx && audioBufferCache.has(key)) {
-      try {
-        const buf = audioBufferCache.get(key);
-        const source = actx.createBufferSource();
-        source.buffer = buf;
-
-        if (analyserNode) {
-          source.connect(analyserNode);
-          analyserNode.connect(actx.destination);
-        } else {
-          source.connect(actx.destination);
-        }
-
-        currentAudioSource = source;
-        state.mascot.isSpeaking = true;
-
-        source.onended = () => {
+    if (actx) {
+      getOrDecodeAudioBuffer(cleanText, voice)
+        .then(buf => {
+          if (!buf) throw new Error('Empty audio buffer');
+          playDecodedBuffer(actx, buf, onEnd, mySession);
+        })
+        .catch(err => {
+          if (mySession !== speechSessionId) return;
+          console.warn('Neural TTS notice:', err.message);
           state.mascot.isSpeaking = false;
-          instantVoiceVolume = 0;
-          currentAudioSource = null;
-          if (onEnd) onEnd();
-        };
-
-        source.start(0);
-        return;
-      } catch (e) {
-        console.warn('Web Audio buffer playback error:', e);
-      }
+          const estimatedDuration = Math.max(2500, cleanText.length * 60);
+          if (onEnd) {
+            fallbackAdvanceTimer = setTimeout(() => {
+              if (mySession === speechSessionId) onEnd();
+            }, estimatedDuration);
+          }
+        });
+      return;
     }
 
-    // 2. Fetch and decode audio directly from our server
-    const url = `/api/ai/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voice)}`;
-    fetch(url)
-      .then(r => {
-        if (!r.ok) throw new Error('TTS server error: ' + r.status);
-        return r.arrayBuffer();
-      })
+    // HTML5 Audio fallback when Web Audio API is unavailable
+    fetchTTSAudioBytes(cleanText, voice)
       .then(arr => {
-        if (actx) {
-          return actx.decodeAudioData(arr).then(buf => {
-            audioBufferCache.set(key, buf);
-            if (!state.isPlaying || state.isMuted) return;
-
-            const source = actx.createBufferSource();
-            source.buffer = buf;
-            if (analyserNode) {
-              source.connect(analyserNode);
-              analyserNode.connect(actx.destination);
-            } else {
-              source.connect(actx.destination);
-            }
-            currentAudioSource = source;
-            state.mascot.isSpeaking = true;
-
-            source.onended = () => {
-              state.mascot.isSpeaking = false;
-              instantVoiceVolume = 0;
-              currentAudioSource = null;
-              if (onEnd) onEnd();
-            };
-
-            source.start(0);
-          });
-        } else {
-          // HTML5 Audio fallback
-          const audio = new Audio(url);
-          currentAudioEl = audio;
-          audio.onplay = () => { state.mascot.isSpeaking = true; };
-          audio.onended = () => {
-            state.mascot.isSpeaking = false;
-            currentAudioEl = null;
-            if (onEnd) onEnd();
-          };
-          return audio.play();
-        }
+        if (mySession !== speechSessionId || !state.isPlaying || state.isMuted) return;
+        const blobUrl = URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
+        const audio = new Audio(blobUrl);
+        currentAudioEl = audio;
+        audio.onplay = () => { state.mascot.isSpeaking = true; };
+        audio.onended = () => {
+          URL.revokeObjectURL(blobUrl);
+          state.mascot.isSpeaking = false;
+          if (currentAudioEl === audio) currentAudioEl = null;
+          if (mySession === speechSessionId && onEnd) onEnd();
+        };
+        return audio.play();
       })
       .catch(err => {
+        if (mySession !== speechSessionId) return;
         console.warn('Neural TTS notice:', err.message);
         state.mascot.isSpeaking = false;
-        // Never call speechSynthesis (the computer robot voice) - advance smoothly
         const estimatedDuration = Math.max(2500, cleanText.length * 60);
-        if (onEnd) setTimeout(onEnd, estimatedDuration);
+        if (onEnd) {
+          fallbackAdvanceTimer = setTimeout(() => {
+            if (mySession === speechSessionId) onEnd();
+          }, estimatedDuration);
+        }
       });
   }
 
@@ -1777,13 +1830,68 @@
     ctx.restore();
   }
 
+  // Shared helper to word-wrap text cleanly on canvas without silent truncation
+  function wrapCanvasLines(ctx, text, maxW, maxLines = 4) {
+    const raw = String(text || '').trim();
+    if (!raw) return [''];
+    const words = raw.split(/\s+/);
+    const lines = [];
+    let current = '';
+    let truncated = false;
+
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxW) {
+        current = candidate;
+      } else if (current) {
+        lines.push(current);
+        current = word;
+        if (lines.length >= maxLines) {
+          truncated = true;
+          break;
+        }
+      } else {
+        // Single very long token: break cleanly by character
+        let slice = '';
+        for (const ch of word) {
+          if (ctx.measureText(slice + ch).width > maxW && slice) {
+            lines.push(slice);
+            slice = ch;
+            if (lines.length >= maxLines) {
+              truncated = true;
+              break;
+            }
+          } else {
+            slice += ch;
+          }
+        }
+        current = slice;
+        if (truncated || lines.length >= maxLines) {
+          truncated = true;
+          break;
+        }
+      }
+    }
+    if (current && lines.length < maxLines) {
+      lines.push(current);
+    } else if (truncated && lines.length === maxLines) {
+      let last = lines[maxLines - 1];
+      while (last.length > 3 && ctx.measureText(last + '…').width > maxW) {
+        last = last.slice(0, -1).trimEnd();
+      }
+      lines[maxLines - 1] = last + '…';
+    }
+    return lines.length ? lines : [''];
+  }
+
   // Draw Equation & Math Problem Solving Studio
   function drawEquationBoard(ctx, step, w, h, progress) {
     ctx.save();
     const isMobile = w < 520;
-    const leftX = isMobile ? 10 : 75;
-    const cardW = isMobile ? (w - 20) : Math.min(w - 140, 720);
-    const redMarginX = isMobile ? 5 : 55;
+    const leftX = isMobile ? 10 : 68;
+    const cardW = isMobile ? (w - 20) : Math.min(w - 175, 960);
+    const redMarginX = isMobile ? 5 : 48;
 
     // 1. Math notebook paper background
     ctx.fillStyle = '#f8fafc';
@@ -1793,7 +1901,7 @@
     ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let y = 35; y < h; y += 32) {
+    for (let y = 35; y < h; y += 34) {
       ctx.moveTo(10, y);
       ctx.lineTo(w - 10, y);
     }
@@ -1809,75 +1917,109 @@
 
     // 2. Header Badge
     const badgeText = step.subject ? `📚 ${step.subject.toUpperCase()}` : '📐 MATEMATIK MASALA YECHIMI';
-    ctx.font = isMobile ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
-    const bW = Math.min(ctx.measureText(badgeText).width + (isMobile ? 14 : 24), isMobile ? w - 60 : 320);
+    ctx.font = isMobile ? 'bold 10.5px Inter, sans-serif' : 'bold 12.5px Inter, sans-serif';
+    const bW = Math.min(ctx.measureText(badgeText).width + (isMobile ? 16 : 26), isMobile ? w - 60 : 360);
     ctx.fillStyle = 'rgba(99, 102, 241, 0.12)';
     ctx.beginPath();
-    ctx.roundRect(leftX, isMobile ? 10 : 20, bW, isMobile ? 20 : 26, 6);
+    ctx.roundRect(leftX, isMobile ? 10 : 18, bW, isMobile ? 22 : 28, 7);
     ctx.fill();
     ctx.strokeStyle = 'rgba(99, 102, 241, 0.35)';
     ctx.stroke();
     ctx.fillStyle = '#4f46e5';
-    ctx.fillText(badgeText, leftX + (isMobile ? 6 : 9), isMobile ? 24 : 37);
+    ctx.fillText(badgeText, leftX + (isMobile ? 8 : 11), isMobile ? 25 : 36);
 
-    // Step Title (Adaptive font & safe truncation so it never touches top-right mascot)
+    // Step Title
     const stepTitle = step.stepTitle || step.title || '';
     if (stepTitle) {
-      const maxTitleW = isMobile ? (w - 65) : (cardW - 10);
-      let tFontSize = isMobile ? 13 : 18;
+      const maxTitleW = isMobile ? (w - 68) : (cardW - 10);
+      let tFontSize = isMobile ? 14 : 20;
       ctx.font = `bold ${tFontSize}px Inter, sans-serif`;
-      let titleMeasured = ctx.measureText(stepTitle).width;
-      let displayTitle = stepTitle;
-
-      if (titleMeasured > maxTitleW) {
-        if (isMobile) {
-          tFontSize = Math.max(10.5, Math.floor(tFontSize * (maxTitleW / titleMeasured)));
-          ctx.font = `bold ${tFontSize}px Inter, sans-serif`;
-        }
-        while (displayTitle.length > 3 && ctx.measureText(displayTitle + '...').width > maxTitleW) {
-          displayTitle = displayTitle.slice(0, -1);
-        }
-        if (displayTitle.length < stepTitle.length) {
-          displayTitle += '...';
-        }
+      while (tFontSize > 11 && ctx.measureText(stepTitle).width > maxTitleW) {
+        tFontSize -= 1;
+        ctx.font = `bold ${tFontSize}px Inter, sans-serif`;
       }
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(displayTitle, leftX, isMobile ? 48 : 72);
+      ctx.fillText(stepTitle, leftX, isMobile ? 50 : 72);
     }
 
-    // 3. Render Equation Lines
-    const lines = step.lines || [];
-    const totalLines = lines.length;
-    const startY = isMobile ? 66 : 96;
-    const lineSpacing = totalLines > 4 ? Math.max(30, Math.floor((h - 120) / totalLines)) : (isMobile ? 42 : 54);
-    const cardH = totalLines > 4 ? (isMobile ? 28 : 36) : (isMobile ? 36 : 44);
+    // 3. Measure and lay out multi-line wrapped Equation Cards cleanly
+    const rawLines = step.lines || [];
+    const totalLines = rawLines.length;
+    const startY = isMobile ? 68 : 96;
+    const resGap = step.resultBox ? (isMobile ? 52 : 66) : 14;
+    const maxAvailH = Math.max(120, h - startY - resGap);
 
-    let activeLineY = startY;
-    let activeLineRight = leftX + cardW;
-
-    lines.forEach((rawLine, idx) => {
-      const lineThreshold = (idx * 0.25) / Math.max(1, totalLines);
-
+    const parsedCards = rawLines.map(rawLine => {
       const line = typeof rawLine === 'string' ? {
         label: rawLine.includes(':') && rawLine.indexOf(':') < 28 ? rawLine.split(':')[0].trim() + ':' : '',
         text: rawLine.includes(':') && rawLine.indexOf(':') < 28 ? rawLine.slice(rawLine.indexOf(':') + 1).trim() : rawLine,
-        highlight: /formula|shart|hisob|diqqat/i.test(rawLine),
-        type: /natija|javob|xulosa|ildiz/i.test(rawLine) ? 'result' : 'normal'
+        highlight: /formula|shart|hisob|diqqat|misol|qoida/i.test(rawLine),
+        type: /natija|javob|xulosa|ildiz|belgilash/i.test(rawLine) ? 'result' : 'normal'
       } : rawLine;
 
-      const y = startY + idx * lineSpacing;
-      activeLineY = y + 18;
-      activeLineRight = leftX + cardW;
+      let labelText = line.label || '';
+      if (isMobile && w < 440 && labelText) {
+        if (/sizning|variant/i.test(labelText)) labelText = 'Sizniki:';
+        else if (/xulosa|to'g'ri|belgilash/i.test(labelText)) labelText = "To'g'ri:";
+        else if (/masala|shart/i.test(labelText)) labelText = 'Shart:';
+      }
+      return { line, labelText };
+    });
+
+    // Pick largest comfortable font size so all wrapped cards fit vertically without clipping
+    const fontCandidates = isMobile ? [13.5, 12, 11] : [17, 15.5, 14, 12.5];
+    let chosenFont = fontCandidates[fontCandidates.length - 1];
+    let chosenLayout = null;
+
+    for (const fSize of fontCandidates) {
+      const lineH = Math.round(fSize * 1.38);
+      const vPad = isMobile ? 14 : 18;
+      const gapY = isMobile ? 8 : 11;
+      const lblFont = isMobile ? 'bold 10.5px Inter, sans-serif' : 'bold 12.5px Inter, sans-serif';
+
+      let totalH = 0;
+      const items = parsedCards.map(({ line, labelText }) => {
+        let lblW = 0;
+        let textOffset = leftX + (isMobile ? 10 : 14);
+        if (labelText) {
+          ctx.font = lblFont;
+          lblW = ctx.measureText(labelText).width + (isMobile ? 12 : 18);
+          textOffset = leftX + (isMobile ? 8 : 14) + lblW + (isMobile ? 8 : 14);
+        }
+        const availW = Math.max(40, (leftX + cardW) - textOffset - (isMobile ? 10 : 16));
+        ctx.font = `bold ${fSize}px "Inter", "Segoe UI", sans-serif`;
+        const wrapped = wrapCanvasLines(ctx, line.text || '', availW, 4);
+        const cardH = Math.max(isMobile ? 36 : 46, wrapped.length * lineH + vPad);
+        totalH += cardH + gapY;
+        return { line, labelText, lblW, textOffset, wrapped, cardH, lineH };
+      });
+
+      chosenFont = fSize;
+      chosenLayout = { items, gapY, lblFont, lineH };
+      if (totalH - gapY <= maxAvailH) break;
+    }
+
+    let curY = startY;
+    let activeLineY = startY;
+    const activeLineRight = leftX + cardW;
+
+    chosenLayout.items.forEach((item, idx) => {
+      const { line, labelText, lblW, textOffset, wrapped, cardH, lineH } = item;
+      const lineThreshold = (idx * 0.25) / Math.max(1, totalLines);
+      const y = curY;
+      curY += cardH + chosenLayout.gapY;
+      activeLineY = y + cardH / 2;
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(leftX, y - 8, cardW, cardH, 12);
+      ctx.roundRect(leftX, y, cardW, cardH, 12);
 
-      const isWrong = line.type === 'wrong' || (line.label && (line.label.toLowerCase().includes('xato') || line.label.toLowerCase().includes('sizning') || line.label.toLowerCase().includes("noto'g'ri")));
-      const isRes = !isWrong && (line.type === 'result' || (line.label && (line.label.includes('Natija') || line.label.includes('Javob') || line.label.includes('ildiz') || line.label.includes("To'g'ri"))));
+      const lblLow = (labelText || '').toLowerCase();
+      const isWrong = line.type === 'wrong' || lblLow.includes('xato') || lblLow.includes('sizning') || lblLow.includes("noto'g'ri") || lblLow.includes('siz belgilagan');
+      const isRes = !isWrong && (line.type === 'result' || /natija|javob|ildiz|to'g'ri|belgilash/i.test(labelText));
 
       if (isWrong) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.11)';
         ctx.fill();
         ctx.lineWidth = 1.8;
         ctx.strokeStyle = '#ef4444';
@@ -1889,7 +2031,7 @@
         ctx.strokeStyle = '#10b981';
         ctx.stroke();
       } else if (line.highlight) {
-        ctx.fillStyle = 'rgba(14, 165, 233, 0.1)';
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.09)';
         ctx.fill();
         ctx.lineWidth = 1.6;
         ctx.strokeStyle = '#0284c7';
@@ -1897,158 +2039,133 @@
       } else {
         ctx.fillStyle = '#ffffff';
         ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.9)';
         ctx.stroke();
       }
 
-      // Label Pill
-      let textOffset = isMobile ? (leftX + 8) : 95;
-      if (line.label) {
-        let labelText = line.label;
-        if (isMobile && w < 440) {
-          if (/sizning|variant/i.test(labelText)) labelText = "Sizniki:";
-          else if (/xulosa|to'g'ri/i.test(labelText)) labelText = "To'g'ri:";
-          else if (/masala|shart/i.test(labelText)) labelText = "Shart:";
-          else if (/taqqos/i.test(labelText)) labelText = "Taqqos:";
-        }
-        ctx.font = isMobile ? 'bold 9.5px Inter, sans-serif' : (totalLines > 4 ? 'bold 11px Inter, sans-serif' : 'bold 12px Inter, sans-serif');
-        const lblW = ctx.measureText(labelText).width + (isMobile ? 8 : 16);
+      // Label Pill (vertically centered on first line)
+      const firstLineMidY = y + (cardH - wrapped.length * lineH) / 2 + lineH / 2;
+      if (labelText) {
+        const pillLeft = leftX + (isMobile ? 8 : 14);
+        const pillH = isMobile ? 22 : 26;
+        ctx.font = chosenLayout.lblFont;
         ctx.beginPath();
-        const pillLeft = leftX + (isMobile ? 5 : 12);
-        ctx.roundRect(pillLeft, y + (totalLines > 4 ? -2 : 1), lblW, totalLines > 4 ? 20 : (isMobile ? 20 : 24), 5);
+        ctx.roundRect(pillLeft, firstLineMidY - pillH / 2, lblW, pillH, 6);
         ctx.fillStyle = isWrong ? 'rgba(239, 68, 68, 0.22)' : isRes ? 'rgba(16, 185, 129, 0.25)' : line.highlight ? 'rgba(14, 165, 233, 0.2)' : 'rgba(241, 245, 249, 0.95)';
         ctx.fill();
-        ctx.fillStyle = isWrong ? '#b91c1c' : isRes ? '#047857' : line.highlight ? '#0369a1' : '#475569';
+        ctx.fillStyle = isWrong ? '#b91c1c' : isRes ? '#047857' : line.highlight ? '#0369a1' : '#334155';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, pillLeft + lblW / 2, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)));
-        textOffset = pillLeft + lblW + (isMobile ? 6 : 14);
+        ctx.fillText(labelText, pillLeft + lblW / 2, firstLineMidY);
       }
 
-      // Math Equation Text with Smooth Handwriting Reveal (Adaptive scale & safe clipping)
-      const fullText = line.text || '';
-      const lineDuration = 0.75 / Math.max(1, totalLines);
+      // Multi-line handwriting reveal across wrapped lines
+      const fullJoined = wrapped.join(' ');
+      const lineDuration = 0.72 / Math.max(1, totalLines);
       const lineStart = lineThreshold;
-      const lineEnd = Math.min(0.96, lineStart + lineDuration);
+      const lineEnd = Math.min(0.95, lineStart + lineDuration);
 
-      let displayText = fullText;
+      let revealRatio = 1;
       let isWriting = false;
       let textColor = isWrong ? '#991b1b' : isRes ? '#065f46' : '#0f172a';
 
       if (progress < lineStart) {
-        textColor = isWrong ? 'rgba(185, 28, 28, 0.45)' : 'rgba(71, 85, 105, 0.45)';
+        revealRatio = 1;
+        textColor = isWrong ? 'rgba(185, 28, 28, 0.4)' : 'rgba(71, 85, 105, 0.4)';
       } else if (progress < lineEnd) {
-        const localT = (progress - lineStart) / Math.max(0.01, (lineEnd - lineStart));
-        const numChars = Math.max(1, Math.min(fullText.length, Math.floor(fullText.length * localT)));
-        displayText = fullText.slice(0, numChars);
+        revealRatio = Math.max(0.05, (progress - lineStart) / Math.max(0.01, lineEnd - lineStart));
         isWriting = true;
         playChalkTick();
       }
 
-      // Available width inside this card for text:
-      const cardRight = leftX + cardW;
-      const availW = Math.max(30, cardRight - textOffset - (isMobile ? 8 : 14));
+      const totalVisibleChars = Math.max(1, Math.floor(fullJoined.length * revealRatio));
+      let remaining = totalVisibleChars;
 
-      // Dynamic Font Scaling: text will NEVER cross card border
-      const baseFontSize = isMobile 
-        ? (totalLines > 4 ? 11 : 12.5) 
-        : (totalLines > 4 ? 14.5 : 16.5);
-      
-      let curFontSize = baseFontSize;
-      ctx.font = `bold ${curFontSize}px "Inter", "Courier New", monospace`;
-      let textMeasured = ctx.measureText(displayText).width;
-
-      if (textMeasured > availW) {
-        const scaledSize = Math.max(9.0, Math.floor(baseFontSize * (availW / textMeasured)));
-        curFontSize = scaledSize;
-        ctx.font = `bold ${curFontSize}px "Inter", "Courier New", monospace`;
-        textMeasured = ctx.measureText(displayText).width;
-
-        if (textMeasured > availW) {
-          while (displayText.length > 3 && ctx.measureText(displayText + '...').width > availW) {
-            displayText = displayText.slice(0, -1);
-          }
-          if (displayText.length < fullText.length) {
-            displayText += '...';
-          }
-        }
-      }
-
+      ctx.font = `bold ${chosenFont}px "Inter", "Segoe UI", sans-serif`;
       ctx.fillStyle = textColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(displayText, textOffset, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)));
 
-      // Handwriting chalk dot cursor
-      if (isWriting && displayText.length > 0 && !displayText.endsWith('...')) {
-        const txtW = ctx.measureText(displayText).width;
-        if (textOffset + txtW + 6 < cardRight) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(textOffset + txtW + 3, y + (totalLines > 4 ? 9 : (isMobile ? 10 : 12)), isMobile ? 2 : 3, 0, Math.PI * 2);
-          ctx.fillStyle = isWrong ? '#ef4444' : isRes ? '#10b981' : '#0284c7';
-          ctx.shadowColor = isWrong ? '#ef4444' : isRes ? '#10b981' : '#38bdf8';
-          ctx.shadowBlur = 6;
-          ctx.fill();
-          ctx.restore();
-        }
+      let lastDotX = textOffset;
+      let lastDotY = firstLineMidY;
+
+      wrapped.forEach((wLine, wIdx) => {
+        if (remaining <= 0 && revealRatio < 1) return;
+        const lineY = firstLineMidY + wIdx * lineH;
+        const shown = revealRatio >= 1 ? wLine : wLine.slice(0, Math.min(wLine.length, remaining));
+        remaining -= wLine.length + 1;
+        ctx.fillText(shown, textOffset, lineY);
+        lastDotX = textOffset + ctx.measureText(shown).width;
+        lastDotY = lineY;
+      });
+
+      if (isWriting && lastDotX + 6 < activeLineRight) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lastDotX + 4, lastDotY, isMobile ? 2.5 : 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = isWrong ? '#ef4444' : isRes ? '#10b981' : '#0284c7';
+        ctx.shadowColor = isWrong ? '#ef4444' : isRes ? '#10b981' : '#38bdf8';
+        ctx.shadowBlur = 6;
+        ctx.fill();
+        ctx.restore();
       }
 
       ctx.restore();
     });
 
-    // 4. Result Box Banner
-    if (step.resultBox && progress > 0.6) {
-      const resY = startY + totalLines * lineSpacing + (isMobile ? 6 : 12);
+    // 4. Result Box Banner (crisp, non-truncated)
+    if (step.resultBox && progress > 0.55) {
+      const resY = Math.min(h - (isMobile ? 46 : 58), curY + (isMobile ? 2 : 6));
       const resW = cardW;
-      const resProgress = Math.min(1, (progress - 0.6) / 0.3);
+      const resProgress = Math.min(1, (progress - 0.55) / 0.3);
+      const cleanResText = step.resultBox.startsWith('🎯') ? step.resultBox : `🎯 ${step.resultBox}`;
+      const visibleResChars = Math.max(1, Math.floor(cleanResText.length * resProgress));
+      const displayRes = cleanResText.slice(0, visibleResChars);
+
+      const maxResAvailW = resW - (isMobile ? 20 : 32);
+      let resFontSize = isMobile ? 13.5 : 18;
+      ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
+      let resLines = wrapCanvasLines(ctx, displayRes, maxResAvailW, 2);
+      if (resLines.length > 1 && resFontSize > 14) {
+        resFontSize = isMobile ? 12 : 15;
+        ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
+        resLines = wrapCanvasLines(ctx, displayRes, maxResAvailW, 2);
+      }
+      const resH = resLines.length > 1 ? (isMobile ? 46 : 56) : (isMobile ? 38 : 48);
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(leftX, resY, resW, isMobile ? 36 : 46, 12);
+      ctx.roundRect(leftX, resY, resW, resH, 12);
       ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
       ctx.fill();
-      ctx.lineWidth = isMobile ? 1.6 : 2.4;
+      ctx.lineWidth = isMobile ? 1.8 : 2.4;
       ctx.strokeStyle = '#10b981';
-      ctx.shadowColor = 'rgba(16, 185, 129, 0.4)';
+      ctx.shadowColor = 'rgba(16, 185, 129, 0.35)';
       ctx.shadowBlur = 10;
       ctx.stroke();
-
-      const cleanResText = step.resultBox.startsWith('🎯') ? step.resultBox : `🎯 ${step.resultBox}`;
-      const visibleResChars = Math.floor(cleanResText.length * resProgress);
-      let displayRes = cleanResText.slice(0, visibleResChars);
-
-      const maxResAvailW = resW - (isMobile ? 16 : 30);
-      let resFontSize = isMobile ? 12 : 17;
-      ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
-      let resMeasured = ctx.measureText(displayRes).width;
-      if (resMeasured > maxResAvailW) {
-        resFontSize = Math.max(9.5, Math.floor(resFontSize * (maxResAvailW / resMeasured)));
-        ctx.font = `bold ${resFontSize}px Inter, sans-serif`;
-        while (displayRes.length > 4 && ctx.measureText(displayRes + '...').width > maxResAvailW) {
-          displayRes = displayRes.slice(0, -1);
-        }
-        if (displayRes.length < cleanResText.length) displayRes += '...';
-      }
 
       ctx.fillStyle = '#047857';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(displayRes, leftX + resW / 2, resY + (isMobile ? 18 : 23));
+      const rLineH = Math.round(resFontSize * 1.25);
+      const rStartY = resY + resH / 2 - ((resLines.length - 1) * rLineH) / 2;
+      resLines.forEach((rl, rIdx) => {
+        ctx.fillText(rl, leftX + resW / 2, rStartY + rIdx * rLineH);
+      });
       ctx.restore();
 
-      activeLineY = resY + (isMobile ? 18 : 24);
+      activeLineY = resY + resH / 2;
     }
 
-    // 5. Mascot floats to safe area and looks at active step line
+    // 5. Mascot floats cleanly to the right without overlapping cards
     if (isMobile) {
       state.mascot.targetX = Math.max(w - 24, leftX + cardW - 6);
       state.mascot.targetY = 22;
       state.mascot.lookX = leftX + 40;
       state.mascot.lookY = activeLineY;
     } else {
-      state.mascot.targetX = Math.min(w - 65, activeLineRight + 45);
+      state.mascot.targetX = Math.min(w - 60, activeLineRight + 52);
       state.mascot.targetY = Math.max(90, Math.min(h - 75, activeLineY));
       state.mascot.lookX = 180;
       state.mascot.lookY = activeLineY;
@@ -2061,15 +2178,14 @@
   function drawConceptBoard(ctx, step, w, h, progress) {
     ctx.save();
     const isMobile = w < 520;
-    const leftX = isMobile ? 10 : 45;
-    const cardW = isMobile ? (w - 20) : Math.min(w - 160, 580);
-    const startY = isMobile ? 68 : 88;
-    const cardH = isMobile ? 54 : 68;
+    const leftX = isMobile ? 10 : 52;
+    const cardW = isMobile ? (w - 20) : Math.min(w - 175, 920);
+    const startY = isMobile ? 68 : 92;
 
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
 
-    const cellSize = isMobile ? 24 : 32;
+    const cellSize = isMobile ? 24 : 34;
     ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -2078,33 +2194,41 @@
     ctx.stroke();
 
     // Header Title
-    ctx.font = isMobile ? 'bold 10px Inter, sans-serif' : 'bold 12px Inter, sans-serif';
+    ctx.font = isMobile ? 'bold 10.5px Inter, sans-serif' : 'bold 12.5px Inter, sans-serif';
     ctx.fillStyle = '#6366f1';
-    ctx.fillText('💡 ILMIY TUSHUNCHA VA QOIDA', leftX, isMobile ? 24 : 32);
+    ctx.fillText('💡 ILMIY TUSHUNCHA VA QOIDA', leftX, isMobile ? 24 : 34);
 
     if (step.stepTitle) {
-      const maxCTitleW = isMobile ? (w - 65) : (cardW - 10);
-      let ctFont = isMobile ? 13 : 18;
+      const maxCTitleW = isMobile ? (w - 68) : (cardW - 10);
+      let ctFont = isMobile ? 14 : 20;
       ctx.font = `bold ${ctFont}px Inter, sans-serif`;
-      let cTitle = step.stepTitle;
-      if (ctx.measureText(cTitle).width > maxCTitleW) {
-        while (cTitle.length > 3 && ctx.measureText(cTitle + '...').width > maxCTitleW) {
-          cTitle = cTitle.slice(0, -1);
-        }
-        cTitle += '...';
+      while (ctFont > 11 && ctx.measureText(step.stepTitle).width > maxCTitleW) {
+        ctFont -= 1;
+        ctx.font = `bold ${ctFont}px Inter, sans-serif`;
       }
       ctx.fillStyle = '#0f172a';
-      ctx.fillText(cTitle, leftX, isMobile ? 48 : 62);
+      ctx.fillText(step.stepTitle, leftX, isMobile ? 48 : 66);
     }
 
     const cards = step.conceptCards || (step.lines ? step.lines.map(l => ({ title: l.label, text: l.text })) : []);
+    let curY = startY;
     let activeCardY = startY;
+    const maxCardTextW = cardW - (isMobile ? 22 : 30);
 
     cards.forEach((card, i) => {
       const thresh = (i + 0.35) / Math.max(1, cards.length);
       if (progress < thresh && progress < 0.95) return;
 
-      const y = startY + i * (cardH + (isMobile ? 8 : 14));
+      const cTitleFont = isMobile ? 12.5 : 15;
+      const cBodyFont = isMobile ? 12 : 15;
+      const bodyLineH = Math.round(cBodyFont * 1.38);
+
+      ctx.font = `500 ${cBodyFont}px Inter, sans-serif`;
+      const wrappedBody = wrapCanvasLines(ctx, card.text || '', maxCardTextW, 3);
+      const cardH = (isMobile ? 34 : 44) + wrappedBody.length * bodyLineH;
+
+      const y = curY;
+      curY += cardH + (isMobile ? 8 : 12);
       activeCardY = y + cardH / 2;
 
       ctx.save();
@@ -2113,35 +2237,18 @@
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = i === 0 ? 'rgba(99, 102, 241, 0.4)' : 'rgba(14, 165, 233, 0.4)';
+      ctx.strokeStyle = i === 0 ? 'rgba(99, 102, 241, 0.45)' : 'rgba(14, 165, 233, 0.4)';
       ctx.stroke();
 
-      const maxCardTextW = cardW - 24;
-      ctx.font = isMobile ? 'bold 12px Inter, sans-serif' : 'bold 14px Inter, sans-serif';
+      ctx.font = `bold ${cTitleFont}px Inter, sans-serif`;
       ctx.fillStyle = i === 0 ? '#4f46e5' : '#0284c7';
-      let cardTitle = card.title || `Qoida ${i + 1}`;
-      if (ctx.measureText(cardTitle).width > maxCardTextW) {
-        while (cardTitle.length > 3 && ctx.measureText(cardTitle + '...').width > maxCardTextW) {
-          cardTitle = cardTitle.slice(0, -1);
-        }
-        cardTitle += '...';
-      }
-      ctx.fillText(cardTitle, leftX + 12, y + (isMobile ? 16 : 24));
+      ctx.fillText(card.title || `Qoida ${i + 1}`, leftX + (isMobile ? 11 : 15), y + (isMobile ? 19 : 24));
 
-      let cardText = card.text || '';
-      let cFont = isMobile ? 11 : 14.5;
-      ctx.font = `500 ${cFont}px Inter, sans-serif`;
-      let ctW = ctx.measureText(cardText).width;
-      if (ctW > maxCardTextW) {
-        cFont = Math.max(9.0, Math.floor(cFont * (maxCardTextW / ctW)));
-        ctx.font = `500 ${cFont}px Inter, sans-serif`;
-        while (cardText.length > 3 && ctx.measureText(cardText + '...').width > maxCardTextW) {
-          cardText = cardText.slice(0, -1);
-        }
-        if (cardText.length < (card.text || '').length) cardText += '...';
-      }
-      ctx.fillStyle = '#334155';
-      ctx.fillText(cardText, leftX + 12, y + (isMobile ? 36 : 48));
+      ctx.font = `500 ${cBodyFont}px Inter, sans-serif`;
+      ctx.fillStyle = '#1e293b';
+      wrappedBody.forEach((bl, bIdx) => {
+        ctx.fillText(bl, leftX + (isMobile ? 11 : 15), y + (isMobile ? 38 : 48) + bIdx * bodyLineH);
+      });
       ctx.restore();
     });
 
@@ -2149,7 +2256,7 @@
       state.mascot.targetX = Math.max(w - 24, leftX + cardW - 6);
       state.mascot.targetY = 22;
     } else {
-      state.mascot.targetX = Math.min(w - 65, cardW + 80);
+      state.mascot.targetX = Math.min(w - 60, leftX + cardW + 52);
       state.mascot.targetY = Math.min(h - 75, activeCardY);
     }
     ctx.restore();
@@ -2361,6 +2468,33 @@
   }
 
   // ===== LESSON CONTROLLER =====
+  function speakStepWithAdvance(stepIdx) {
+    if (!state.activeLesson) return;
+    const lesson = state.activeLesson;
+    const step = lesson.steps[stepIdx];
+    if (!step) return;
+
+    speakUzbek(step.speech, () => {
+      playStepDoneJingle();
+      if (stepIdx + 1 < lesson.steps.length) {
+        setTimeout(() => {
+          if (state.isPlaying && state.currentStepIndex === stepIdx) {
+            startStep(stepIdx + 1);
+          }
+        }, 1200);
+      }
+    });
+
+    // Preload next step right after current step begins (avoids competing with step 0)
+    if (stepIdx + 1 < lesson.steps.length && lesson.steps[stepIdx + 1].speech) {
+      setTimeout(() => {
+        if (state.activeLesson === lesson) {
+          preloadStepAudio(lesson.steps[stepIdx + 1].speech, state.selectedVoice);
+        }
+      }, 250);
+    }
+  }
+
   function startStep(stepIdx) {
     if (!state.activeLesson) return;
     const lesson = state.activeLesson;
@@ -2383,7 +2517,7 @@
       titleEl.style.color = '#ffffff';
     }
     if (stepCountEl) stepCountEl.innerText = `${step.step}-qadam / ${step.totalSteps || lesson.steps.length}`;
-    if (subTextEl) subTextEl.innerText = step.subtitle || step.speech;
+    if (subTextEl) subTextEl.innerText = step.speech || step.subtitle || '';
     if (playPauseBtn) playPauseBtn.innerHTML = '⏸';
 
     // Play sounds
@@ -2393,18 +2527,7 @@
       playCurveSwoosh();
     }
 
-    // Speak narration
-    speakUzbek(step.speech, () => {
-      playStepDoneJingle();
-      // Auto-advance to next step if available
-      if (stepIdx + 1 < lesson.steps.length) {
-        setTimeout(() => {
-          if (state.isPlaying && state.currentStepIndex === stepIdx) {
-            startStep(stepIdx + 1);
-          }
-        }, 1200);
-      }
-    });
+    speakStepWithAdvance(stepIdx);
   }
 
   function loadLesson(lesson) {
@@ -2423,11 +2546,7 @@
       state.mascot.y = state.canvas.height / 3;
     }
 
-    // Preload custom neural audio for all lesson steps
-    lesson.steps.forEach(st => {
-      if (st.speech) preloadStepAudio(st.speech, state.selectedVoice);
-    });
-
+    // Start step 0 immediately; step 1+ preloads right after so step 0 gets full priority
     startStep(0);
   }
 
@@ -2442,11 +2561,8 @@
 
     if (!state.isPlaying) {
       stopSpeech();
-    } else {
-      if (state.activeLesson) {
-        const step = state.activeLesson.steps[state.currentStepIndex];
-        speakUzbek(step.speech);
-      }
+    } else if (state.activeLesson) {
+      speakStepWithAdvance(state.currentStepIndex);
     }
   }
 
@@ -2454,7 +2570,11 @@
     state.isMuted = !state.isMuted;
     const btn = document.getElementById('wbMuteBtn');
     if (btn) btn.innerHTML = state.isMuted ? '🔇' : '🔊';
-    if (state.isMuted) stopSpeech();
+    if (state.isMuted) {
+      stopSpeech();
+    } else if (state.isPlaying && state.activeLesson) {
+      speakStepWithAdvance(state.currentStepIndex);
+    }
   }
 
   // ===== CHILD-FRIENDLY & ELEMENTARY MATH LESSON CREATORS =====
@@ -2706,83 +2826,52 @@
   }
 
   function createMultiDigitArithmeticLesson(raw, a, b, op) {
-    let cleanRes = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : Number((a / b).toFixed(2));
+    let rawRes = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : (a / b);
+    let cleanRes = Number.isInteger(rawRes) ? rawRes : Number(rawRes.toFixed(2));
     let opSym = op === '*' ? '×' : op === '/' ? '÷' : op;
 
     if (op === '+') {
-      const partsA = decomposeToPlaceValues(a);
-      const partsB = decomposeToPlaceValues(b);
-      const decompStrA = partsA.map(p => p.value).join(' + ') || String(a);
-      const decompStrB = partsB.map(p => p.value).join(' + ') || String(b);
-
-      const maxPower = Math.max(
-        partsA.length ? partsA[0].power : 0,
-        partsB.length ? partsB[0].power : 0
-      );
-
-      const placeRows = [];
-      const speechRows = [];
-      const placeNames = ['Birliklar', 'O\'nliklar', 'Yuzliklar', 'Mingliklar', 'O\'n mingliklar', 'Yuz mingliklar', 'Millionliklar'];
-
-      for (let p = maxPower; p >= 0; p--) {
-        const itemA = partsA.find(x => x.power === p);
-        const itemB = partsB.find(x => x.power === p);
-        const valA = itemA ? itemA.value : 0;
-        const valB = itemB ? itemB.value : 0;
-        const sumVal = valA + valB;
-        if (valA > 0 || valB > 0) {
-          const pName = placeNames[p] || `${Math.pow(10, p)} lik`;
-          placeRows.push({
-            label: `${pName}:`,
-            text: `${valA} + ${valB} = ${sumVal}`,
-            highlight: true
-          });
-          speechRows.push(`${pName.toLowerCase()} ${valA} ga ${valB} qo'shilsa ${sumVal}`);
-        }
-      }
-
-      const sumComponents = placeRows.map(r => r.text.split('=')[1].trim());
-
       return {
         topic: raw,
-        title: `${a} + ${b}: Xonalar bo'yicha aniq hisoblash`,
+        title: `${a} + ${b}: Bosqichma-bosqich qo'shish`,
         subject: 'Matematika',
         boardType: 'equation',
         steps: [
           {
             step: 1,
             totalSteps: 3,
-            stepTitle: "1-qadam: Xona birliklariga ajratamiz",
-            speech: `Assalomu alaykum! Keling, ${a} ga ${b} ni qo'shishni matematika qoidasi bo'yicha xonama-xona juda aniq hisoblaymiz. Sonlarni xona birliklariga ajratib olamiz.`,
-            subtitle: `${a} = ${decompStrA}  |  ${b} = ${decompStrB}`,
+            stepTitle: "1-qadam: Shart va qo'shish qoidasi",
+            speech: `Assalomu alaykum, aziz o'quvchim! Keling, ${a} ga ${b} ni qo'shish misolini aniq va batafsil hisoblaymiz. Bizda birinchi qo'shiluvchi ${a}, ikkinchi qo'shiluvchi ${b} ga teng. Qo'shishda sonlarni o'ng tomondan, ya'ni birliklar xonasidan boshlab mos xonalar bo'yicha ketma-ket qo'shib boramiz.`,
+            subtitle: `Berilgan: ${a} va ${b}. O'ngdan chapga qarab qo'shamiz.`,
             boardType: 'equation',
             lines: [
-              { label: '1-son:', text: `${a} = ${decompStrA}` },
-              { label: '2-son:', text: `${b} = ${decompStrB}` },
-              { label: 'Qoida:', text: "Mos xonalarni (birliklarni birlikka, o'nliklarni o'nlikka, ...) qo'shamiz", highlight: true }
+              { label: "1-qo'shiluvchi:", text: `${a}` },
+              { label: "2-qo'shiluvchi:", text: `${b}` },
+              { label: 'Qoida:', text: "Mos xonalar o'ngdan chapga ketma-ket qo'shiladi", highlight: true }
             ]
           },
           {
             step: 2,
             totalSteps: 3,
-            stepTitle: "2-qadam: Xonalar bo'yicha ketma-ket qo'shamiz",
-            speech: `Endi har bir xonani alohida qo'shamiz: ${speechRows.slice(0, 4).join(', ')}.`,
-            subtitle: placeRows.map(r => r.text).join(' | '),
+            stepTitle: "2-qadam: Aniq hisoblash va o'xshash misol",
+            speech: `Endi hisoblashni bajaramiz: ${a} ga ${b} ni qo'shsak, natija aniq ${cleanRes} ga teng bo'ladi! Xuddi shunday qoida bilan boshqa misolni ko'raylik: masalan, ${a + 10} ga ${b} ni qo'shsak ${cleanRes + 10} chiqadi. Demak, birliklar va o'nliklarni to'g'ri qo'shsak har doim aniq javob olamiz!`,
+            subtitle: `Hisoblash: ${a} + ${b} = ${cleanRes}`,
             boardType: 'equation',
-            lines: placeRows.length ? placeRows : [
-              { label: 'Hisoblash:', text: `${a} + ${b} = ${cleanRes}`, highlight: true }
+            lines: [
+              { label: 'Asosiy yechim:', text: `${a} + ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+              { label: "O'xshash misol:", text: `${a + 10} + ${b} = ${cleanRes + 10}` }
             ]
           },
           {
             step: 3,
             totalSteps: 3,
-            stepTitle: "3-qadam: Birlashtirish va yakuniy javob",
-            speech: `Barcha xonalar yig'indisini birlashtiramiz: natijada roppa-rosa ${cleanRes} hosil bo'ladi! Masala a'lo darajada yechildi!`,
-            subtitle: `Jami: ${sumComponents.join(' + ')} = ${cleanRes} ✅`,
+            stepTitle: "3-qadam: Teskari amal bilan tekshirish",
+            speech: `Endi javobimiz to'g'riligini tekshiramiz: yig'indi ${cleanRes} dan ${b} ni ayirsak, yana ${a} hosil bo'ladi! Demak, hisob-kitobimiz yuz foiz to'g'ri. Yakuniy javob: ${cleanRes}!`,
+            subtitle: `Javob: ${a} + ${b} = ${cleanRes} ✅ (Tekshirish: ${cleanRes} - ${b} = ${a})`,
             boardType: 'equation',
             lines: [
-              { label: 'Birlashtirish:', text: `${sumComponents.join(' + ')} = ${cleanRes}`, highlight: true, type: 'result' },
-              { label: 'Yakuniy misol:', text: `${a} + ${b} = ${cleanRes}` }
+              { label: 'Natija:', text: `${a} + ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+              { label: 'Isbot:', text: `${cleanRes} - ${b} = ${a} (To'g'ri!) ✅` }
             ],
             resultBox: `🎯 Javob: ${a} + ${b} = ${cleanRes}`
           }
@@ -2793,39 +2882,40 @@
     if (op === '-') {
       return {
         topic: raw,
-        title: `${a} - ${b}: Ketma-ket ayirish`,
+        title: `${a} - ${b}: Aniq ayirish va tekshirish`,
         subject: 'Matematika',
         boardType: 'equation',
         steps: [
           {
             step: 1,
             totalSteps: 3,
-            stepTitle: "1-qadam: Kamayuvchi va ayriluvchini aniqlaymiz",
-            speech: `Keling, ${a} dan ${b} ni ayirish amalini bajaramiz. Kamayuvchi ${a}, ayriluvchi ${b}.`,
-            subtitle: `Misol: ${a} - ${b} = ?`,
+            stepTitle: "1-qadam: Kamayuvchi va ayriluvchini aniqlash",
+            speech: `Assalomu alaykum! Keling, ${a} dan ${b} ni ayirish misolini bosqichma-bosqich yechamiz. Bu yerda kamayuvchi ${a} ga, ayriluvchi esa ${b} ga teng. Ayirish amalini ham o'ngdan chapga mos xonalar bo'yicha bajaramiz.`,
+            subtitle: `Kamayuvchi: ${a}, Ayriluvchi: ${b}`,
             boardType: 'equation',
             lines: [
               { label: 'Kamayuvchi:', text: `${a}` },
               { label: 'Ayriluvchi:', text: `${b}` },
-              { label: 'Amal:', text: `${a} dan ${b} ni ayiramiz`, highlight: true }
+              { label: 'Formula:', text: `Ayirma = ${a} - ${b}`, highlight: true }
             ]
           },
           {
             step: 2,
             totalSteps: 3,
-            stepTitle: "2-qadam: Ayirish amalini bajaramiz",
-            speech: `${a} dan ${b} ni ayirsak, ${cleanRes} hosil bo'ladi.`,
+            stepTitle: "2-qadam: Ayirish va o'xshash misol",
+            speech: `${a} dan ${b} ni ayirsak, aniq ${cleanRes} hosil bo'ladi. O'xshash misol sifatida ko'raylik: agar ${a + 10} dan ${b} ni ayirsak, ${cleanRes + 10} chiqadi. Demak, kamayuvchidan ayriluvchi aniq ayiriladi!`,
             subtitle: `${a} - ${b} = ${cleanRes}`,
             boardType: 'equation',
             lines: [
-              { label: 'Hisoblash:', text: `${a} - ${b} = ${cleanRes}`, highlight: true }
+              { label: 'Asosiy yechim:', text: `${a} - ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+              { label: "O'xshash misol:", text: `${a + 10} - ${b} = ${cleanRes + 10}` }
             ]
           },
           {
             step: 3,
             totalSteps: 3,
-            stepTitle: "3-qadam: Yakuniy javob va tekshirish",
-            speech: `Barakalla! Natija ${cleanRes} ga teng. Natijani tekshiramiz: ${cleanRes} ga ${b} ni qo'shsak, yana ${a} chiqadi!`,
+            stepTitle: "3-qadam: Teskari amal bilan isbot",
+            speech: `Barakalla! Natija ${cleanRes} ga teng. Teskari amal bilan tekshiramiz: ${cleanRes} ga ${b} ni qo'shsak, yana ${a} chiqadi! Misol to'liq yechildi.`,
             subtitle: `Javob: ${cleanRes} (Tekshirish: ${cleanRes} + ${b} = ${a}) ✅`,
             boardType: 'equation',
             lines: [
@@ -2839,46 +2929,47 @@
     }
 
     if (op === '*') {
-      const partsA = decomposeToPlaceValues(a);
-      const decompSteps = partsA.length > 1 ? partsA.map(p => `${p.value} × ${b} = ${p.value * b}`) : [];
       return {
         topic: raw,
-        title: `${a} × ${b}: Bosqichma-bosqich ko'paytirish`,
+        title: `${a} × ${b}: Aniq ko'paytirish va tekshirish`,
         subject: 'Matematika',
         boardType: 'equation',
         steps: [
           {
             step: 1,
             totalSteps: 3,
-            stepTitle: "1-qadam: Taqsimot qonuni bo'yicha ajratamiz",
-            speech: `Keling, ${a} ni ${b} ga ko'paytirishni taqsimot qonuni yordamida oson yechamiz. ${a} ni xonalariga ajratamiz.`,
-            subtitle: `${a} = ${partsA.map(p => p.value).join(' + ')}`,
+            stepTitle: "1-qadam: Ko'paytuvchilarni aniqlaymiz",
+            speech: `Assalomu alaykum! Keling, ${a} ni ${b} ga ko'paytirishni bosqichma-bosqich bajaramiz. Birinchi ko'paytuvchi ${a}, ikkinchi ko'paytuvchi ${b}. Ko'paytirish — bu ${a} sonini ${b} marta olib qo'shishga teng matematik amaldir.`,
+            subtitle: `Ko'paytuvchilar: ${a} va ${b}`,
             boardType: 'equation',
             lines: [
-              { label: 'Misol:', text: `${a} × ${b}` },
-              { label: 'Ajratish:', text: `${a} = (${partsA.map(p => p.value).join(' + ')})`, highlight: true }
+              { label: "1-ko'paytuvchi:", text: `${a}` },
+              { label: "2-ko'paytuvchi:", text: `${b}` },
+              { label: 'Amal:', text: `${a} × ${b}`, highlight: true }
             ]
           },
           {
             step: 2,
             totalSteps: 3,
-            stepTitle: "2-qadam: Har bir qismni ko'paytiramiz",
-            speech: `Har bir qismni ${b} ga alohida ko'paytirib chiqamiz.`,
-            subtitle: decompSteps.join(' | ') || `${a} × ${b} = ${cleanRes}`,
+            stepTitle: "2-qadam: Ko'paytirish va o'xshash misol",
+            speech: `Hisoblaymiz: ${a} ko'paytirilgan ${b} barobar ${cleanRes} hosil bo'ladi! O'xshash misol: agar ${a} ni ${b + 1} ga ko'paytirsak, natija yana bitta ${a} ga ortib ${Number((a * (b + 1)).toFixed(2))} bo'ladi.`,
+            subtitle: `${a} × ${b} = ${cleanRes}`,
             boardType: 'equation',
-            lines: decompSteps.length ? decompSteps.map(s => ({ label: "Ko'paytirish:", text: s, highlight: true })) : [
-              { label: 'Hisoblash:', text: `${a} × ${b} = ${cleanRes}`, highlight: true }
+            lines: [
+              { label: 'Asosiy yechim:', text: `${a} × ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+              { label: "O'xshash misol:", text: `${a} × ${b + 1} = ${Number((a * (b + 1)).toFixed(2))}` }
             ]
           },
           {
             step: 3,
             totalSteps: 3,
-            stepTitle: "3-qadam: Birlashtirish va yakuniy natija",
-            speech: `Hosil bo'lgan ko'paytmalarni birlashtirsak, yakuniy natija ${cleanRes} bo'ladi!`,
+            stepTitle: "3-qadam: Bo'lish bilan tekshirish",
+            speech: `Endi teskari amal bilan tekshiramiz: ${cleanRes} ni ${b} ga bo'lsak, yana ${a} kelib chiqadi! Demak, yakuniy javob ${cleanRes} to'g'ri!`,
             subtitle: `Javob: ${a} × ${b} = ${cleanRes} ✅`,
             boardType: 'equation',
             lines: [
-              { label: 'Natija:', text: `${a} × ${b} = ${cleanRes}`, highlight: true, type: 'result' }
+              { label: 'Natija:', text: `${a} × ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+              { label: 'Isbot:', text: `${cleanRes} ÷ ${b} = ${a} ✅` }
             ],
             resultBox: `🎯 Javob: ${a} × ${b} = ${cleanRes}`
           }
@@ -2886,35 +2977,64 @@
       };
     }
 
+    const intCheck = b !== 0 && Number.isInteger(a) && Number.isInteger(b);
+    const quot = b !== 0 ? Math.floor(a / b) : 0;
+    const rem = b !== 0 ? a % b : 0;
+    const divSpeech = (b === 0)
+      ? "Matematikada sonni nolga bo'lish mumkin emas!"
+      : (intCheck && rem !== 0)
+        ? `${a} ni ${b} ga bo'lsak, butun qism ${quot} va qoldiq ${rem} chiqadi, o'nli kasr shaklida esa ${cleanRes} ga teng bo'ladi.`
+        : `${a} ni ${b} ga bo'lsak, aniq ${cleanRes} hosil bo'ladi!`;
+
     return {
       topic: raw,
-      title: `${a} ${opSym} ${b}: Arifmetik hisoblash`,
+      title: `${a} ÷ ${b}: Bo'lish va tekshirish`,
       subject: 'Matematika',
       boardType: 'equation',
       steps: [
         {
           step: 1,
-          totalSteps: 2,
-          stepTitle: "1-qadam: Misol sharti va amal",
-          speech: `Bizga ${a} ${opSym} ${b} amali berilgan. Keling, hisoblash qoidasi bo'yicha ketma-ket yechamiz.`,
-          subtitle: `Misol: ${a} ${opSym} ${b}`,
+          totalSteps: 3,
+          stepTitle: "1-qadam: Bo'linuvchi va bo'luvchini aniqlash",
+          speech: `Assalomu alaykum! Bizga ${a} bo'lingan ${b} misoli berilgan. Bu yerda bo'linuvchi ${a}, bo'luvchi esa ${b} ga teng. Bo'lish amalini ketma-ket bajaramiz.`,
+          subtitle: `Bo'linuvchi: ${a}, Bo'luvchi: ${b}`,
           boardType: 'equation',
           lines: [
-            { label: 'Misol:', text: `${a} ${opSym} ${b}` },
-            { label: 'Amal:', text: `${opSym} amalini bajaramiz`, highlight: true }
+            { label: "Bo'linuvchi:", text: `${a}` },
+            { label: "Bo'luvchi:", text: `${b}` },
+            { label: 'Amal:', text: `${a} ÷ ${b}`, highlight: true }
           ]
         },
         {
           step: 2,
-          totalSteps: 2,
-          stepTitle: "2-qadam: Yakuniy natija",
-          speech: `Hisoblash natijasida roppa-rosa ${cleanRes} hosil bo'ladi!`,
-          subtitle: `Natija = ${cleanRes} ✅`,
+          totalSteps: 3,
+          stepTitle: "2-qadam: Bo'lishni hisoblash",
+          speech: divSpeech,
+          subtitle: b === 0 ? "Nolga bo'lish mumkin emas!" : `${a} ÷ ${b} = ${cleanRes}`,
           boardType: 'equation',
-          lines: [
-            { label: 'Hisoblash:', text: `${a} ${opSym} ${b} = ${cleanRes}`, highlight: true, type: 'result' }
-          ],
-          resultBox: `🎯 Javob: ${a} ${opSym} ${b} = ${cleanRes}`
+          lines: b === 0
+            ? [{ label: 'Xatolik:', text: "Nolga bo'lish mumkin emas!", type: 'wrong' }]
+            : [
+                { label: 'Hisoblash:', text: `${a} ÷ ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+                ...(intCheck && rem !== 0 ? [{ label: 'Qoldiqli:', text: `${quot} (qoldiq ${rem})` }] : [])
+              ]
+        },
+        {
+          step: 3,
+          totalSteps: 3,
+          stepTitle: "3-qadam: Ko'paytirish bilan isbot",
+          speech: b === 0
+            ? "Har qanday sonni nolga bo'lish taqiqlanadi."
+            : `Tekshiramiz: bo'linma ${cleanRes} ni ${b} ga ko'paytirsak, yana ${a} hosil bo'ladi! Demak, javob ${cleanRes} aniq to'g'ri!`,
+          subtitle: b === 0 ? "Amal bajarilmaydi" : `Javob: ${cleanRes} (Tekshirish: ${cleanRes} × ${b} = ${a}) ✅`,
+          boardType: 'equation',
+          lines: b === 0
+            ? [{ label: 'Xulosa:', text: "Bo'luvchi nol bo'lmasligi kerak" }]
+            : [
+                { label: 'Natija:', text: `${a} ÷ ${b} = ${cleanRes}`, highlight: true, type: 'result' },
+                { label: 'Isbot:', text: `${cleanRes} × ${b} = ${a} ✅` }
+              ],
+          resultBox: b === 0 ? "Nolga bo'lib bo'lmaydi" : `🎯 Javob: ${a} ÷ ${b} = ${cleanRes}`
         }
       ]
     };
@@ -2966,12 +3086,13 @@
             step: 2,
             totalSteps: 3,
             stepTitle: "2-qadam: Ko'paytirish jadvalidan izlaymiz",
-            speech: `Ko'paytirish jadvalini eslaymiz: ${cleanAns} ni ${cleanAns} ga ko'paytirsak, aynan ${val} chiqadi! Chunki ${cleanAns} ko'paytirilgan ${cleanAns} barobar ${val}!`,
+            speech: `Ko'paytirish jadvalini eslaymiz: ${cleanAns} ni ${cleanAns} ga ko'paytirsak, aynan ${val} chiqadi! O'xshash misollar: √16 = 4 (chunki 4·4 = 16) va √81 = 9 (chunki 9·9 = 81).`,
             subtitle: `${cleanAns} · ${cleanAns} = ${val}  ➜  √${val} = ${cleanAns}`,
             boardType: 'equation',
             lines: [
               { label: 'Tekshirish:', text: `${cleanAns} · ${cleanAns} = ${val}`, highlight: true },
-              { label: 'Ildiz:', text: `√${val} = √(${cleanAns}²) = ${cleanAns}` }
+              { label: 'Ildiz:', text: `√${val} = √(${cleanAns}²) = ${cleanAns}` },
+              { label: "O'xshash misollar:", text: `√16 = 4 (4²=16)  |  √81 = 9 (9²=81)` }
             ]
           },
           {
@@ -3019,12 +3140,13 @@
             step: 2,
             totalSteps: 3,
             stepTitle: "2-qadam: Ko'paytirib, 100 ga bo'lamiz",
-            speech: `Dastlab ${total} ni ${pct} ga ko'paytiramiz: ${total * pct} hosil bo'ladi. Keyin uni 100 ga bo'lsak, ${ans} kelib chiqadi!`,
+            speech: `Dastlab ${total} ni ${pct} ga ko'paytiramiz: ${total * pct} hosil bo'ladi. Keyin uni 100 ga bo'lsak, ${ans} kelib chiqadi! O'xshash misol: 200 ning 15 foizi (200·15)/100 = 30 ga teng.`,
             subtitle: `${total} · ${pct} = ${total * pct}  ➜  ${total * pct} / 100 = ${ans}`,
             boardType: 'equation',
             lines: [
-              { label: 'Ko\'paytirish:', text: `${total} · ${pct} = ${total * pct}` },
-              { label: 'Bo\'lish:', text: `${total * pct} / 100 = ${ans}`, highlight: true }
+              { label: "Ko'paytirish:", text: `${total} · ${pct} = ${total * pct}` },
+              { label: "Bo'lish:", text: `${total * pct} / 100 = ${ans}`, highlight: true },
+              { label: "O'xshash misol:", text: `200 ning 15% = (200·15) / 100 = 30` }
             ]
           },
           {
@@ -3093,8 +3215,7 @@
       if (op === '/' && n2 !== 0 && n1 <= 36 && n1 % n2 === 0) {
         return createChildDivisionLesson(raw, n1, n2);
       }
-      if (op === '^') {
-        const ans = Math.pow(n1, n2);
+      if (op === '^') {        const ans = Math.pow(n1, n2);
         const ansClean = Number.isInteger(ans) ? ans : Number(ans.toFixed(2));
         const repeatMult = n2 > 0 && n2 <= 6 ? Array.from({ length: Math.floor(n2) }, () => n1).join(' · ') : '';
         return {
@@ -3350,40 +3471,193 @@
       };
     }
 
-    // 4. Arithmetic evaluation like 12 * 5 + 20
-    if (/^[0-9+\-*/().\s]+$/.test(str) && /[+\-*/]/.test(str)) {
-      try {
-        let res = Function('"use strict";return (' + str + ')')();
-        let cleanRes = Number(res.toFixed(2));
+    // 1b. Two-sided Linear Equation: ax + b = cx + d (masalan 5x - 3 = 2x + 9, 3x + 4 = x + 10)
+    const twoSideMatch = str.match(/^([+-]?\d*)\s*([a-zA-Z])\s*([+-]\s*\d+)?\s*=\s*([+-]?\d*)\s*\2\s*([+-]\s*\d+)?$/);
+    if (twoSideMatch) {
+      const parseCoeff = (s) => {
+        const c = (s || '').replace(/\s/g, '');
+        return c === '' || c === '+' ? 1 : c === '-' ? -1 : parseFloat(c);
+      };
+      const parseConst = (s) => (s ? parseFloat(s.replace(/\s/g, '')) : 0);
+      const a = parseCoeff(twoSideMatch[1]);
+      const v = twoSideMatch[2];
+      const b = parseConst(twoSideMatch[3]);
+      const c = parseCoeff(twoSideMatch[4]);
+      const d = parseConst(twoSideMatch[5]);
+      const netCoeff = a - c;
+      const netConst = d - b;
+      if (netCoeff !== 0) {
+        const ans = Number((netConst / netCoeff).toFixed(2));
+        const bStr = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+        const dStr = d >= 0 ? `+ ${d}` : `- ${Math.abs(d)}`;
         return {
           topic: raw,
-          title: `${raw}: Arifmetik hisoblash`,
+          title: `${raw}: Ikki tomonlama chiziqli tenglama`,
+          subject: 'Algebra',
+          boardType: 'equation',
+          steps: [
+            {
+              step: 1,
+              totalSteps: 3,
+              stepTitle: "1-qadam: Noma'lumlarni bir tomonga yig'ish",
+              speech: `Assalomu alaykum! Bizga ${raw} tenglamasi berilgan. Tenglama qoidasiga ko'ra, noma'lum hadlarni chap tomonga, ma'lum sonlarni esa o'ng tomonga teskari ishora bilan o'tkazamiz.`,
+              subtitle: `Noma'lumlarni chapga, sonlarni o'ngga o'tkazamiz`,
+              boardType: 'equation',
+              lines: [
+                { label: 'Berilgan:', text: raw },
+                { label: "O'tkazish:", text: `${a}${v} - (${c}${v}) = ${d} - (${b})`, highlight: true }
+              ]
+            },
+            {
+              step: 2,
+              totalSteps: 3,
+              stepTitle: "2-qadam: Soddalashtirish va topish",
+              speech: `Chap tomonda ${a} dan ${c} ni ayirsak, ${netCoeff}${v} qoladi. O'ng tomonda esa ${d} dan ${b} ni ayirsak, ${netConst} hosil bo'ladi. Endi ${netConst} ni ${netCoeff} ga bo'lsak, ${v} teng ${ans} chiqadi!`,
+              subtitle: `${netCoeff}${v} = ${netConst}  ➜  ${v} = ${ans}`,
+              boardType: 'equation',
+              lines: [
+                { label: 'Soddalashtirish:', text: `${netCoeff}${v} = ${netConst}` },
+                { label: "Bo'lish:", text: `${v} = ${netConst} / ${netCoeff} = ${ans}`, highlight: true, type: 'result' }
+              ]
+            },
+            {
+              step: 3,
+              totalSteps: 3,
+              stepTitle: "3-qadam: Tekshirish va yakuniy javob",
+              speech: `Tekshirib ko'ramiz: chap tomon ${a * ans + b}, o'ng tomon ${c * ans + d} — ikkalasi teng! Demak, ${v} teng ${ans}!`,
+              subtitle: `Javob: ${v} = ${ans} ✅`,
+              boardType: 'equation',
+              lines: [
+                { label: 'Natija:', text: `${v} = ${ans}`, highlight: true, type: 'result' },
+                { label: 'Tekshirish:', text: `${a}·(${ans}) ${bStr} = ${c}·(${ans}) ${dStr} (${Number((a * ans + b).toFixed(2))} = ${Number((c * ans + d).toFixed(2))}) ✅` }
+              ],
+              resultBox: `🎯 Javob: ${v} = ${ans}`
+            }
+          ]
+        };
+      }
+    }
+
+    // 4. Multi-operation arithmetic evaluation (e.g. 3 + 5 * 2, (12 + 8) / 4, 180 + 20 * 3)
+    const normExprStr = str.replace(/×/g, '*').replace(/[÷:]/g, '/');
+    if (/^[0-9+\-*/().\s]+$/.test(normExprStr) && /[+\-*/]/.test(normExprStr)) {
+      try {
+        const evalWithSteps = (exprInput) => {
+          const opsLog = [];
+          const fmt = (n) => Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+          const sym = (op) => op === '*' ? '×' : op === '/' ? '÷' : op;
+
+          const evalSimple = (tokens) => {
+            // *, / left to right
+            let arr = tokens.slice();
+            for (let i = 0; i < arr.length; i++) {
+              if (arr[i] === '*' || arr[i] === '/') {
+                const a = arr[i - 1], op = arr[i], b = arr[i + 1];
+                if (op === '/' && b === 0) throw new Error('Zero div');
+                const val = op === '*' ? a * b : a / b;
+                opsLog.push(`${fmt(a)} ${sym(op)} ${fmt(b)} = ${fmt(val)}`);
+                arr.splice(i - 1, 3, val);
+                i -= 1;
+              }
+            }
+            // +, - left to right
+            for (let i = 0; i < arr.length; i++) {
+              if (arr[i] === '+' || arr[i] === '-') {
+                const a = arr[i - 1], op = arr[i], b = arr[i + 1];
+                const val = op === '+' ? a + b : a - b;
+                opsLog.push(`${fmt(a)} ${op} ${fmt(b)} = ${fmt(val)}`);
+                arr.splice(i - 1, 3, val);
+                i -= 1;
+              }
+            }
+            if (arr.length !== 1 || typeof arr[0] !== 'number' || Number.isNaN(arr[0])) {
+              throw new Error('Bad expr');
+            }
+            return arr[0];
+          };
+
+          const tokenize = (s) => {
+            const rawTokens = s.match(/\d+(?:\.\d+)?|[+\-*/()]/g) || [];
+            const out = [];
+            for (let i = 0; i < rawTokens.length; i++) {
+              const tk = rawTokens[i];
+              if (tk === '-' && (i === 0 || '+-*/('.includes(rawTokens[i - 1]))) {
+                if (i + 1 < rawTokens.length && /^\d/.test(rawTokens[i + 1])) {
+                  out.push(-parseFloat(rawTokens[i + 1]));
+                  i++;
+                  continue;
+                }
+              }
+              out.push(/^\d/.test(tk) ? parseFloat(tk) : tk);
+            }
+            return out;
+          };
+
+          let tokens = tokenize(exprInput);
+          while (tokens.includes('(')) {
+            const closeIdx = tokens.indexOf(')');
+            if (closeIdx === -1) throw new Error('Unmatched paren');
+            let openIdx = -1;
+            for (let j = closeIdx - 1; j >= 0; j--) {
+              if (tokens[j] === '(') { openIdx = j; break; }
+            }
+            if (openIdx === -1) throw new Error('Unmatched paren');
+            const innerVal = evalSimple(tokens.slice(openIdx + 1, closeIdx));
+            tokens.splice(openIdx, closeIdx - openIdx + 1, innerVal);
+          }
+          const finalVal = evalSimple(tokens);
+          return { finalVal, opsLog, fmt };
+        };
+
+        const { finalVal, opsLog, fmt } = evalWithSteps(normExprStr);
+        const cleanRes = fmt(finalVal);
+        const stepLines = opsLog.map((opStr, idx) => ({
+          label: `${idx + 1}-amal:`,
+          text: opStr,
+          highlight: true
+        }));
+        const opsSpoken = opsLog.map((opStr, idx) => `${idx + 1}-amal: ${opStr}`).join('. ');
+
+        return {
+          topic: raw,
+          title: `${raw}: Amallar tartibi bilan aniq yechim`,
           subject: 'Matematika',
           boardType: 'equation',
           steps: [
             {
               step: 1,
-              totalSteps: 2,
-              stepTitle: "1-qadam: Amallar tartibi",
-              speech: `Ushbu ifodani amallar tartibiga binoan: dastlab ko'paytirish va bo'lish, so'ng qo'shish va ayirishni bajaramiz.`,
-              subtitle: `Ifoda: ${str}`,
+              totalSteps: 3,
+              stepTitle: "1-qadam: Amallar tartibi qoidasi",
+              speech: `Assalomu alaykum! Keling, ${raw} ifodasini matematik amallar tartibiga qat'iy amal qilib yechamiz. Qoidaga ko'ra, avval qavslar ichidagi amallar, so'ngra ko'paytirish va bo'lish, eng oxirida esa qo'shish va ayirish amallari chapdan o'ngga bajariladi.`,
+              subtitle: `Ifoda: ${raw} — avval qavs va ko'paytirish/bo'lish`,
               boardType: 'equation',
               lines: [
-                { label: 'Misol:', text: str },
-                { label: 'Tartib:', text: "Amallar tartibi bo'yicha hisoblaymiz", highlight: true }
+                { label: 'Misol:', text: raw },
+                { label: '1-navbat:', text: "Qavslar, so'ng ko'paytirish (×) va bo'lish (÷)", highlight: true },
+                { label: '2-navbat:', text: "Qo'shish (+) va ayirish (-)" }
               ]
             },
             {
               step: 2,
-              totalSteps: 2,
-              stepTitle: "2-qadam: Yakuniy natija",
-              speech: `Ketma-ket hisoblab chiqsak, natija ${cleanRes} ga teng bo'ladi!`,
-              subtitle: `Natija = ${cleanRes} ✅`,
+              totalSteps: 3,
+              stepTitle: "2-qadam: Bosqichma-bosqich hisoblash",
+              speech: `Endi har bir amalni tartib bilan bajaramiz. ${opsSpoken}.`,
+              subtitle: opsLog.join('  ➜  '),
+              boardType: 'equation',
+              lines: stepLines
+            },
+            {
+              step: 3,
+              totalSteps: 3,
+              stepTitle: "3-qadam: Yakuniy natija va xulosa",
+              speech: `Barcha amallarni to'g'ri tartibda bajarib hisoblasak, yakuniy natija ${cleanRes} ga teng bo'ladi!`,
+              subtitle: `Javob: ${raw} = ${cleanRes} ✅`,
               boardType: 'equation',
               lines: [
-                { label: 'Hisoblash:', text: `${str} = ${cleanRes}`, highlight: true, type: 'result' }
+                { label: 'Natija:', text: `${raw} = ${cleanRes}`, highlight: true, type: 'result' },
+                { label: 'Xulosa:', text: "Amallar tartibi to'liq bajarildi ✅" }
               ],
-              resultBox: `Natija: ${cleanRes}`
+              resultBox: `🎯 Javob: ${raw} = ${cleanRes}`
             }
           ]
         };
@@ -3446,13 +3720,28 @@
   window.solveMathLocally = solveMathLocally;
   window.stopWhiteboardSpeech = stopSpeech;
   window.loadWhiteboardLessonDirectly = loadLesson;
+  window.showWhiteboardLoading = function (topicLabel, titleLabel) {
+    stopSpeech();
+    state.activeLesson = null;
+    state.isLoading = true;
+    state.loadingTopic = topicLabel || 'Tahlil qilinmoqda...';
+    const titleEl = document.getElementById('whiteboardLessonTitle');
+    const stepCountEl = document.getElementById('whiteboardStepCount');
+    const subTextEl = document.getElementById('whiteboardSubtitleText');
+    if (titleEl) {
+      titleEl.innerText = titleLabel || `«${state.loadingTopic}» tayyorlanmoqda...`;
+      titleEl.style.color = '#ffffff';
+    }
+    if (stepCountEl) stepCountEl.innerText = 'AI tahlil qilmoqda...';
+    if (subTextEl) subTextEl.innerText = 'AI misolni sodda va aniq tushuntirish bilan tayyorlamoqda...';
+  };
   window.upgradeWhiteboardLesson = function (newLesson) {
     if (!newLesson || !newLesson.steps || !newLesson.steps.length) return;
-    if (state.activeLesson && state.currentStepIndex === 0) {
-      state.activeLesson = newLesson;
-      const titleEl = document.getElementById('whiteboardLessonTitle');
-      if (titleEl && newLesson.title) titleEl.innerText = newLesson.title;
-    }
+    // Upgrade active lesson silently — restart from beginning with AI content
+    state.activeLesson = newLesson;
+    const titleEl = document.getElementById('whiteboardLessonTitle');
+    if (titleEl && newLesson.title) titleEl.innerText = newLesson.title;
+    startStep(0);
   };
   window.openWhiteboardWithTopic = async function (topic) {
     if (!topic || !topic.trim()) return;
@@ -3487,7 +3776,7 @@
       return;
     }
 
-    // 4. Query AI backend for dynamic customized whiteboard lesson
+    // 4. Query AI backend — show instant fallback, then upgrade when AI responds
     stopSpeech();
     state.activeLesson = null;
     state.isLoading = true;
@@ -3498,16 +3787,17 @@
     const stepCountEl = document.getElementById('whiteboardStepCount');
 
     if (titleEl) {
-      titleEl.innerText = `«${cleanTopic}» o'rganilmoqda...`;
+      titleEl.innerText = `«${cleanTopic}» tayyorlanmoqda...`;
       titleEl.style.color = '#ffffff';
     }
     if (stepCountEl) {
-      stepCountEl.innerText = 'Tayyorlanmoqda...';
+      stepCountEl.innerText = 'AI ishlamoqda...';
     }
     if (subTextEl) {
-      subTextEl.innerText = `Sun'iy intellekt «${cleanTopic}» bo'yicha maxsus doska darsini tayyorlamoqda, kuting...`;
+      subTextEl.innerText = `AI «${cleanTopic}» bo'yicha dars tayyorlamoqda...`;
     }
 
+    // Allow enough time for Python-verified 3-step AI solution before fallback
     let resolved = false;
     const fallbackTimer = setTimeout(() => {
       if (!resolved && state.isLoading) {
@@ -3515,20 +3805,28 @@
         state.isLoading = false;
         loadLesson(generateDynamicFallback(cleanTopic));
       }
-    }, 4500);
+    }, 11500);
 
+    // Fire AI request in parallel
     try {
       const token = localStorage.getItem('edubot_token') || '';
+      const controller = new AbortController();
+      const aiTimeout = setTimeout(() => controller.abort(), 22000);
+
       const res = await fetch('/api/ai/whiteboard', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': token ? `Bearer ${token}` : ''
         },
-        body: JSON.stringify({ topic: cleanTopic })
+        body: JSON.stringify({ topic: cleanTopic }),
+        signal: controller.signal
       });
 
+      clearTimeout(aiTimeout);
+
       if (!resolved) {
+        // AI responded before fallback timer — use AI result directly
         clearTimeout(fallbackTimer);
         resolved = true;
         state.isLoading = false;
@@ -3549,6 +3847,26 @@
         } else {
           loadLesson(generateDynamicFallback(cleanTopic));
         }
+      } else {
+        // Fallback already shown — upgrade lesson if AI gave good result
+        try {
+          const data = await res.json();
+          if (data && data.success && data.plan && data.plan.steps && data.plan.steps.length) {
+            if (data.plan.steps) {
+              data.plan.steps.forEach(st => {
+                if (st.curves) {
+                  st.curves.forEach(c => {
+                    if (c.type === 'function' && !c.fn && c.formula) {
+                      c.fn = parseFormulaToFunction(c.formula);
+                    }
+                  });
+                }
+              });
+            }
+            // Silently upgrade to AI lesson
+            window.upgradeWhiteboardLesson(data.plan);
+          }
+        } catch (e) {}
       }
     } catch (err) {
       if (!resolved) {
@@ -3673,11 +3991,8 @@
     if (lbl) lbl.innerText = `${isMadina ? 'Sardor' : 'Madina'} (O'zbekcha Ovoz)`;
 
     // Re-speak active step with new voice
-    if (state.activeLesson && state.activeLesson.steps) {
-      const curStep = state.activeLesson.steps[state.currentStepIndex];
-      if (curStep && curStep.speech) {
-        speakUzbek(curStep.speech);
-      }
+    if (state.activeLesson && state.activeLesson.steps && state.isPlaying && !state.isMuted) {
+      speakStepWithAdvance(state.currentStepIndex);
     }
   };
 

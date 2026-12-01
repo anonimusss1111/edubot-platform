@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+.vercel
+.tts_cache/
+server/services/.tts_cache/
+__pycache__/
+server/services/__pycache__/
+*.pyc
+*.log
+shot_home.png
+test_all.js
+.git/

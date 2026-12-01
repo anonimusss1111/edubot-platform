@@ -9,6 +9,7 @@ const xss           = require('xss-clean');
 const path          = require('path');
 
 const app = express();
+app.set('trust proxy', 1);
 
 mongoose.set('bufferCommands', false);
 
@@ -37,8 +38,8 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
 app.use(mongoSanitize());
 app.use(xss());
 

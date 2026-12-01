@@ -1,12 +1,43 @@
 const express = require('express');
 const router = express.Router();
 const https = require('https');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const auth = require('../middleware/auth');
 
 const ttsCache = new Map();
+const pendingTtsMap = new Map();
+
+let cachedPythonBin = null;
+function resolvePythonExecutable() {
+  if (cachedPythonBin) return cachedPythonBin;
+  const candidates = [];
+  if (process.env.PYTHON_PATH) candidates.push(process.env.PYTHON_PATH);
+  candidates.push('python', 'py', 'python3');
+  if (process.platform === 'win32') {
+    const localPyRoot = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python');
+    for (const ver of ['Python313', 'Python312', 'Python311', 'Python310']) {
+      candidates.push(path.join(localPyRoot, ver, 'python.exe'));
+    }
+  }
+  for (const cmd of candidates) {
+    if (!cmd) continue;
+    if (cmd.includes(path.sep) && !fs.existsSync(cmd)) continue;
+    try {
+      const checkArgs = cmd === 'py' ? ['-3', '-c', 'import sys; print(sys.executable)'] : ['-c', 'import sys; print(sys.executable)'];
+      const probe = spawnSync(cmd, checkArgs, { encoding: 'utf8', timeout: 3000 });
+      if (probe.status === 0 && probe.stdout && !probe.stdout.includes('WindowsApps')) {
+        cachedPythonBin = cmd;
+        console.log(`[Python Runtime] Topildi: ${cmd} -> ${probe.stdout.trim()}`);
+        return cachedPythonBin;
+      }
+    } catch (_) {}
+  }
+  cachedPythonBin = 'python';
+  return cachedPythonBin;
+}
 
 function getDateKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -34,21 +65,28 @@ async function consumeAIUsage(userId, kind) {
   }
 }
 
-async function callGroq(messages, maxTokens = 800, temperature = 0.7, preferredModel = null) {
+// Reusable HTTPS agent for keep-alive connections (avoid TCP handshake per request)
+const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10, timeout: 10000 });
+
+async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferredModel = null, jsonMode = false, reasoningEffort = 'medium') {
   const apiKey = process.env.GROQ_API_KEY || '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';
   const candidateModels = preferredModel
-    ? [preferredModel, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']
-    : ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+    ? [...new Set([preferredModel, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'])]
+    : ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 
   let lastError = null;
   for (const model of candidateModels) {
     try {
       const result = await new Promise((resolve, reject) => {
-        const requestBody = JSON.stringify({ model, messages, max_tokens: maxTokens, temperature });
+        const payload = { model, messages, max_tokens: maxTokens, temperature, stream: false };
+        if (jsonMode) payload.response_format = { type: 'json_object' };
+        if (model.includes('gpt-oss')) payload.reasoning_effort = reasoningEffort;
+        const requestBody = JSON.stringify(payload);
         const options = {
           hostname: 'api.groq.com',
           path: '/openai/v1/chat/completions',
           method: 'POST',
+          agent: keepAliveAgent,
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`,
@@ -67,11 +105,28 @@ async function callGroq(messages, maxTokens = 800, temperature = 0.7, preferredM
               if (p.error) return reject(new Error(p.error.message));
               const content = p.choices?.[0]?.message?.content;
               if (!content) return reject(new Error('AI bo\'sh javob qaytardi'));
+              if (jsonMode) {
+                const jsonText = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+                const s = jsonText.indexOf('{');
+                const e = jsonText.lastIndexOf('}') + 1;
+                if (s === -1 || e <= s) return reject(new Error('AI yaroqli JSON qaytarmadi'));
+                const parsed = JSON.parse(jsonText.slice(s, e));
+                if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) {
+                  return reject(new Error('AI yetarli qadam qaytarmadi'));
+                }
+                const badPlaceholder = parsed.steps.some(st => {
+                  const sp = String(st.speech || '').trim().toLowerCase();
+                  return !sp || sp.length < 20 || /^o'zbek tilida/.test(sp) || sp === 'davomi' || sp === 'qisqa izoh';
+                });
+                if (badPlaceholder) {
+                  return reject(new Error('AI shablon matn qaytardi'));
+                }
+              }
               resolve(content);
             } catch(e) { reject(e); }
           });
         });
-        req.setTimeout(25000, () => req.destroy(new Error('AI server javobi kechikdi')));
+        req.setTimeout(20000, () => req.destroy(new Error('AI server javobi kechikdi')));
         req.on('error', reject);
         req.write(requestBody);
         req.end();
@@ -79,7 +134,7 @@ async function callGroq(messages, maxTokens = 800, temperature = 0.7, preferredM
       return result;
     } catch (err) {
       lastError = err;
-      console.warn(`[AI Groq] Model '${model}' ogohlantirish: ${err.message}. Keyingi modelga o'tilmoqda...`);
+      console.warn(`[AI Groq] Model '${model}' xato: ${err.message}. Keyingisiga...`);
     }
   }
   throw lastError || new Error('Barcha AI modellari band');
@@ -103,19 +158,14 @@ router.post('/chat', auth, async (req, res) => {
     await consumeAIUsage(req.user._id, 'chat');
     const { message, history = [] } = req.body;
     if (!message) return res.status(400).json({ message: 'Xabar kiriting' });
-    const sys = `Sen EduBot AI - O'zbekistonning eng yaxshi, eng aqlli va samimiy AI o'qituvchisisan!
-Foydalanuvchi: ${req.user.name || "O'quvchi"} (${req.user.xp||0} XP).
-QAT'IY QOIDALAR:
-1. Yulduzcha (* yoki **) belgilarini UMUMAN ISHLATMA! Matnni qalin qilish uchun ham yulduzcha qo'yma.
-2. Har qanday markdown (#, *, _, ~) ishlatma. Faqat toza, chiroyli, o'qishga oson o'zbek tilida yoz.
-3. Agar foydalanuvchi biror savol, masala, misol, tenglama yoki dars mavzusini bersa:
-   - Uni juda yaxshilab, batafsil va bosqichma-bosqich tushuntir!
-   - Masala bo'lsa: Berilgan ma'lumotlar, Formula, Hisoblash jarayoni va Aniq Yakuniy Javobni ko'rsat.
-   - Tushuntirish o'quvchiga o'ta tushunarli, samimiy va ilhomlantiruvchi bo'lsin.
-4. Javoblaring juda aniq, mukammal, qiziqarli va tushunarli bo'lsin.
-5. Agar ro'yxat bo'lsa: 1), 2) yoki • belgisidan foydalan.`;
-    const msgs = [{ role: 'system', content: sys }, ...history.slice(-14), { role: 'user', content: message }];
-    const rawReply = await callGroq(msgs, 900, 0.5, 'openai/gpt-oss-120b');
+    const sys = `Sen EduBot AI - O'zbekistonning eng bilimli, aniq va samimiy AI o'qituvchisisan!
+O'quvchi: ${req.user.name || "O'quvchi"} (${req.user.xp||0} XP).
+Qoidalar:
+1. Markdown (*, **, #, _, ~) ishlatma. Faqat toza o'zbek tilida yoz (ro'yxat uchun 1), 2) yoki • ishlat).
+2. Har qanday masala, tenglama, misol yoki mavzuni juda aniq, batafsil, formula, qadam-baqadam hisoblash va tekshirish bilan kuchli tushuntir!
+3. Inglizcha yoki ruscha atamalar aralashtirma, sof o'zbek ilmiy atamalarini ishlat.`;
+    const msgs = [{ role: 'system', content: sys }, ...history.slice(-10), { role: 'user', content: message }];
+    const rawReply = await callGroq(msgs, 900, 0.4, 'openai/gpt-oss-120b');
     const reply = sanitizeAiResponse(rawReply);
     res.json({ reply });
   } catch(err) { res.status(500).json({ message: 'AI xato: ' + err.message }); }
@@ -231,12 +281,12 @@ function normalizeWhiteboardPlan(plan, topic) {
           const colonIdx = line.indexOf(':');
           let label = '';
           let text = line;
-          if (colonIdx > 0 && colonIdx < 30) {
+          if (colonIdx > 0 && colonIdx < 36) {
             label = line.slice(0, colonIdx + 1).trim();
             text = line.slice(colonIdx + 1).trim();
           }
-          const isRes = /natija|javob|xulosa|ildiz/i.test(line);
-          const isHi = /formula|shart|hisob|diqqat|1-qadam|2-qadam|3-qadam/i.test(line);
+          const isRes = /natija|javob|xulosa|ildiz|belgilash/i.test(line);
+          const isHi = /formula|shart|hisob|diqqat|qoida|yoyilma|sanash|1-qadam|2-qadam|3-qadam/i.test(line);
           return { label, text, highlight: isHi, type: isRes ? 'result' : 'normal' };
         }
         return line;
@@ -248,15 +298,28 @@ function normalizeWhiteboardPlan(plan, topic) {
       stepBType = 'equation';
     }
 
+    const isPlaceholder = (v) => !v || /^(?:qisqa izoh|davomi|natija|o'zbek tilida.*|\.{2,})$/i.test(String(v).trim());
+    const cleanSpeech = isPlaceholder(st.speech) ? '' : String(st.speech).trim();
+    const cleanSub = isPlaceholder(st.subtitle) ? '' : String(st.subtitle).trim();
+    const linesSummary = lines.map(l => `${l.label || ''} ${l.text || ''}`.trim()).filter(Boolean).join(' | ');
+    let resolvedResultBox = st.resultBox || '';
+    if (!resolvedResultBox && i === rawSteps.length - 1) {
+      const resLine = [...lines].reverse().find(l => l && (l.type === 'result' || /javob|natija|belgilash/i.test(l.label || '')));
+      if (resLine && resLine.text) {
+        const cleaned = String(resLine.text).replace(/[✅🎯]/g, '').trim();
+        if (cleaned) resolvedResultBox = `🎯 Javob: ${cleaned} ✅`;
+      }
+    }
+
     return {
       step: st.step || (i + 1),
       totalSteps: rawSteps.length,
       stepTitle: st.stepTitle || st.title || `${i + 1}-qadam: Tahlil`,
-      speech: st.speech || st.subtitle || st.stepTitle || '',
-      subtitle: st.subtitle || st.speech || st.stepTitle || '',
+      speech: cleanSpeech || cleanSub || linesSummary || st.stepTitle || '',
+      subtitle: cleanSub || linesSummary || cleanSpeech || st.stepTitle || '',
       boardType: stepBType,
       lines: lines,
-      resultBox: st.resultBox || '',
+      resultBox: resolvedResultBox,
       grid: st.grid || plan.grid,
       points: st.points || plan.points,
       curves: st.curves || plan.curves,
@@ -267,67 +330,142 @@ function normalizeWhiteboardPlan(plan, topic) {
   return norm;
 }
 
+function doesPythonAnswerMatch(verifiedAns, expectedCorrect) {
+  if (!expectedCorrect) return true;
+  const v = String(verifiedAns || '').trim().toLowerCase();
+  const e = String(expectedCorrect || '').trim().toLowerCase();
+  if (!v) return false;
+  if (e === v || e.includes(v)) return true;
+  const vNum = v.match(/-?\d+(?:[.,/]\d+)?/);
+  const eNum = e.match(/-?\d+(?:[.,/]\d+)?/);
+  return Boolean(vNum && eNum && vNum[0].replace(',', '.') === eNum[0].replace(',', '.'));
+}
+
+async function buildVerifiedWhiteboardResponse(groqMessages, topic, expectedCorrect = '', pythonAnalysis = null, vercelCtx = null) {
+  let parsedPlan = null;
+  if (pythonAnalysis && pythonAnalysis.matched && pythonAnalysis.fallback_plan && doesPythonAnswerMatch(pythonAnalysis.verified_answer, expectedCorrect)) {
+    parsedPlan = pythonAnalysis.fallback_plan;
+  } else {
+    try {
+      const raw = await callGroq(groqMessages, 2200, 0.15, 'openai/gpt-oss-120b', true, 'medium');
+      const jsonText = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+      const s = jsonText.indexOf('{');
+      const e = jsonText.lastIndexOf('}') + 1;
+      if (s === -1 || e <= s) throw new Error('AI doska rejasini qaytarmadi');
+      parsedPlan = JSON.parse(jsonText.slice(s, e));
+      delete parsedPlan.selfCheck;
+    } catch (err) {
+      if (pythonAnalysis && pythonAnalysis.matched && pythonAnalysis.fallback_plan) {
+        parsedPlan = pythonAnalysis.fallback_plan;
+      } else {
+        throw err;
+      }
+    }
+
+    if (pythonAnalysis && pythonAnalysis.matched) {
+      try {
+        const checked = await callMathWorker({
+          action: 'verify',
+          plan: parsedPlan,
+          analysis: pythonAnalysis,
+          expectedCorrect: expectedCorrect || pythonAnalysis.verified_answer || ''
+        }, vercelCtx);
+        if (checked && checked.ok && checked.plan) {
+          parsedPlan = checked.plan;
+          if (checked.meta && checked.meta.healed) {
+            console.log('[Python Math Verifier] AI xatosi tuzatildi:', checked.meta.reason);
+          }
+        }
+      } catch (verifyErr) {
+        console.warn('[Math Verifier Warning]', verifyErr.message);
+      }
+    }
+  }
+
+  const plan = normalizeWhiteboardPlan(parsedPlan, topic);
+  if (!process.env.VERCEL && plan.steps?.[0]?.speech) {
+    generateTTSBuffer(plan.steps[0].speech, 'uz-UZ-MadinaNeural').catch(() => {});
+  }
+  return plan;
+}
+
 router.post('/whiteboard', async (req, res) => {
   try {
     const { topic } = req.body;
     if (!topic || !topic.trim()) return res.status(400).json({ message: 'Mavzu yoki savol kiritilmadi' });
     const cleanTopic = topic.trim();
 
-    const systemPrompt = `Sen O'zbekistonning eng professional, aqlli va samimiy AI o'qituvchisisan (EduBot Doska Ustoz).
-Talaba senga savol, masala, misol yoki dars mavzusini berdi: "${cleanTopic}".
-Sening vazifang: Ushbu mavzuni yoki masalani xuddi tajribali ustoz doskada o'quvchiga tushuntirayotgandek, juda real, dona-dona hisob-kitoblar bilan, 2 yoki 3 bosqichda to'liq yechib beruvchi doska rejasini tuzish.
-Agar savol oddiy arifmetika (masalan 1+1, 2+3, 5-2) yoki yosh bolalar darajasida bo'lsa, xuddi kichkintoy bolaga mehr bilan tushuntirgandek, hayotiy misollar (shirin qizil olmalar 🍎, konfetlar, barmoqlarda sanash) bilan juda sodda, qiziqarli va quvnoq qilib tushuntir.
+    const vercelCtx = { req };
+    const pythonAnalysis = await callMathWorker({ action: 'analyze', question: cleanTopic }, vercelCtx).catch(() => ({ matched: false }));
+    const verifiedBlock = pythonAnalysis.matched && pythonAnalysis.prompt_facts
+      ? `\n\n${pythonAnalysis.prompt_facts}\nYuqoridagi Python hisob natijalari va o'xshash misollar 100% aniq — ulardan ZINHOR chetga chiqma!\n`
+      : '';
 
-Javob FAQAT toza JSON bo'lishi SHART (hech qanday \`\`\`json tegisiz, toza JSON obyekti):
+    const systemPrompt = `Sen O'zbekistonning eng bilimli, aniq va tushunarli ustozisan (EduBot Doska Ustoz).
+O'quvchi savoli: "${cleanTopic}".${verifiedBlock}
+
+VAZIFANG: Mavzuga 100% mos qilib, har qanday inson eshitib darrov "Ha, juda tushunarli va aniq ekan!" deydigan qilib **3 ta boy, mantiqiy va xatosiz bosqichda** tushuntir.
+- Xonalar (birlik=o'ngdan 1-o'rin, o'nlik=o'ngdan 2-o'rin, yuzlik=o'ngdan 3-o'rin, minglik=o'ngdan 4-o'rin!), amallar tartibi, formula va faktlarni avval "selfCheck" maydonida donalab tekshir!
+- Doskadagi kartochkalar ("lines") **YIRIK, KO'RGAZMALI va O'Z-O'ZINI TUSHUNTIRADIGAN** bo'lsin (quruq javob emas, qanday chiqishini ko'rsat: masalan, yoyilma, formula, bosqichma-bosqich tenglik).
+- Ovozli tushuntirish ("speech") esa **CHUQUR, JONLI va ODDIY** (har qadamda 4–6 ta to'liq o'zbekcha gap) bo'lsin: qoidaning sababini, yodda tutish sirini, har bir hisobni, 2 ta to'g'ri o'xshash misolni va tekshirishni batafsil ayt!
+
+JAVOB FORMATI (FAQAT toza JSON):
 {
-  "title": "Masala yoki mavzuning qisqa nomi",
-  "subject": "Matematika",
-  "boardType": "equation", // Tenglama yoki hisoblash bo'lsa "equation", faqat funksiya grafigi chizish kerak bo'lsa "coordinate_grid", shakllar bo'lsa "geometry", nazariya bo'lsa "concept"
+  "selfCheck": "<avval hisobni, xona pozitsiyasini o'ngdan 1-birlik..4-minglik tartibida va 2 ta o'xshash misolning javobini 100% tekshirib yoz>",
+  "title": "<mavzu va savolning aniq nomi>",
+  "subject": "<aniq fan nomi>",
+  "boardType": "equation",
   "steps": [
     {
       "step": 1,
-      "stepTitle": "1-qadam: Shart va formulani belgilash",
-      "speech": "Assalomu alaykum, aziz o'quvchim! Keling, bu masalani birgalikda dona-dona qilib tahlil qilamiz. Avvalo berilgan kattaliklarni va kerakli formulani aniqlaymiz.",
-      "subtitle": "Berilgan kattaliklar va asosiy qoida",
+      "stepTitle": "1-qadam: Mavzu mohiyati va oltin qoida",
+      "speech": "<4-5 ta to'liq, sodda va aniq gap: salomlashish, bu savol qaysi mavzuga oidligini aytish, nega bu qoida shunday ishlashini hayotiy yoki oddiy tilda tushuntirish, yodda tutish sirini va berilgan kattaliklarni izohlash>",
+      "subtitle": "<qisqa oltin qoida>",
       "lines": [
-        "Berilgan: ...",
-        "Formula: ...",
-        "Hisoblash: ..."
+        "Berilgan: <savol va aniq kattaliklar>",
+        "Oltin qoida: <odam darrov tushunadigan aniq qoida>",
+        "Formula / Kalit: <aniq formula yoki sanash tartibi>"
       ]
     },
     {
       "step": 2,
-      "stepTitle": "2-qadam: Bosqichma-bosqich hisoblash va yechim",
-      "speech": "Endi formulaga qiymatlarni qo'yib, hisoblashni bajaramiz. Diqqat qiling: har bir bosqich qoidaga asoslanadi.",
-      "subtitle": "Hisoblash va yakuniy natija",
+      "stepTitle": "2-qadam: Qadam-baqadam yechim va o'xshash misollar",
+      "speech": "<5-6 ta to'liq gap: avval asosiy savolni hech bir qadamni tashlab ketmay hisoblash, har bir raqam/had nima ekanini aytish, so'ngra mavzuni mustahkamlash uchun 2 ta boshqa ANIQ tekshirilgan o'xshash misolni ham to'liq yechib tushuntirish>",
+      "subtitle": "<asosiy hisob va 2 ta o'xshash misol>",
       "lines": [
-        "Jarayon: ...",
-        "Natija: ...",
-        "Tekshirish: ..."
+        "Asosiy tahlil: <qadam-baqadam ko'rgazmali yoyilma/hisob>",
+        "1-o'xshash misol: <xuddi shu mavzudan aniq 1-misol va isboti>",
+        "2-o'xshash misol: <xuddi shu mavzudan aniq 2-misol va isboti>",
+        "To'g'ri natija: <topilgan aniq natija> ✅"
+      ]
+    },
+    {
+      "step": 3,
+      "stepTitle": "3-qadam: Teskari tekshirish, eslatma va yakuniy javob",
+      "speech": "<3-4 ta to'liq gap: natijani teskari amal yoki shart bilan tekshirib isbotlash, eng ko'p uchraydigan chalg'ituvchi xatodan ogohlantirish va yakuniy javobni e'lon qilish>",
+      "subtitle": "<tekshirish va yakuniy javob>",
+      "lines": [
+        "Tekshirish: <teskari amal bilan aniq isbot ✅>",
+        "Eslab qoling: <mavzu bo'yicha eng muhim xulosa>",
+        "Yakuniy javob: <aniq javob> ✅"
       ],
-      "resultBox": "🎯 Javob: ..."
+      "resultBox": "🎯 Javob: <aniq yakuniy javob> ✅"
     }
   ]
 }
 
-Qat'iy talablar:
-1. speech matni xuddi tirik o'qituvchi o'quvchiga mehr bilan gapirayotgandek samimiy, jozibali va ravon o'zbek tilida bo'lsin.
-2. lines ichida barcha hisob-kitoblar aniq qadamlar bilan ko'rsatilsin (+, -, ·, /, =, √, ², ³, π, °, %, km/soat, m/s).
-3. Oddiy arifmetika va hisob-kitoblarda boardType har doim "equation" bo'lsin ("coordinate_grid" bo'lmasin!).
-4. Yakuniy qadamda albatta natija va resultBox bo'lsin.
-5. Faqat toza JSON formatida javob ber!`;
+QAT'IY QOIDALAR:
+1. O'xshash misollarning har bir raqamini "selfCheck" da albatta tekshir — noto'g'ri misol yozma!
+2. Formuladagi har bir son *nima uchun* shunday olinganini oddiy tilda izohla (masalan: nima uchun 5-1=4 qo'shilishi, nima uchun o'ngdan sanash).
+3. Raqamlar ro'yxatini DOIM bo'sh joy va vergul bilan yoz («12, 13, 14, 15, 16» — hech qachon «12,13» qilib yopishtirma!), «Misol1» emas «1-misol:» deb yoz.
+4. "speech" qisqa bo'lmasin — har qadamda 4–6 ta to'liq, mantiqiy, tushunarli gap yoz.
+5. Katta sonlarni "100 va 80" deb bo'lma, to'liq son yoz (180). Shablon so'zlar yozma.`;
 
-    const raw = await callGroq([
+    const plan = await buildVerifiedWhiteboardResponse([
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: `"${cleanTopic}" savolini doskada qadam-baqadam yechib tushuntirib beradigan toza JSON rejasini yarat.` }
-    ], 1400, 0.2, 'openai/gpt-oss-120b');
+      { role: 'user', content: `"${cleanTopic}" mavzusini avval selfCheck da tekshirib, keyin 3 qadamda juda aniq hisob, ko'rgazmali yechim, 2 ta to'g'ri o'xshash misol va batafsil ovozli tushuntirish bilan JSON tuz.` }
+    ], cleanTopic, '', pythonAnalysis, vercelCtx);
 
-    const jsonText = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-    const s = jsonText.indexOf('{');
-    const e = jsonText.lastIndexOf('}') + 1;
-    if (s === -1 || e <= s) throw new Error('AI doska rejasini qaytarmadi');
-    const parsedPlan = JSON.parse(jsonText.slice(s, e));
-    const plan = normalizeWhiteboardPlan(parsedPlan, cleanTopic);
     res.json({ success: true, plan });
   } catch (err) {
     console.error('Whiteboard generation error:', err.message);
@@ -335,69 +473,92 @@ Qat'iy talablar:
   }
 });
 
-// ===== SOLVE MISTAKE ON WHITEBOARD WITH DEEP MATHEMATICAL PROOF =====
+// ===== SOLVE MISTAKE ON WHITEBOARD WITH PYTHON-VERIFIED ACCURACY & DEEP EXPLANATION =====
 router.post('/solve-mistake', async (req, res) => {
   try {
     const { question, userAns, correctAns, options, explanation, courseName, lessonName } = req.body;
     if (!question || !question.trim()) return res.status(400).json({ message: 'Savol matni kiritilmadi' });
 
-    const systemPrompt = `Sen O'zbekistonning eng kuchli, tajribali va nufuzli matematika/fan ustozi (EduBot Whiteboard Ustoz)san.
-O'quvchi test yechishda quyidagi savolda xato qildi:
+    const vercelCtx = { req };
+    const pythonAnalysis = await callMathWorker({
+      action: 'analyze',
+      question,
+      userAns: userAns || '',
+      correctAns: correctAns || '',
+      options: options || [],
+      courseName: courseName || '',
+      lessonName: lessonName || ''
+    }, vercelCtx).catch(() => ({ matched: false }));
+
+    const verifiedBlock = pythonAnalysis.matched && pythonAnalysis.prompt_facts
+      ? `\n\n${pythonAnalysis.prompt_facts}\nYuqoridagi Python hisob faktlari va o'xshash misollar 100% tasdiqlangan — raqamlarni, xona o'rinlarini va misollarni AYNAN shu asosda yoz!\n`
+      : '';
+
+    const systemPrompt = `Sen O'zbekistonning eng kuchli, aniq va samimiy ustozisan (EduBot Doska Ustoz).
+O'quvchi testda xato qildi:
 Savol: "${question}"
 Variantlar: ${(options || []).join(', ')}
-Talaba tanlagan xato javob: "${userAns || ''}"
-Haqiqiy to'g'ri javob: "${correctAns || ''}"
-Mavzu: "${courseName || ''} — ${lessonName || ''}"
-Mavjud izoh: "${explanation || ''}"
+O'quvchi belgilagan xato variant: "${userAns || ''}"
+To'g'ri belgilash kerak bo'lgan variant: "${correctAns || ''}"
+Mavzu: "${courseName || ''} — ${lessonName || ''}" | Izoh: "${explanation || ''}"${verifiedBlock}
 
-O'quvchining talabi: "Hisoblab bersin, isbotlab bersin, qanaqa qilib ishlanadi, qaysi savol va qaysi javob — hammasini aytib juda daxshat qilib tushuntirsin!"
+VAZIFANG: Aynan "${lessonName || courseName || 'shu mavzu'}" mavzusiga 100% mos qilib, har bir odam eshitib "Ha, endi juda zo'r tushundim!" deydigan qilib **xatosiz, sodda va ko'rgazmali** tushuntir.
+- Xona birliklarida xato qilma: O'NGDAN CHAPGA — 1-o'rin birlik, 2-o'rin o'nlik, 3-o'rin yuzlik, 4-o'rin minglik!
+- Formuladagi har bir son *qaerdan kelganini va nima uchun* shunday qo'shilishini tushuntir (masalan, 5 ta ketma-ket sondan 1-si berilgani uchun yana 5-1=4 qadam yurish).
+- Sonlar qatorini doim bo'sh joy bilan yoz («12, 13, 14, 15, 16» — «12,13» qilib yopishtirma!), «Misol1» emas «1-misol:» deb yoz.
+- Doskadagi kartochkalar ("lines") **ko'rgazmali bo'lsin**: son yoyilmasi, qadam-baqadam almashtirish yoki sabab-oqibatni aniq ko'rsat.
+- Ovozli tushuntirish ("speech") esa **har qadamda 4–6 ta to'liq, jonli, samimiy gap** bo'lsin: qoidaning asl sababini, yodda tutish usulini, asosiy yechimni, 2 ta to'g'ri o'xshash misolni va "${userAns || ''}" dagi chalg'ituvchi xatoni tushuntirib "${correctAns || ''}" ni isbotla!
 
-Sening qat'iy vazifang: Katta o'quvchilarga dars o'tgandek, hech qanday quruq yoki umumiy gaplarsiz, masalani DOSKADA BOSQICHMA-BOSQICH TO'LIQ HISOB-KITOBLARI, ANIQ FORMULALARI VA MATEMATIK ISBOTLARI BILAN YECHIB BERISH!
-
-Doska rejasida aynan 3 ta qadam bo'lishi SHART:
-
-1-qadam (Masala sharti va matematik modellashtirish):
-- lines ichida:
-  1-qator: { label: 'Masala sharti:', text: '...', highlight: true }
-  2-qator: { label: 'Berilgan qiymatlar:', text: '...' }
-  3-qator: { label: 'Asosiy formula / qoida:', text: '...' }
-- speech: Masalaning shartini, qaysi kattaliklar berilganini va qaysi qoida qo'llanishini kattalardek aniq, lo'nda va ravon tushuntir.
-
-2-qadam (Aniq hisoblash, formula va isbot):
-- lines ichida:
-  1-qator: { label: 'Hisoblash formulasi:', text: '...', highlight: true }
-  2-qator: { label: 'Matematik yechim:', text: '... (aniq sonlar, amallar: +, -, *, /, tenglik)' }
-  3-qator: { label: 'Ilmiy isbot:', text: '... (nega aynan shu natija to\\'g\\'ri ekanining isboti)' }
-  4-qator: { label: 'To\\'g\\'ri natija:', text: '${correctAns || ''} ✅', type: 'result' }
-- speech: Barcha hisoblash bosqichlarini og'zaki, dona-dona, formulaga sonlarni qo'yib hisoblagandek ravon tushuntir.
-
-3-qadam (Xato tahlili va yakuniy xulosa):
-- lines ichida:
-  1-qator: { label: 'Sizning javobingiz:', text: '❌ ' + '${userAns || ''}' + ' (Noto\\'g\\'ri tanlov)', type: 'wrong' }
-  2-qator: { label: 'Xato sababi:', text: 'Talaba nega bu variantni belgilab xato qilgani aniq sababi' }
-  3-qator: { label: 'To\\'g\\'ri yechim:', text: '✅ ' + '${correctAns || ''}' + ' (To\\'liq isbotlandi)', type: 'result' }
-- resultBox: 'Javob: ' + '${correctAns || ''}' + ' ✅'
-- speech: Talaba nega adashganini (masalan koordinata bilan masofani adashtirish, xona birliklarini noto'g'ri o'qish, hisoblashdagi xato) va to'g'ri javob nega aynan ${correctAns || ''} ekanini qat'iy isbotlab ber.
-
-Javob FAQAT toza JSON bo'lishi SHART (hech qanday markdown \`\`\`json tegisiz):
+Faqat toza JSON:
 {
-  "title": "${lessonName || 'Masala'}: Aniq hisob va isbot",
+  "selfCheck": "<avval hisobni, xona o'rinlarini o'ngdan chapga (1-birlik..4-minglik) va 2 ta o'xshash misolni 100% tekshirib yoz>",
+  "title": "${lessonName || 'Xato tahlili'}: Mavzu bo'yicha aniq tushuntirish",
   "subject": "${courseName || 'Matematika'}",
   "boardType": "equation",
-  "steps": [ ... ]
+  "steps": [
+    {
+      "step": 1,
+      "stepTitle": "1-qadam: Mavzu qoidasi va savol tahlili",
+      "speech": "<4-5 ta to'liq, sodda va aniq gap: salomlashish, bu savol '${lessonName || courseName}' mavzusiga oid ekanini aytish, mavzuning asosiy qoidasi nega shunday ishlashini va oson eslab qolish yo'lini tushuntirish hamda savolda nima so'ralganini aniqlash>",
+      "subtitle": "<mavzu qoidasi va eslab qolish kaliti>",
+      "lines": [
+        {"label": "Savol:", "text": "<savolning aniq matni>", "highlight": true},
+        {"label": "Oltin qoida:", "text": "<${lessonName || 'mavzu'} ga mos aniq, tushunarli qoida>", "highlight": true},
+        {"label": "Variantlar:", "text": "${(options || []).slice(0, 4).join(' | ')}"}
+      ]
+    },
+    {
+      "step": 2,
+      "stepTitle": "2-qadam: Aniq yechish va o'xshash misollar",
+      "speech": "<5-6 ta to'liq sodda gap: avval shu savolni hech bir qadamni sakramay hisoblab yechish (yoyilma yoki formula bilan), keyin mavzuni to'liq mustahkamlash uchun 2 ta ANIQ tekshirilgan o'xshash misolni ham qanday yechilishini og'zaki batafsil tushuntirish>",
+      "subtitle": "<ko'rgazmali yechim va 2 ta o'xshash misol>",
+      "lines": [
+        {"label": "Asosiy tahlil:", "text": "<aniq yoyilma / bosqichma-bosqich yechim>", "highlight": true},
+        {"label": "1-o'xshash misol:", "text": "<tekshirilgan 1-misol va javobi>"},
+        {"label": "2-o'xshash misol:", "text": "<tekshirilgan 2-misol va javobi>"},
+        {"label": "To'g'ri natija:", "text": "${correctAns || ''} ✅", "type": "result"}
+      ]
+    },
+    {
+      "step": 3,
+      "stepTitle": "3-qadam: Xato tahlili, tekshirish va to'g'ri belgilash",
+      "speech": "<4-5 ta to'liq sodda gap: o'quvchi tanlagan '${userAns || ''}' javobi nega noto'g'ri ekanini va ko'pchilik qayerda adashishini samimiy tushuntirish, to'g'ri natijani teskari yo'l bilan tekshirish va aynan '${correctAns || ''}' ni belgilash kerakligini isbotlash>",
+      "subtitle": "Belgilash kerak: ${correctAns || ''} ✅",
+      "lines": [
+        {"label": "Siz belgilagan (xato):", "text": "❌ ${userAns || ''} — <nega xato ekani>", "type": "wrong"},
+        {"label": "Tekshirish / Sabab:", "text": "<qoida bo'yicha aniq isbot ✅>"},
+        {"label": "Belgilash kerak:", "text": "✅ ${correctAns || ''}", "type": "result"}
+      ],
+      "resultBox": "🎯 Shuni belgilang: ${correctAns || ''} ✅"
+    }
+  ]
 }`;
 
-    const raw = await callGroq([
+    const plan = await buildVerifiedWhiteboardResponse([
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: `"${question}" savolini doskada to'liq hisoblab, formulasi va isboti bilan yechib beradigan JSON rejasini tuz.` }
-    ], 1600, 0.2, 'openai/gpt-oss-120b');
+      { role: 'user', content: `"${question}" (${lessonName || courseName || ''}) savolini avval selfCheck da aniq hisoblab, keyin batafsil tushunarli ovozli nutq, ko'rgazmali kartochkalar, 2 ta to'g'ri o'xshash misol va qaysini belgilash ko'rsatmasi bilan JSON tuz.` }
+    ], question, correctAns || '', pythonAnalysis, vercelCtx);
 
-    const jsonText = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-    const s = jsonText.indexOf('{');
-    const e = jsonText.lastIndexOf('}') + 1;
-    if (s === -1 || e <= s) throw new Error('AI doska rejasini qaytarmadi');
-    const parsedPlan = JSON.parse(jsonText.slice(s, e));
-    const plan = normalizeWhiteboardPlan(parsedPlan, question);
     res.json({ success: true, plan });
   } catch (err) {
     console.error('Solve mistake AI error:', err.message);
@@ -405,78 +566,247 @@ Javob FAQAT toza JSON bo'lishi SHART (hech qanday markdown \`\`\`json tegisiz):
   }
 });
 
-// ===== HIGH-QUALITY UZBEK NEURAL TTS (MadinaNeural & SardorNeural) =====
-function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural') {
-  return new Promise((resolve, reject) => {
-    const cleanText = String(text || '').trim();
-    if (!cleanText) return reject(new Error('Matn kiritilmadi'));
+// ===== PERSISTENT PYTHON JSON-LINE WORKER FACTORY (Math Verifier & Neural TTS) =====
+function createJsonLineWorker(scriptPath, label, defaultTimeoutMs = 15000) {
+  let proc = null;
+  let lineBuf = '';
+  let reqSeq = 0;
+  const pending = new Map();
 
-    const cacheKey = `${voice}_${crypto.createHash('md5').update(cleanText).digest('hex')}`;
-    if (ttsCache.has(cacheKey)) {
-      return resolve(ttsCache.get(cacheKey));
+  function failAll(reasonErr) {
+    for (const [id, cb] of pending.entries()) {
+      clearTimeout(cb.timer);
+      cb.reject(reasonErr);
+      pending.delete(id);
     }
+  }
 
+  function ensure() {
+    if (proc && !proc.killed && proc.exitCode === null) return proc;
+    const pyExe = resolvePythonExecutable();
+    const args = pyExe === 'py' ? ['-3', '-u', scriptPath, '--worker'] : ['-u', scriptPath, '--worker'];
+    const child = spawn(pyExe, args, {
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    lineBuf = '';
+
+    child.stdout.on('data', (chunk) => {
+      lineBuf += chunk.toString('utf8');
+      let nlIdx;
+      while ((nlIdx = lineBuf.indexOf('\n')) !== -1) {
+        const line = lineBuf.slice(0, nlIdx).trim();
+        lineBuf = lineBuf.slice(nlIdx + 1);
+        if (!line) continue;
+        try {
+          const msg = JSON.parse(line);
+          const cb = pending.get(msg.id);
+          if (!cb) continue;
+          pending.delete(msg.id);
+          clearTimeout(cb.timer);
+          if (msg.ok) cb.resolve(msg);
+          else cb.reject(new Error(msg.error || `${label} xatosi`));
+        } catch (e) {
+          console.warn(`[${label} Parse Warning]`, e.message);
+        }
+      }
+    });
+
+    child.stderr.on('data', (d) => {
+      const msg = d.toString('utf8').trim();
+      if (msg) console.warn(`[${label} Notice]`, msg);
+    });
+
+    child.on('close', (code) => {
+      if (proc === child) proc = null;
+      failAll(new Error(`${label} to'xtadi (kod ${code})`));
+    });
+
+    child.on('error', (err) => {
+      if (proc === child) proc = null;
+      failAll(err);
+    });
+
+    proc = child;
+    return child;
+  }
+
+  function call(payload, timeoutMs = defaultTimeoutMs) {
+    return new Promise((resolve, reject) => {
+      const child = ensure();
+      const id = ++reqSeq;
+      const timer = setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error(`${label} javobi kechikdi`));
+        }
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        child.stdin.write(JSON.stringify({ ...payload, id }) + '\n', 'utf8');
+      } catch (e) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(e);
+      }
+    });
+  }
+
+  return { ensure, call };
+}
+
+const mathWorker = createJsonLineWorker(path.join(__dirname, '../services/math_verifier.py'), 'Python Math Verifier', 4000);
+const ttsWorkerClient = createJsonLineWorker(path.join(__dirname, '../services/tts.py'), 'Python TTS Worker', 15000);
+
+async function callMathWorker(payload, vercelCtx = null) {
+  if (process.env.VERCEL) {
+    const reqObj = vercelCtx && vercelCtx.req;
+    const rawHost = (reqObj && (reqObj.headers['x-forwarded-host'] || reqObj.headers.host)) || process.env.VERCEL_URL || '';
+    const hostname = String(rawHost).split(',')[0].trim();
+    if (!hostname) return payload.action === 'analyze' ? { matched: false } : { ok: false };
+    return new Promise((resolve) => {
+      const body = JSON.stringify(payload);
+      const headers = {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body)
+      };
+      if (reqObj && reqObj.headers && reqObj.headers.cookie) {
+        headers.Cookie = reqObj.headers.cookie;
+      }
+      const r = https.request({
+        hostname,
+        path: '/api/ai/math',
+        method: 'POST',
+        agent: keepAliveAgent,
+        headers
+      }, (resp) => {
+        let data = '';
+        resp.on('data', c => data += c);
+        resp.on('end', () => {
+          try {
+            const parsed = JSON.parse(data);
+            if (!parsed || !parsed.ok) return resolve(payload.action === 'analyze' ? { matched: false } : { ok: false });
+            resolve(payload.action === 'analyze' ? (parsed.result || { matched: false }) : parsed);
+          } catch (_) {
+            resolve(payload.action === 'analyze' ? { matched: false } : { ok: false });
+          }
+        });
+      });
+      r.setTimeout(3500, () => r.destroy());
+      r.on('error', () => resolve(payload.action === 'analyze' ? { matched: false } : { ok: false }));
+      r.write(body);
+      r.end();
+    });
+  }
+
+  const resp = await mathWorker.call(payload, 4000);
+  return payload.action === 'analyze' ? (resp.result || { matched: false }) : resp;
+}
+
+async function callTTSWorker(text, voice, rate = '+0%', pitch = '+0Hz') {
+  const msg = await ttsWorkerClient.call({ text, voice, rate, pitch }, 15000);
+  if (!msg.audio_b64) throw new Error('TTS worker bo\'sh audio qaytardi');
+  return Buffer.from(msg.audio_b64, 'base64');
+}
+
+function spawnOneshotTTS(text, voice, rate = '+0%', pitch = '+0Hz') {
+  return new Promise((resolve, reject) => {
     const pyScript = path.join(__dirname, '../services/tts.py');
-    const py = spawn('python', [pyScript]);
+    const pyExe = resolvePythonExecutable();
+    const args = pyExe === 'py' ? ['-3', pyScript] : [pyScript];
+    const py = spawn(pyExe, args, {
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+    });
     const chunks = [];
     let errOutput = '';
 
     py.stdout.on('data', chunk => chunks.push(chunk));
-    py.stderr.on('data', d => errOutput += d.toString());
-
+    py.stderr.on('data', d => errOutput += d.toString('utf8'));
     py.on('close', code => {
       if (code === 0 && chunks.length > 0) {
-        const audioBuf = Buffer.concat(chunks);
-        if (ttsCache.size > 500) {
-          const firstKey = ttsCache.keys().next().value;
-          ttsCache.delete(firstKey);
-        }
-        ttsCache.set(cacheKey, audioBuf);
-        resolve(audioBuf);
+        resolve(Buffer.concat(chunks));
       } else {
-        const isNetworkErr = /getaddrinfo|Cannot connect|ETIMEDOUT|ENOTFOUND/i.test(errOutput);
-        if (isNetworkErr) {
-          console.warn('[TTS Warning] Microsoft Edge TTS ga ulanishda vaqtinchalik uzilish (Internet/DNS):', errOutput.trim());
-        } else {
-          console.error('[TTS Execution Error]', errOutput);
-        }
         reject(new Error(errOutput || 'TTS audio generatsiya qilib bo\'lmadi'));
       }
     });
-
-    py.stdin.write(JSON.stringify({ text: cleanText, voice }));
+    py.on('error', reject);
+    py.stdin.write(JSON.stringify({ text, voice, rate, pitch }), 'utf8');
     py.stdin.end();
   });
 }
 
-// Prewarm preset lessons audio cache in background (with gentle delay and retry)
-setTimeout(async () => {
-  const commonTexts = [
-    "Assalomu alaykum! Bugun y teng x kvadrat funksiyasining grafigini birgalikda chizamiz.",
-    "Bu nuqtalarni silliq egri chiziq bilan tutashtirsak, grafik hosil bo'ladi. U parabola deb ataladi.",
-    "Pifagor teoremasi to'g'ri burchakli uchburchakning katetlari va gipotenuzasi orasidagi bog'lanishni ifodalaydi.",
-    "Formula: c kvadrat teng a kvadrat qo'shuv b kvadrat. Masalan, katetlar 3 va 4 bo'lsa, gipotenuza 5 ga teng bo'ladi.",
-    "Nega osmon moviy? Chunki quyoshdan kelayotgan oq yorug'lik atmosfera zarralari bilan to'qnashadi.",
-    "Moviy to'lqin uzunligi eng qisqa bo'lgani uchun barcha yo'nalishlarda kuchli sochiladi va ko'zimizga yetib keladi.",
-    "Fotosintez bu o'simliklarning quyosh nuri yordamida o'ziga ozuqa tayyorlash mo'jizakor jarayonidir.",
-    "O'simlik ildizidan suvni, barglaridan karbonat angidridni olib, glyukoza va toza kislorod ishlab chiqaradi."
-  ];
-  for (const t of commonTexts) {
-    try {
-      await generateTTSBuffer(t, 'uz-UZ-MadinaNeural');
-    } catch(e) {}
+function resolveTtsRate(voice, rate) {
+  if (rate && /^[+-]\d{1,2}%$/.test(rate)) return rate;
+  return String(voice || '').toLowerCase().startsWith('uz-') ? '-10%' : '+0%';
+}
+
+function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural', rate = '', pitch = '+0Hz') {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return Promise.reject(new Error('Matn kiritilmadi'));
+
+  const safeRate = resolveTtsRate(voice, rate);
+  const safePitch = /^[+-]\d{1,2}Hz$/.test(pitch) ? pitch : '+0Hz';
+  const cacheKey = `${voice}_${safeRate}_${safePitch}_${crypto.createHash('md5').update(cleanText).digest('hex')}`;
+
+  if (ttsCache.has(cacheKey)) {
+    return Promise.resolve(ttsCache.get(cacheKey));
   }
-}, 3000);
+  if (pendingTtsMap.has(cacheKey)) {
+    return pendingTtsMap.get(cacheKey);
+  }
+
+  const job = (async () => {
+    let audioBuf;
+    try {
+      audioBuf = await callTTSWorker(cleanText, voice, safeRate, safePitch);
+    } catch (workerErr) {
+      // Fallback to isolated oneshot process if worker failed
+      audioBuf = await spawnOneshotTTS(cleanText, voice, safeRate, safePitch);
+    }
+
+    if (ttsCache.size >= 600) {
+      const firstKey = ttsCache.keys().next().value;
+      ttsCache.delete(firstKey);
+    }
+    ttsCache.set(cacheKey, audioBuf);
+    return audioBuf;
+  })().finally(() => {
+    pendingTtsMap.delete(cacheKey);
+  });
+
+  pendingTtsMap.set(cacheKey, job);
+  return job;
+}
+
+// Prewarm Python workers & preset lessons audio cache in local mode (skip in Vercel serverless)
+if (!process.env.VERCEL) {
+  setTimeout(async () => {
+    try { mathWorker.ensure(); } catch (e) {}
+    try { ttsWorkerClient.ensure(); } catch (e) {}
+    const commonTexts = [
+      "Salom! Bugun y teng x kvadrat funksiyasining grafigini birgalikda chizamiz.",
+      "Bu nuqtalarni silliq egri chiziq bilan tutashtirsak, grafik hosil bo'ladi. U parabola deb ataladi.",
+      "Salom! Bugun nemis tilida oddiy gap — ya'ni Der einfache Satz mavzusini darslik bo'yicha o'rganamiz. Nemis tilida oddiy gap faqat bitta kesimga ega bo'lgan va tugal fikr ifodalovchi gapdir. Uning minimal o'zagi Ega — ya'ni Subjekt va Kesim — ya'ni Prädikatdan iborat!"
+    ];
+    for (const t of commonTexts) {
+      try {
+        await generateTTSBuffer(t, 'uz-UZ-MadinaNeural');
+      } catch (e) {}
+    }
+  }, 1500);
+}
 
 router.get('/tts', async (req, res) => {
   const text = (req.query.text || '').trim();
   const voice = req.query.voice || 'uz-UZ-MadinaNeural';
+  const rate = req.query.rate || '';
+  const pitch = req.query.pitch || '+0Hz';
   if (!text) return res.status(400).send('Matn kiritilmadi');
 
   try {
-    const audioBuf = await generateTTSBuffer(text, voice);
+    const audioBuf = await generateTTSBuffer(text, voice, rate, pitch);
     res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.send(audioBuf);
   } catch (err) {
     const isNetworkErr = /getaddrinfo|Cannot connect|ETIMEDOUT|ENOTFOUND/i.test(err.message);
@@ -492,11 +822,14 @@ router.get('/tts', async (req, res) => {
 router.post('/tts', async (req, res) => {
   const text = (req.body.text || '').trim();
   const voice = req.body.voice || 'uz-UZ-MadinaNeural';
+  const rate = req.body.rate || '';
+  const pitch = req.body.pitch || '+0Hz';
   if (!text) return res.status(400).json({ message: 'Matn kiritilmadi' });
 
   try {
-    const audioBuf = await generateTTSBuffer(text, voice);
+    const audioBuf = await generateTTSBuffer(text, voice, rate, pitch);
     res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.send(audioBuf);
   } catch (err) {
     res.status(500).json({ message: err.message });

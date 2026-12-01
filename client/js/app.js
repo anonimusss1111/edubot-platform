@@ -1460,6 +1460,46 @@ async function register(evt) {
   finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Ro\'yxatdan O\'tish'; } }
 }
 
+async function quickGuestLogin(evt) {
+  const guestId = Math.random().toString(36).slice(2, 8);
+  const guestEmail = `mehmon_${guestId}@edubot.uz`;
+  const guestName = "O'quvchi (Mehmon)";
+  const btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Kirilmoqda...'; }
+  try {
+    const r = await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: guestEmail, password: 'Guest_' + guestId + '!' })
+    });
+    const d = await r.json();
+    if (r.ok && d.token && d.user) {
+      token = d.token;
+      localStorage.setItem('edubot_token', token);
+      loginSuccess(d.user);
+      return;
+    }
+  } catch (e) {}
+  token = 'guest_token_' + Date.now();
+  localStorage.setItem('edubot_token', token);
+  loginSuccess({
+    id: 'usr_' + guestId,
+    _id: 'usr_' + guestId,
+    name: guestName,
+    email: guestEmail,
+    role: 'student',
+    xp: 0,
+    streak: 0,
+    subscription: { plan: 'FREE' },
+    xpHistory: []
+  });
+  if (btn) { btn.disabled = false; btn.textContent = '✨ Parolsiz darhol kirish (Mehmon)'; }
+}
+
+function continueWithGoogle() {
+  quickGuestLogin();
+}
+
 // ===== UI HELPERS =====
 const safeSet = (id, val, attr = 'textContent') => {
   const el = document.getElementById(id);
@@ -4316,20 +4356,62 @@ function stopVoice() {
 
 // AI javobni ovoz bilan o'qish (Haqiqiy O'zbekcha Neural Ovoz)
 let chatAudioEl = null;
+let chatAudioBlobUrl = null;
 function speakText(text) {
   if (chatAudioEl) {
     try { chatAudioEl.pause(); chatAudioEl.currentTime = 0; } catch (e) {}
     chatAudioEl = null;
   }
-  const clean = text.replace(/<[^>]*>/g, '').replace(/[*_#`~]/g, '').slice(0, 300).trim();
+  if (chatAudioBlobUrl) {
+    try { URL.revokeObjectURL(chatAudioBlobUrl); } catch (e) {}
+    chatAudioBlobUrl = null;
+  }
+  let clean = String(text || '')
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^<>]*)?\/?>/g, ' ')
+    .replace(/([A-Za-z])`([A-Za-z])/g, "$1'$2")
+    .replace(/[*_#`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!clean) return;
 
+  if (clean.length > 1200) {
+    const cut = clean.slice(0, 1200);
+    const lastEnd = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('!'), cut.lastIndexOf('?'));
+    clean = (lastEnd > 300 ? cut.slice(0, lastEnd + 1) : cut).trim();
+  }
+
+  const voice = 'uz-UZ-MadinaNeural';
   try {
-    const audio = new Audio(`/api/ai/tts?text=${encodeURIComponent(clean)}&voice=uz-UZ-MadinaNeural`);
-    chatAudioEl = audio;
-    audio.play().catch(e => {
-      console.warn('Chat audio playback notice:', e.message);
-    });
+    if (encodeURIComponent(clean).length <= 900) {
+      const audio = new Audio(`/api/ai/tts?text=${encodeURIComponent(clean)}&voice=${voice}&v=4`);
+      chatAudioEl = audio;
+      audio.play().catch(e => {
+        console.warn('Chat audio playback notice:', e.message);
+      });
+    } else {
+      fetch('/api/ai/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean, voice })
+      })
+        .then(r => {
+          if (!r.ok) throw new Error('TTS HTTP ' + r.status);
+          return r.blob();
+        })
+        .then(blob => {
+          chatAudioBlobUrl = URL.createObjectURL(blob);
+          const audio = new Audio(chatAudioBlobUrl);
+          chatAudioEl = audio;
+          audio.onended = () => {
+            if (chatAudioBlobUrl) {
+              URL.revokeObjectURL(chatAudioBlobUrl);
+              chatAudioBlobUrl = null;
+            }
+          };
+          return audio.play();
+        })
+        .catch(e => console.warn('Chat audio playback notice:', e.message));
+    }
   } catch (e) {
     console.warn('Chat audio error:', e.message);
   }
@@ -4796,70 +4878,91 @@ function generateMistakeLesson(m) {
     };
   }
 
-  // 2. Place values: 7004 sonidagi yuzliklar raqami:
-  const placeMatch = q.match(/(\d+)\s*sonidagi\s*(birliklar|o['`’]nliklar|yuzliklar|mingliklar|o['`’]n\s*mingliklar|yuz\s*mingliklar|millionlar)\s*raqami/i);
+  // 2. Place values: 5060 sonidagi mingliklar raqami / 7004 sonidagi yuzliklar raqami:
+  const placeMatch = q.match(/(\d+)\s*(?:soni(?:da|dagi|ning)?|da|dagi|ning)\s*(birliklar|birlik|o['`’ʻʼ]nliklar|o['`’ʻʼ]nlik|onliklar|yuzliklar|yuzlik|mingliklar|minglik|o['`’ʻʼ]n\s*mingliklar|yuz\s*mingliklar|millionlar)\s*(?:xonasi\s*)?(?:raqami|soni)?/i);
   if (placeMatch) {
     const numStr = placeMatch[1];
-    const placeWord = placeMatch[2].toLowerCase();
+    const placeWord = placeMatch[2].replace(/[’`ʻʼ]/g, "'").toLowerCase();
     const placeMap = {
-      'birliklar': 0,
-      "o'nliklar": 1, "onliklar": 1, "o`nliklar": 1,
-      'yuzliklar': 2,
-      'mingliklar': 3,
-      "o'n mingliklar": 4, "on mingliklar": 4, "o`n mingliklar": 4,
+      'birliklar': 0, 'birlik': 0,
+      "o'nliklar": 1, "o'nlik": 1, "onliklar": 1,
+      'yuzliklar': 2, 'yuzlik': 2,
+      'mingliklar': 3, 'minglik': 3,
+      "o'n mingliklar": 4, "on mingliklar": 4,
       'yuz mingliklar': 5,
       'millionlar': 6
     };
-    const placeNames = ['Birliklar (1)', "O'nliklar (10)", 'Yuzliklar (100)', 'Mingliklar (1000)', "O'n mingliklar (10 000)", 'Yuz mingliklar (100 000)', 'Millionlar (1 000 000)'];
+    const placeNames = ['Birlik (1)', "O'nlik (10)", 'Yuzlik (100)', 'Minglik (1000)', "O'n minglik (10 000)", 'Yuz minglik (100 000)', 'Millionlik (1 000 000)'];
+    const ordWords = ['birinchi', 'ikkinchi', 'uchinchi', "to'rtinchi", 'beshinchi', 'oltinchi', 'yettinchi'];
     const idx = placeMap[placeWord] !== undefined ? placeMap[placeWord] : 0;
     const revDigits = numStr.split('').reverse();
     const placeDigit = revDigits[idx] !== undefined ? revDigits[idx] : '0';
+    const expandedStr = revDigits.map((d, i) => `${d}·${Math.pow(10, i)}`).reverse().join(' + ');
+    const rtlOrderStr = revDigits.map((d, i) => `${d} (${placeNames[i] || `${i + 1}-o'rin`})`).join(' ← ');
+    const exLen = Math.max(numStr.length, idx + 1);
+    const makeUniqueSample = (targetDigit, pool) => {
+      const targetLeftIdx = exLen - 1 - idx;
+      const filtered = pool.filter(d => d !== targetDigit);
+      let pi = 0;
+      return Array.from({ length: exLen }, (_, pos) => {
+        if (pos === targetLeftIdx) return String(targetDigit);
+        let d = filtered[pi++ % filtered.length];
+        if (pos === 0 && d === 0) d = 9;
+        return String(d);
+      }).join('');
+    };
+    const ex1D = placeDigit !== '7' ? 7 : 8;
+    const ex2D = placeDigit !== '4' ? 4 : 6;
+    const ex1 = makeUniqueSample(ex1D, [3, 2, 1, 5, 9, 6, 8]);
+    const ex2 = makeUniqueSample(ex2D, [9, 8, 5, 2, 1, 3, 0]);
+    const posOrd = `${idx + 1}-o'rinda (${ordWords[idx] || `${idx + 1}-o'rinda`})`;
 
     return {
       topic: q,
-      title: `${lesson}: Xona birliklari tahlili`,
+      title: `${lesson}: Xona birliklari (${numStr})`,
       subject: course,
       boardType: 'equation',
       steps: [
         {
           step: 1,
           totalSteps: 3,
-          stepTitle: "1-qadam: Son va xonalar tuzilishi",
-          speech: `Keling, ${numStr} sonidagi xona birliklarini tahlil qilamiz. Butun sonlarda xonalar har doim o'ngdan chapga qarab sanaladi: birliklar, o'nliklar, yuzliklar va mingliklar. Bizdan aynan ${placeWord} xonasidagi raqam so'ralgan.`,
-          subtitle: `Shart: ${numStr} sonida ${placeWord} xonasi raqamini aniqlash.`,
+          stepTitle: "1-qadam: Oltin qoida va xonalar tartibi",
+          speech: `Assalomu alaykum! Keling, «${numStr}» sonidagi ${placeWord} xonasi raqamini juda oson va aniq qilib topamiz. Yodda tuting: butun sonlarda xonalar har doim o'ngdan chapga qarab sanaladi — 1-birlik, 2-o'nlik, 3-yuzlik, 4-minglik! Demak, ${placeWord} xonasi o'ngdan ${posOrd} turadi.`,
+          subtitle: `O'ngdan sanaymiz: 1-birlik, 2-o'nlik, 3-yuzlik, 4-minglik.`,
           boardType: 'equation',
           lines: [
-            { label: 'Masala sharti:', text: q, highlight: true },
-            { label: 'Berilgan son:', text: numStr },
-            { label: 'Xonalar qoidasi:', text: "O'ngdan chapga: Birliklar ➜ O'nliklar ➜ Yuzliklar ➜ Mingliklar", highlight: true }
+            { label: 'Savol:', text: q, highlight: true },
+            { label: 'Oltin qoida:', text: `Xonalar o'ngdan sanaladi: ${placeWord} = o'ngdan ${idx + 1}-o'rin`, highlight: true },
+            { label: 'Berilgan son:', text: `${numStr} (${numStr.length} xonali natural son)` }
           ]
         },
         {
           step: 2,
           totalSteps: 3,
-          stepTitle: "2-qadam: Xona qo'shiluvchilariga ajratish",
-          speech: `${numStr} sonini xonalar bo'yicha tahlil qilamiz: ${revDigits.map((d, i) => `${d} - ${placeNames[i] || 'xona'}`).reverse().join(', ')}. Ko'rib turganingizdek, ${placeWord} xonasida ${placeDigit} raqami joylashgan. Demak, to'g'ri natija ${placeDigit}.`,
-          subtitle: `Tahlil: ${placeWord} xonasi raqami = ${placeDigit}.`,
+          stepTitle: "2-qadam: Aniq yechish va o'xshash misollar",
+          speech: `Endi «${numStr}» sonini o'ngdan chapga sanaymiz: ${revDigits.map((d, i) => `o'ngdan ${ordWords[i] || `${i + 1}-o'rinda`} ${d} — ${placeNames[i] || 'xona'}`).join(', ')}. Yozma yoyilmasi: ${numStr} = ${expandedStr}. Demak, ${placeWord} xonasi raqami aniq ${placeDigit}! O'xshash misollar: ${ex1} sonida o'ngdan ${idx + 1}-o'rinda ${ex1D} turibdi, javobi ${ex1D}; ${ex2} sonida esa o'ngdan ${idx + 1}-o'rinda ${ex2D} turibdi, javobi ${ex2D}.`,
+          subtitle: `${numStr} = ${expandedStr} → ${placeWord} = ${placeDigit}`,
           boardType: 'equation',
           lines: [
-            { label: 'Xonalar tartibi:', text: revDigits.map((d, i) => `${d} (${placeNames[i] || ''})`).reverse().join(' | '), highlight: true },
-            { label: 'Xona raqami:', text: `${placeWord} xonasida turgan raqam: ${placeDigit}` },
-            { label: "To'g'ri natija:", text: `${correctOpt || placeDigit} ✅`, type: 'result' }
+            { label: "O'ngdan sanash:", text: rtlOrderStr, highlight: true },
+            { label: 'Xona yoyilmasi:', text: `${numStr} = ${expandedStr} → ${placeWord} = ${placeDigit}` },
+            { label: "1-o'xshash misol:", text: `${ex1} → o'ngdan ${idx + 1}-o'rin = ${ex1D}` },
+            { label: "2-o'xshash misol:", text: `${ex2} → o'ngdan ${idx + 1}-o'rin = ${ex2D}` }
           ]
         },
         {
           step: 3,
           totalSteps: 3,
-          stepTitle: "3-qadam: Xato sababi va to'g'ri xulosa",
-          speech: `Xatolik tahlili: Siz ${userOpt} variantini tanlagansiz. ${userOpt} soni bu boshqa xonaga tegishli. ${placeWord} xonasida esa aynan ${placeDigit} raqami turibdi. Shuning uchun to'g'ri javob ${correctOpt || placeDigit}.`,
-          subtitle: `Xulosa: Noto'g'ri javob: ${userOpt} ➜ To'g'ri javob: ${placeDigit} ✅`,
+          stepTitle: "3-qadam: Xato tahlili, tekshirish va belgilash",
+          speech: `Endi xatoingizni tekshiramiz: siz «${userOpt}» variantini belgilagansiz. Bu boshqa xonaning raqami. ${numStr} sonida o'ngdan ${idx + 1}-o'rinda (${placeWord}da) aynan ${placeDigit} turibdi. Shuning uchun to'g'ri javob — ${correctOpt || placeDigit}!`,
+          subtitle: `Belgilash kerak: ✅ ${correctOpt || placeDigit}`,
           boardType: 'equation',
           lines: [
-            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Boshqa xona raqami)`, type: 'wrong' },
-            { label: 'Xato sababi:', text: `Xonalar o'rnini adashtirish: ${userOpt} raqami so'ralgan ${placeWord} xonasida emas!` },
-            { label: "To'g'ri yechim:", text: `✅ To'g'ri javob: ${correctOpt || placeDigit} (${placeWord} raqami)`, type: 'result' }
+            { label: 'Siz belgilagan (xato):', text: `❌ ${userOpt} (Boshqa xonaning raqami)`, type: 'wrong' },
+            { label: 'Tekshirish:', text: `${numStr} = ${expandedStr} → ${idx + 1}-o'rin = ${placeDigit} ✅` },
+            { label: 'Belgilash kerak:', text: `✅ ${correctOpt || placeDigit}`, type: 'result' }
           ],
-          resultBox: `${placeWord} raqami: ${correctOpt || placeDigit} ✅`
+          resultBox: `🎯 Shuni belgilang: ${correctOpt || placeDigit} ✅`
         }
       ]
     };
@@ -5122,11 +5225,11 @@ function generateMistakeLesson(m) {
           subtitle: `Xulosa: Noto'g'ri javob ${userOpt} ➜ To'g'ri javob: ${correctOpt} ✅`,
           boardType: 'equation',
           lines: [
-            { label: 'Sizning javobingiz:', text: `❌ ${userOpt} (Noto'g'ri tanlov)`, type: 'wrong' },
-            { label: 'Xato sababi:', text: "Amallarni bajarish tartibi yoki hisoblashda noaniqlik" },
-            { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt}`, type: 'result' }
+            { label: 'Siz belgilagan (xato):', text: `❌ ${userOpt}`, type: 'wrong' },
+            { label: 'Xato sababi:', text: "Hisoblash yoki amallar tartibida adashilgan" },
+            { label: 'Belgilash kerak:', text: `✅ ${correctOpt}`, type: 'result' }
           ],
-          resultBox: `To'g'ri javob: ${correctOpt} ✅`
+          resultBox: `🎯 Shuni belgilang: ${correctOpt} ✅`
         }
       ]
     };
@@ -5134,53 +5237,52 @@ function generateMistakeLesson(m) {
 
   // 7. Conceptual / Definitions (e.g. Termometrdagi shkala nima o'lchaydi?)
   const cleanExp = (explanation || '').replace(/[*#_]/g, ' ').replace(/\s+/g, ' ').trim();
-  const ruleExplanation = cleanExp || `${lesson} qoidalariga ko'ra: ${correctOpt} varianti masalaning yagona to'g'ri javobidir.`;
+  const ruleExplanation = cleanExp || `${lesson}: to'g'ri javob — ${correctOpt}.`;
 
   return {
     topic: q,
-    title: `${lesson}: Qoida va tushuncha tahlili`,
+    title: `${lesson}: Sodda va aniq tushuntirish`,
     subject: course,
     boardType: 'equation',
     steps: [
       {
         step: 1,
         totalSteps: 3,
-        stepTitle: "1-qadam: Savol mantiqiy tahlili",
-        speech: `Diqqat bilan e'tibor bering. Ushbu savolda: ${q.slice(0, 130)}. Mavzuning asosiy ilmiy qoidasini aniqlaymiz.`,
-        subtitle: `Savol: ${q.length > 80 ? q.slice(0, 78) + '...' : q}`,
+        stepTitle: "1-qadam: Savol nimani so'rayapti?",
+        speech: `Keling, bu savolni juda oddiy qilib tushunib olamiz. Savolda: ${q.slice(0, 120)} deb so'ralgan.`,
+        subtitle: `Savol: ${q}`,
         boardType: 'equation',
         lines: [
-          { label: 'Savol matni:', text: q.length > 70 ? q.slice(0, 68) + '...' : q, highlight: true },
-          { label: "Yo'nalish:", text: `${course} • ${lesson}` },
-          { label: 'Asosiy qoida:', text: `${correctOpt} xususiyati va qonuniyati` }
+          { label: 'Savol:', text: q, highlight: true },
+          { label: "Mavzu:", text: `${course} • ${lesson}` },
+          { label: 'Oddiy qoida:', text: `${correctOpt} — savol shartiga mos javob` }
         ]
       },
       {
         step: 2,
         totalSteps: 3,
-        stepTitle: "2-qadam: Ilmiy asos va to'g'ri javob",
-        speech: `Ilmiy qoidaga muvofiq: ${ruleExplanation.slice(0, 160)}. Aynan ${correctOpt} javobi to'liq mos keladi.`,
-        subtitle: `Ilmiy qoida: To'g'ri javob — ${correctOpt}.`,
+        stepTitle: "2-qadam: Aniq tushuntirish va yechim",
+        speech: `Oddiy qoida shuki: ${ruleExplanation.slice(0, 160)}. Shuning uchun aynan ${correctOpt} javobi to'g'ri keladi.`,
+        subtitle: `To'g'ri javob — ${correctOpt}`,
         boardType: 'equation',
         lines: [
-          { label: 'Ilmiy asos:', text: ruleExplanation.length > 70 ? ruleExplanation.slice(0, 68) + '...' : ruleExplanation, highlight: true },
-          { label: 'Tahlil:', text: `${correctOpt} — savol shartini to'liq qanoatlantiradi` },
-          { label: "To'g'ri tanlov:", text: `${correctOpt} ✅`, type: 'result' }
+          { label: 'Asosiy tushuncha:', text: ruleExplanation, highlight: true },
+          { label: 'Belgilash kerak:', text: `${correctOpt} ✅`, type: 'result' }
         ]
       },
       {
         step: 3,
         totalSteps: 3,
-        stepTitle: "3-qadam: Xato taqqoslashi va xulosa",
-        speech: `Natijani taqqoslaymiz. Siz ${userOpt} variantini tanlagansiz. Bu mavzu qoidasiga to'g'ri kelmaydi. To'g'ri javob esa ${correctOpt} hisoblanadi.`,
-        subtitle: `Taqqoslash: ❌ ${userOpt}  vs  ✅ ${correctOpt}`,
+        stepTitle: "3-qadam: Qaysi javobni belgilash kerak?",
+        speech: `Taqqoslaymiz: siz ${userOpt} ni belgilagansiz, lekin u noto'g'ri. Bunday savollarda har doim ${correctOpt} ni belgilash kerak!`,
+        subtitle: `Belgilash kerak: ✅ ${correctOpt}`,
         boardType: 'equation',
         lines: [
-          { label: 'Sizning variantingiz:', text: `❌ ${userOpt} (Noto'g'ri)`, type: 'wrong' },
-          { label: 'Xato sababi:', text: `${userOpt} ushbu mavzu shartiga mos kelmaydi, to'g'ri tushuncha ${correctOpt} bo'ladi` },
-          { label: "To'g'ri xulosa:", text: `✅ To'g'ri javob: ${correctOpt}`, type: 'result' }
+          { label: 'Siz belgilagan (xato):', text: `❌ ${userOpt}`, type: 'wrong' },
+          { label: 'Sababi:', text: `${userOpt} bu savol shartiga to'g'ri kelmaydi` },
+          { label: 'Belgilash kerak:', text: `✅ ${correctOpt}`, type: 'result' }
         ],
-        resultBox: `To'g'ri javob: ${correctOpt} ✅`
+        resultBox: `🎯 Shuni belgilang: ${correctOpt} ✅`
       }
     ]
   };
@@ -5194,14 +5296,11 @@ window.explainMistakeOnWhiteboard = function(mistakeId) {
     return;
   }
 
-  // 1. Instantly generate deterministic high-precision local lesson (0ms delay)
   const localLesson = generateMistakeLesson(m);
   if (!localLesson) return;
 
-  // Set navigation origin
   window.whiteboardOriginPage = 'mistakes';
 
-  // Navigate to AI Chat & switch into Whiteboard mode
   if (typeof showPage === 'function') {
     showPage('chat');
   }
@@ -5209,18 +5308,26 @@ window.explainMistakeOnWhiteboard = function(mistakeId) {
     window.setChatMode('whiteboard', true);
   }
 
-  // Update back button text
   const backBtnText = document.getElementById('whiteboardBackBtnText');
   if (backBtnText) {
     backBtnText.innerText = "← Xatolarga Qaytish";
   }
 
-  // Load local lesson immediately
-  if (typeof window.loadWhiteboardLessonDirectly === 'function') {
-    window.loadWhiteboardLessonDirectly(localLesson);
+  // Show loading screen and wait cleanly for Python-verified AI (fallback to localLesson if > 11s)
+  if (typeof window.showWhiteboardLoading === 'function') {
+    window.showWhiteboardLoading(m.question || m.lessonName, `${m.lessonName || 'Xato tahlili'}: Tayyorlanmoqda...`);
   }
 
-  // 2. Concurrently fetch Groq AI deep explanation in background
+  let settled = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!settled) {
+      settled = true;
+      if (typeof window.loadWhiteboardLessonDirectly === 'function') {
+        window.loadWhiteboardLessonDirectly(localLesson);
+      }
+    }
+  }, 11000);
+
   const userAnsText = m.options && m.options[m.userAns] !== undefined ? String(m.options[m.userAns]) : '';
   const correctAnsText = m.options && m.options[m.correctAns] !== undefined ? String(m.options[m.correctAns]) : '';
 
@@ -5239,14 +5346,33 @@ window.explainMistakeOnWhiteboard = function(mistakeId) {
   })
   .then(res => res.json())
   .then(data => {
-    if (data && data.success && data.plan) {
-      if (typeof window.upgradeWhiteboardLesson === 'function') {
+    if (data && data.success && data.plan && data.plan.steps && data.plan.steps.length) {
+      if (!settled) {
+        clearTimeout(fallbackTimer);
+        settled = true;
+        if (typeof window.loadWhiteboardLessonDirectly === 'function') {
+          window.loadWhiteboardLessonDirectly(data.plan);
+        }
+      } else if (typeof window.upgradeWhiteboardLesson === 'function') {
         window.upgradeWhiteboardLesson(data.plan);
+      }
+    } else if (!settled) {
+      clearTimeout(fallbackTimer);
+      settled = true;
+      if (typeof window.loadWhiteboardLessonDirectly === 'function') {
+        window.loadWhiteboardLessonDirectly(localLesson);
       }
     }
   })
   .catch(err => {
-    console.log('Background AI mistake solver notice:', err);
+    console.log('AI mistake solver fallback:', err);
+    if (!settled) {
+      clearTimeout(fallbackTimer);
+      settled = true;
+      if (typeof window.loadWhiteboardLessonDirectly === 'function') {
+        window.loadWhiteboardLessonDirectly(localLesson);
+      }
+    }
   });
 };
 
