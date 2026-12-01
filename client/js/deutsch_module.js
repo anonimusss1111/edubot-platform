@@ -74,6 +74,12 @@ function stopDeutschSpeech() {
   if (typeof window !== 'undefined' && window.stopWhiteboardSpeech) {
     try { window.stopWhiteboardSpeech(); } catch (e) {}
   }
+  if (typeof stopTelcAudio === 'function') {
+    try { stopTelcAudio(); } catch (e) {}
+  }
+  if (typeof stopTelcMic === 'function') {
+    try { stopTelcMic(true); } catch (e) {}
+  }
   if (currentDeAudioEl) {
     try {
       currentDeAudioEl.pause();
@@ -93,18 +99,32 @@ function speakGermanWord(word, isSlow = false) {
   }
   const clean = String(word).replace(/[«»"'`#*]/g, '').trim();
   if (!clean) return;
-  const r = isSlow ? '-25%' : '+0%';
-  const url = `/api/ai/tts?text=${encodeURIComponent(clean)}&voice=de-DE-KatjaNeural&rate=${encodeURIComponent(r)}`;
-  const audio = new Audio(url);
-  currentDeAudioEl = audio;
-  audio.play().catch(() => {
-    if (window.speechSynthesis) {
-      const utt = new SpeechSynthesisUtterance(clean);
-      utt.lang = 'de-DE';
-      if (isSlow) utt.rate = 0.75;
-      window.speechSynthesis.speak(utt);
-    }
-  });
+  const r = isSlow ? '-25%' : '-8%';
+  const voice = /\[\[DE\]\]/i.test(clean) ? 'uz-UZ-MadinaNeural' : 'de-DE-KatjaNeural';
+  fetch('/api/ai/tts?v=5', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: clean, voice, rate: r })
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error('TTS HTTP ' + res.status);
+      return res.blob();
+    })
+    .then((blob) => {
+      const objUrl = URL.createObjectURL(blob);
+      const audio = new Audio(objUrl);
+      currentDeAudioEl = audio;
+      audio.onended = () => { try { URL.revokeObjectURL(objUrl); } catch (e) {} };
+      audio.play().catch(() => {});
+    })
+    .catch(() => {
+      if (window.speechSynthesis) {
+        const utt = new SpeechSynthesisUtterance(clean.replace(/\[\[\/?DE\]\]/g, ''));
+        utt.lang = 'de-DE';
+        if (isSlow) utt.rate = 0.75;
+        window.speechSynthesis.speak(utt);
+      }
+    });
 }
 
 // ===== 1. HUB (A1–B2 + SAQLANGAN SO'ZLAR) =====
@@ -176,6 +196,26 @@ function renderDeutschHub(container) {
         <button onclick="document.getElementById('deutschSavedWordsBox').style.display='none'" style="background:none;border:none;font-weight:800;cursor:pointer;">✕</button>
       </div>
       <div id="deutschSavedWordsList"></div>
+    </div>
+
+    <div class="telc-hub-hero">
+      <div style="flex:1;min-width:240px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
+          <span class="deutsch-pro-badge" style="background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;">🇩🇪 REAL OVOZLI AI CHAT</span>
+          <span class="deutsch-pro-badge" style="background:#dcfce7;color:#047857;border:1px solid #86efac;">🏆 telc A1 • A2 • B1 • B2</span>
+        </div>
+        <h2 style="margin:0 0 4px;font-size:1.12rem;font-weight:950;color:#0f172a;">🎙️ Sprechen & Jonli Nemischa AI Suhbatdoshi</h2>
+        <div style="font-size:0.82rem;color:#334155;line-height:1.45;">
+          Frau Katja va Herr Conrad bilan jonli ovozda nemischa gaplashing: rasmiy <strong>telc Teil 1 / 2 / 3</strong>, jonli grammatik tekshiruv, Redemittel yordam va 25 ballik tizimli baholash!
+        </div>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1 telc</button>
+        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2 telc</button>
+        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1 telc</button>
+        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:9px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2 telc</button>
+        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab" style="background:#ffffff;border-color:#93c5fd;color:#1d4ed8;">💬 Erkin Suhbat</button>
+      </div>
     </div>
 
     <div class="deutsch-pro-lvl-grid">
@@ -274,8 +314,11 @@ function renderDeutschTopics(level) {
   const doneCnt = topics.filter((t) => dp[`${curDeutschLevel}_${t.id}`] && dp[`${curDeutschLevel}_${t.id}`].passed).length;
 
   det.innerHTML = `
-    <div style="margin-bottom:14px;">
+    <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
       <button class="daxshat-back-btn" onclick="renderDeutschHub(document.getElementById('courseDetail'))">← Darajalar ro'yxati</button>
+      <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;box-shadow:0 4px 12px rgba(2,132,199,0.22);">
+        🎙️ ${curDeutschLevel} telc Sprechen & Jonli Chat →
+      </button>
     </div>
 
     <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
@@ -569,19 +612,25 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
       <div class="deutsch-paper-ex-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <div>
-            <h3 style="margin:0;font-size:1rem;font-weight:900;">🗣️ Dialog: ${escDe(dialog.titleUz)}</h3>
+            <h3 style="margin:0;font-size:1rem;font-weight:900;">🗣️ Jonli Dialog: ${escDe(dialog.titleUz)}</h3>
             <div style="font-size:0.8rem;color:#475569;">${escDe(dialog.taskUz)}</div>
           </div>
-          <button class="deutsch-tts-mini slow" onclick="speakCurrentDialogLast(true)">🐢 Sekin eshitish</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button class="deutsch-tts-mini" onclick="speakCurrentDialogLast(false)">🔊 1.0x</button>
+            <button class="deutsch-tts-mini slow" onclick="speakCurrentDialogLast(true)">🐢 0.75x</button>
+            <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" style="padding:5px 11px;border:none;border-radius:8px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">
+              🏆 ${curDeutschLevel} telc Sprechen Studio →
+            </button>
+          </div>
         </div>
 
         <div id="deutschDialogChatLog" style="max-height:310px;overflow-y:auto;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;"></div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input id="deutschDialogInput" type="text" placeholder="Nemis tilida javob yozing..."
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button onclick="startGermanMicForDialog()" title="Nemischa gapiring" style="padding:9px 13px;border:none;border-radius:10px;background:linear-gradient(135deg,#ef4444,#e11d48);color:#fff;cursor:pointer;font-weight:900;font-size:0.84rem;">🎙️ Gapiring</button>
+          <input id="deutschDialogInput" type="text" placeholder="Nemis tilida gapiring yoki yozing..."
                  onkeydown="if(event.key==='Enter') sendDeutschDialogReply()"
                  style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #94a3b8;border-radius:10px;font-size:0.9rem;color:#0f172a;outline:none;" />
-          <button onclick="startGermanMicForDialog()" title="Mikrofon" style="padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;cursor:pointer;font-weight:800;">🎙️</button>
           <button onclick="sendDeutschDialogReply()" style="padding:9px 16px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">Yuborish →</button>
           ${dialog.sampleDe ? `<button class="deutsch-pro-tab" onclick="fillDialogSample()">Namuna</button>` : ''}
         </div>
@@ -775,18 +824,6 @@ function showWritingSample() {
   if (wp && wp.sampleDe && inp) inp.value = wp.sampleDe;
 }
 
-async function callTopicAiHelper(systemPrompt, userPrompt) {
-  const token = localStorage.getItem('edubot_token') || '';
-  const res = await fetch('/api/ai/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': token ? `Bearer ${token}` : '' },
-    body: JSON.stringify({ messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] })
-  });
-  if (!res.ok) throw new Error('Server xatoligi');
-  const data = await res.json();
-  return data.reply || data.response || data.message || '';
-}
-
 async function checkDeutschWriting() {
   const topic = getCurrentDeutschTopic();
   const inp = document.getElementById('deutschWriteInput');
@@ -801,13 +838,37 @@ async function checkDeutschWriting() {
   fb.textContent = '⏳ Tekshirilmoqda...';
 
   const wp = (topic.exercises && topic.exercises.writingPrompt) || {};
-  const sys = `Sen S. Saidov darsligi bo'yicha o'qituvchisan. FAQAT «${topic.title} (${topic.titleUz})» mavzusi qoidasi bo'yicha o'quvchi gapini tekshir (boshqa mavzularga o'tma!). Topshiriq: «${wp.uz || ''}». O'zbek tilida qisqa (2-3 gap): ✅/❌ va to'g'ri namunani yoz.`;
   try {
-    const reply = await callTopicAiHelper(sys, txt);
-    const bad = /xato|noto'g'ri|❌/i.test(reply) && !/✅\s*to'g'ri/i.test(reply);
+    const res = await fetch('/api/ai/deutsch-sprechen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: curDeutschLevel,
+        mode: 'writing_check',
+        partName: topic.title,
+        scenario: {
+          title: `${topic.title} (${topic.titleUz})`,
+          situationDe: wp.uz || topic.titleUz,
+          points: [topic.title]
+        },
+        userMessage: txt
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Server xatosi');
+    const c = data.correction || {};
+    const bad = Boolean(c.hasError);
     fb.style.background = bad ? '#fef2f2' : '#ecfdf5';
     fb.style.color = bad ? '#b91c1c' : '#047857';
-    fb.innerHTML = escDe(reply).replace(/\n/g, '<br/>');
+    const htmlParts = [];
+    if (bad && c.correctedDe) {
+      htmlParts.push(`<strong>🛠️ To'g'ri shakli:</strong> «${escDe(c.correctedDe)}» <button class="deutsch-tts-mini" onclick="speakGermanWord('${escDe(c.correctedDe).replace(/'/g, "\\'")}', false)">🔊</button>`);
+    } else {
+      htmlParts.push(`<strong>✅ Ajoyib!</strong> <button class="deutsch-tts-mini" onclick="speakGermanWord('${escDe(txt).replace(/'/g, "\\'")}', false)">🔊</button>`);
+    }
+    if (c.explanationUz) htmlParts.push(`<div>${escDe(c.explanationUz)}</div>`);
+    if (c.ruleTipUz) htmlParts.push(`<div style="opacity:0.85;">💡 ${escDe(c.ruleTipUz)}</div>`);
+    fb.innerHTML = htmlParts.join('');
   } catch (e) {
     fb.style.background = '#fef2f2';
     fb.style.color = '#b91c1c';
@@ -842,24 +903,33 @@ function selectInlineQuizAnswer(qIdx, selectedOpt, correctAns) {
 function renderDeutschDialogLog() {
   const logEl = document.getElementById('deutschDialogChatLog');
   if (!logEl) return;
-  logEl.innerHTML = curDialogHistory.map((m) => {
+  logEl.innerHTML = curDialogHistory.map((m, idx) => {
     const safe = escDe(m.text).replace(/'/g, "\\'");
     if (m.role === 'ai') {
       return `
         <div class="deutsch-dialog-bubble ai">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
-            <strong style="color:#1d4ed8;">👩‍🏫 Frau Schmidt:</strong>
+            <strong style="color:#1d4ed8;">👩‍🏫 Frau Katja (Deutsch AI):</strong>
             <div style="display:flex;gap:4px;">
-              <button class="deutsch-tts-mini" onclick="speakGermanWord('${safe}', false)">🔊</button>
-              <button class="deutsch-tts-mini slow" onclick="speakGermanWord('${safe}', true)">🐢</button>
+              <button class="deutsch-tts-mini" onclick="speakGermanWord('${safe}', false)">🔊 1.0x</button>
+              <button class="deutsch-tts-mini slow" onclick="speakGermanWord('${safe}', true)">🐢 0.75x</button>
             </div>
           </div>
           <div style="font-weight:700;">${escDe(m.text)}</div>
-          ${m.uz ? `<div style="font-size:0.77rem;color:#475569;margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:3px;">💬 ${escDe(m.uz)}</div>` : ''}
+          ${m.uz ? `<div style="font-size:0.77rem;color:#475569;margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:3px;">🇺🇿 ${escDe(m.uz)}</div>` : ''}
         </div>
       `;
     }
-    return `<div class="deutsch-dialog-bubble user"><strong>Siz:</strong> ${escDe(m.text)}</div>`;
+    let corrHtml = '';
+    if (m.correction) {
+      const c = m.correction;
+      if (c.hasError && c.correctedDe) {
+        corrHtml = `<div class="telc-correction bad" style="margin-top:5px;"><strong>🛠️ To'g'risi: «${escDe(c.correctedDe)}»</strong><br/>${escDe(c.explanationUz || '')}</div>`;
+      } else if (c.explanationUz) {
+        corrHtml = `<div class="telc-correction ok" style="margin-top:5px;">✅ ${escDe(c.explanationUz)}</div>`;
+      }
+    }
+    return `<div class="deutsch-dialog-bubble user" data-msg="${idx}"><strong>Siz:</strong> ${escDe(m.text)}${corrHtml}</div>`;
   }).join('');
   logEl.scrollTop = logEl.scrollHeight;
 }
@@ -873,7 +943,10 @@ function fillDialogSample() {
   const topic = getCurrentDeutschTopic();
   const s = topic && topic.exercises && topic.exercises.dialog && topic.exercises.dialog.sampleDe;
   const inp = document.getElementById('deutschDialogInput');
-  if (s && inp) inp.value = s;
+  if (s && inp) {
+    inp.value = s;
+    speakGermanWord(s, false);
+  }
 }
 
 function startGermanMicForDialog() {
@@ -887,7 +960,10 @@ function startGermanMicForDialog() {
   recog.onresult = (e) => {
     const txt = e.results[0][0].transcript;
     const inp = document.getElementById('deutschDialogInput');
-    if (inp) inp.value = txt;
+    if (inp) {
+      inp.value = txt;
+      sendDeutschDialogReply();
+    }
   };
   recog.start();
 }
@@ -899,16 +975,38 @@ async function sendDeutschDialogReply() {
   const userText = (inp.value || '').trim();
   if (!userText) return;
   inp.value = '';
-  curDialogHistory.push({ role: 'user', text: userText });
+  const userObj = { role: 'user', text: userText, correction: null };
+  curDialogHistory.push(userObj);
   renderDeutschDialogLog();
 
-  const sys = `Sen «Frau Schmidt» — S. Saidov darsligi bo'yicha nemis tili dialog o'qituvchisisisan. Hozirgi mavzu FAQAT: «${topic.title} (${topic.titleUz})». Javobni AYNAN shunday formatda ber:\nDE: <1 ta tabiiy nemischa gap>\nUZ: <O'zbek tilida xato tahlili va qisqa maslahat>`;
   try {
-    const reply = await callTopicAiHelper(sys, userText);
-    const deM = reply.match(/DE:\s*([^\n]+)/i);
-    const uzM = reply.match(/UZ:\s*([\s\S]+)/i);
-    const deLine = deM ? deM[1].trim() : reply.split('\n')[0];
-    const uzLine = uzM ? uzM[1].trim() : '';
+    const dialog = (topic.exercises && topic.exercises.dialog) || {};
+    const res = await fetch('/api/ai/deutsch-sprechen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: curDeutschLevel,
+        mode: 'topic_dialog',
+        partName: `${topic.title} (S. Saidov)`,
+        scenario: {
+          title: topic.title,
+          situationDe: dialog.taskUz || `Üben Sie das Thema «${topic.title}».`,
+          points: [topic.title, topic.titleUz]
+        },
+        voiceName: 'Katja',
+        history: curDialogHistory.slice(-8).map((m) => ({
+          role: m.role === 'ai' ? 'assistant' : 'user',
+          text: m.text
+        })),
+        userMessage: userText,
+        action: 'reply'
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Server xatosi');
+    userObj.correction = data.correction || null;
+    const deLine = data.replyDe || 'Sehr gut! Kannst du noch einen Satz sagen?';
+    const uzLine = data.replyUz || '';
     curDialogHistory.push({ role: 'ai', text: deLine, uz: uzLine });
     renderDeutschDialogLog();
     speakGermanWord(deLine, false);

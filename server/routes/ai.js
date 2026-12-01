@@ -68,7 +68,7 @@ async function consumeAIUsage(userId, kind) {
 // Reusable HTTPS agent for keep-alive connections (avoid TCP handshake per request)
 const keepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 10, timeout: 10000 });
 
-async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferredModel = null, jsonMode = false, reasoningEffort = 'medium') {
+async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferredModel = null, jsonMode = false, reasoningEffort = 'medium', schemaCheck = 'whiteboard') {
   const apiKey = process.env.GROQ_API_KEY || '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';
   const candidateModels = preferredModel
     ? [...new Set([preferredModel, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'])]
@@ -111,15 +111,17 @@ async function callGroq(messages, maxTokens = 1400, temperature = 0.4, preferred
                 const e = jsonText.lastIndexOf('}') + 1;
                 if (s === -1 || e <= s) return reject(new Error('AI yaroqli JSON qaytarmadi'));
                 const parsed = JSON.parse(jsonText.slice(s, e));
-                if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) {
-                  return reject(new Error('AI yetarli qadam qaytarmadi'));
-                }
-                const badPlaceholder = parsed.steps.some(st => {
-                  const sp = String(st.speech || '').trim().toLowerCase();
-                  return !sp || sp.length < 20 || /^o'zbek tilida/.test(sp) || sp === 'davomi' || sp === 'qisqa izoh';
-                });
-                if (badPlaceholder) {
-                  return reject(new Error('AI shablon matn qaytardi'));
+                if (schemaCheck === 'whiteboard') {
+                  if (!Array.isArray(parsed.steps) || parsed.steps.length < 3) {
+                    return reject(new Error('AI yetarli qadam qaytarmadi'));
+                  }
+                  const badPlaceholder = parsed.steps.some(st => {
+                    const sp = String(st.speech || '').trim().toLowerCase();
+                    return !sp || sp.length < 20 || /^o'zbek tilida/.test(sp) || sp === 'davomi' || sp === 'qisqa izoh';
+                  });
+                  if (badPlaceholder) {
+                    return reject(new Error('AI shablon matn qaytardi'));
+                  }
                 }
               }
               resolve(content);
@@ -169,6 +171,148 @@ Qoidalar:
     const reply = sanitizeAiResponse(rawReply);
     res.json({ reply });
   } catch(err) { res.status(500).json({ message: 'AI xato: ' + err.message }); }
+});
+
+// ===== REAL INTERACTIVE GERMAN VOICE CHAT & TELC (A1–B2) SPRECHEN EXAMINER =====
+router.post('/deutsch-sprechen', async (req, res) => {
+  try {
+    const {
+      level = 'A1',
+      mode = 'telc',
+      partName = '',
+      scenario = {},
+      voiceName = 'Katja',
+      history = [],
+      userMessage = '',
+      action = 'reply'
+    } = req.body || {};
+
+    const lvl = ['A1', 'A2', 'B1', 'B2'].includes(String(level).toUpperCase())
+      ? String(level).toUpperCase()
+      : 'A1';
+
+    const levelRules = {
+      A1: `DARAJA A1 (Start Deutsch 1): Faqat qisqa, sodda, tushunarli nemischa gaplar yoz (Präsens, oddiy W-Fragen, Ja/Nein-Fragen, «möchten / können / haben / sein»). Har javobda 1–2 ta aniq gap va bitta oson savol ber!`,
+      A2: `DARAJA A2 (Start Deutsch 2): Kundalik sodda va bog'langan gaplar ishlat (Perfekt o'tgan zamon, «weil / denn / aber / oder», modal fe'llar, «lieber»). Hamkordek tabiiy savol berib suhbatni davom ettir!`,
+      B1: `DARAJA B1 (Zertifikat Deutsch): Tabiiy B1 suhbat tili («weil, obwohl, dass, wenn», takliflar «Ich schlage vor... / Was hältst du davon...», tajriba va fikr). O'quvchini fikr bildirishga va murosa topishga unda!`,
+      B2: `DARAJA B2 (telc Deutsch B2): Yuqori, tabiiy va diplomatik nemis tili (Konjunktiv II «würde / hätte / wäre / könnte», «einerseits ... andererseits», «meines Erachtens», Passiv). Chuqur qo'shimcha savol va qarama-qarshi argument ber!`
+    };
+
+    const points = Array.isArray(scenario.points) ? scenario.points : [];
+    const pointsText = points.length
+      ? points.map((p, idx) => `${idx}: ${p}`).join('\n')
+      : 'Freies Gespräch im gewählten Thema';
+
+    const personaName = voiceName === 'Conrad' ? 'Herr Conrad' : 'Frau Katja';
+    const partnerRole = scenario.partnerRole || (lvl === 'A1' || lvl === 'A2' ? 'telc Prüfer/in' : 'telc Prüfungspartner/in');
+    const isEval = action === 'evaluate' || userMessage === '__EVALUATE__';
+    const isStart = action === 'start' || userMessage === '__START__';
+
+    const sysPrompt = `Du bist ${personaName} (${partnerRole}) in einer echten mündlichen Deutschprüfung bzw. Konversation (${lvl} — ${partName || mode}).
+SZENARIO: "${scenario.title || 'Freies Gespräch'}"
+AUFGABE (DE): ${scenario.situationDe || 'Führen Sie ein natürliches deutsches Gespräch.'}
+LEITPUNKTE / STICHPUNKTE (Indizes):
+${pointsText}
+
+${levelRules[lvl]}
+
+STRIKTE REGELN:
+1. "replyDe": Yoziladigan BARCHA gaplar FAQAT mukammal, jonli va tabiiy NEMIS TILIDA bo'lsin (markdown, *, ** yo'q!). O'quvchining oxirgi gapiga tabiiy javob ber, keyin esa keyingi ochilmagan Stichpunkt yoki suhbat oqimi bo'yicha aniq 1 ta savol/taklif ber (jami 1–3 ta qisqa gap).
+2. "replyUz": "replyDe" ning aniq va ravon o'zbekcha tarjimasi.
+3. "correction": O'quvchining oxirgi nemischa gapini xuddi S. Saidov grammatika ustozidek tekshir:
+   - Agar gap to'g'ri yoki juda kichik stilistik nyuans bo'lsa: "hasError": false, "correctedDe": "", "explanationUz": "Ajoyib! Grammatika va so'z tartibi to'g'ri.", "ruleTipUz": "<1 ta foydali qo'shimcha maslahat>"
+   - Agar V2 fe'l o'rni, artikl (der/die/das/den/dem), kelishik, Perfekt yoki fe'l tuslanishida xato bo'lsa: "hasError": true, "correctedDe": "<to'g'rilangan to'liq nemischa gap>", "explanationUz": "<o'zbek tilida juda sodda va aniq tushuntirish: nima uchun xato va qanday to'g'ri>", "ruleTipUz": "<qisqa oltin qoida>".
+4. "coveredPointIndices": Shu paytgacha suhbatda qamrab olingan Leitpunkt indekslari massivi (0 dan ${Math.max(0, points.length - 1)} gacha butun sonlar).
+5. "suggestedReplies": Ayni shu navbatda o'quvchi ishlata oladigan 2 ta zo'r va qisqa ${lvl} darajadagi tayyor nemischa javob/Redemittel varianti: [{"de":"...","uz":"..."},{"de":"...","uz":"..."}].
+6. "telcScore": Rasmiy telc mezonlari asosida joriy baho (har mezon 0..5 butun yoki 0.5 son):
+   - taskFulfillment (Aufgabenbewältigung 0-5)
+   - fluency (Flüssigkeit 0-5)
+   - vocabulary (Wortschatz 0-5)
+   - grammar (Formale Richtigkeit 0-5)
+   - interaction (Interaktion / Aussprache-Kontext 0-5)
+   - totalPct (0..100 butun son)
+   - estimatedLevel ("A1" | "A2" | "B1" | "B2")
+   - verdictUz (${isEval
+      ? 'Batafsil yakuniy telc xulosasi o‘zbek tilida (4-5 gap): kuchli tomonlar, eng muhim 2 ta xato va imtihonda ballni oshirish bo‘yicha aniq reja!'
+      : '1 ta qisqa dalda va keyingi qadam maslahati o‘zbek tilida'}).
+
+Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
+
+    const safeHistory = Array.isArray(history)
+      ? history
+          .filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.text)
+          .slice(-10)
+          .map(m => ({ role: m.role, content: String(m.text) }))
+      : [];
+
+    let turnPrompt = String(userMessage || '').trim();
+    if (isStart) {
+      turnPrompt = `Bitte beginnen Sie jetzt das Gespräch für "${scenario.title || mode}" auf Niveau ${lvl}. Begrüßen Sie den Teilnehmer freundlich und stellen Sie die erste klare Frage.`;
+    } else if (isEval) {
+      turnPrompt = `Bitte beenden Sie das Prüfungsgespräch jetzt höflich auf Deutsch ("replyDe": Danke, das war das Gespräch!) und geben Sie in "telcScore" eine strenge, faire und ausführliche offizielle telc ${lvl} Abschlussbewertung basierend auf allen bisherigen Antworten des Teilnehmers.`;
+    }
+
+    const msgs = [
+      { role: 'system', content: sysPrompt },
+      ...safeHistory,
+      { role: 'user', content: turnPrompt }
+    ];
+
+    const raw = await callGroq(msgs, 1100, isEval ? 0.3 : 0.45, 'openai/gpt-oss-120b', true, 'medium', 'json_object');
+    const cleanedJson = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    const s = cleanedJson.indexOf('{');
+    const e = cleanedJson.lastIndexOf('}') + 1;
+    if (s === -1 || e <= s) throw new Error('AI JSON qaytarmadi');
+    const parsed = JSON.parse(cleanedJson.slice(s, e));
+
+    const clamp5 = (n) => Math.max(0, Math.min(5, Number.isFinite(Number(n)) ? Number(n) : 3.5));
+    const ts = parsed.telcScore || {};
+    const taskFulfillment = clamp5(ts.taskFulfillment);
+    const fluency = clamp5(ts.fluency);
+    const vocabulary = clamp5(ts.vocabulary);
+    const grammar = clamp5(ts.grammar);
+    const interaction = clamp5(ts.interaction);
+    const computedPct = Math.round(((taskFulfillment + fluency + vocabulary + grammar + interaction) / 25) * 100);
+
+    const corr = parsed.correction && typeof parsed.correction === 'object' ? parsed.correction : {};
+    const hints = Array.isArray(parsed.suggestedReplies)
+      ? parsed.suggestedReplies.slice(0, 3).map(h => ({
+          de: sanitizeAiResponse(h && h.de ? h.de : ''),
+          uz: sanitizeAiResponse(h && h.uz ? h.uz : '')
+        })).filter(h => h.de)
+      : [];
+
+    res.json({
+      success: true,
+      replyDe: sanitizeAiResponse(parsed.replyDe || 'Sehr gut! Erzählen Sie bitte weiter.'),
+      replyUz: sanitizeAiResponse(parsed.replyUz || ''),
+      correction: isStart || isEval
+        ? { hasError: false, correctedDe: '', explanationUz: '', ruleTipUz: '' }
+        : {
+            hasError: Boolean(corr.hasError),
+            correctedDe: sanitizeAiResponse(corr.correctedDe || ''),
+            explanationUz: sanitizeAiResponse(corr.explanationUz || ''),
+            ruleTipUz: sanitizeAiResponse(corr.ruleTipUz || '')
+          },
+      coveredPointIndices: Array.isArray(parsed.coveredPointIndices)
+        ? parsed.coveredPointIndices.map(Number).filter(n => Number.isInteger(n) && n >= 0)
+        : [],
+      suggestedReplies: hints,
+      telcScore: {
+        taskFulfillment,
+        fluency,
+        vocabulary,
+        grammar,
+        interaction,
+        totalPct: Number.isFinite(Number(ts.totalPct)) ? Math.max(0, Math.min(100, Math.round(Number(ts.totalPct)))) : computedPct,
+        estimatedLevel: ['A1', 'A2', 'B1', 'B2'].includes(ts.estimatedLevel) ? ts.estimatedLevel : lvl,
+        verdictUz: sanitizeAiResponse(ts.verdictUz || '')
+      }
+    });
+  } catch (err) {
+    console.warn('[Deutsch Sprechen Error]', err.message);
+    res.status(500).json({ message: 'Nemis AI Sprechen xatosi: ' + err.message });
+  }
 });
 
 router.post('/explain', auth, async (req, res) => {
