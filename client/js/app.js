@@ -4391,10 +4391,10 @@ async function toggleVoice() {
         chatAudioChunks = [];
         try { chatMediaStream && chatMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
         chatMediaStream = null;
-        if (blob.size < 800) { if (stEl) stEl.textContent = ''; return; }
+        if (blob.size < 1400) { if (stEl) stEl.textContent = ''; return; }
         if (stEl) stEl.textContent = '✨ Matnga o‘girilmoqda...';
         try {
-          const langParam = currentLang === 'en' ? 'en' : 'de';
+          const langParam = currentLang === 'en' ? 'en' : currentLang === 'de' ? 'de' : 'auto';
           const res = await fetch(`/api/ai/deutsch-transcribe?lang=${langParam}`, {
             method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob
           });

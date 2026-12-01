@@ -463,11 +463,10 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
       : 'webm';
 
     const apiKey = process.env.GROQ_API_KEY || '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';
-    const sttLang = String(req.query.lang || 'de').toLowerCase() === 'en' ? 'en' : 'de';
-    const defaultPrompt = sttLang === 'en'
-      ? 'English & IELTS Speaking practice A1 A2 B1 B2. Hello, my name is Akmal and I live in Uzbekistan.'
-      : 'telc Deutsch Prüfung A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.';
-    const promptHint = String(req.query.prompt || defaultPrompt).slice(0, 180);
+    const rawLang = String(req.query.lang || 'de').toLowerCase();
+    const sttLang = (rawLang === 'en' || rawLang === 'de') ? rawLang : 'auto';
+    // Omit misleading preset prompts so Whisper writes strictly what the speaker actually said
+    const promptHint = String(req.query.literalHint || '').slice(0, 120);
 
     const transcribeWithModel = (modelName) => new Promise((resolve, reject) => {
       const boundary = '----EduBotWhisper' + Date.now() + Math.random().toString(16).slice(2);
@@ -475,10 +474,16 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
         `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.${ext}"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
         'utf8'
       );
+      const langPart = sttLang !== 'auto'
+        ? `\r\n--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n${sttLang}`
+        : '';
+      const promptPart = promptHint
+        ? `\r\n--${boundary}\r\nContent-Disposition: form-data; name="prompt"\r\n\r\n${promptHint}`
+        : '';
       const tail = Buffer.from(
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n${modelName}` +
-        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n${sttLang}` +
-        `\r\n--${boundary}\r\nContent-Disposition: form-data; name="prompt"\r\n\r\n${promptHint}` +
+        langPart +
+        promptPart +
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="temperature"\r\n\r\n0` +
         `\r\n--${boundary}\r\nContent-Disposition: form-data; name="response_format"\r\n\r\nverbose_json` +
         `\r\n--${boundary}--\r\n`,
@@ -530,8 +535,15 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
     const avgNoSpeech = segs.length
       ? segs.reduce((acc, s) => acc + (Number(s.no_speech_prob) || 0), 0) / segs.length
       : 0;
+    const avgLogprob = segs.length
+      ? segs.reduce((acc, s) => acc + (Number(s.avg_logprob) || 0), 0) / segs.length
+      : 0;
+    const maxCompression = segs.length
+      ? Math.max(...segs.map((s) => Number(s.compression_ratio) || 0))
+      : 0;
     const rawText = String((result && result.text) || '').trim();
-    const isPhantom = avgNoSpeech > 0.8 || /^(?:vielen dank\.?|untertitel.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?)$/i.test(rawText);
+    const phantomRegex = /^(?:vielen dank(?:\s+f(?:ü|u)r.*)?\.?|danke\s+sch(?:ö|o)n\.?|untertitel.*|subtitles?.*|amara\.org.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|mbc.*|\[?(?:music|musik|applause|silence)\]?|[♪\s.,!?-]+)$/i;
+    const isPhantom = avgNoSpeech > 0.68 || (segs.length && avgLogprob < -1.35 && avgNoSpeech > 0.45) || maxCompression > 2.6 || phantomRegex.test(rawText);
 
     res.json({
       success: true,

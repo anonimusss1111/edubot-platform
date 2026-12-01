@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261201_arena1">
+  <link rel="stylesheet" href="css/style.css?v=20261201_mobile_fix1">
 </head>
 
 <body>
@@ -520,10 +520,13 @@
             }
             .chat-tab-pill {
               flex: 1;
+              min-width: 0;
               justify-content: center;
               padding: 6px 6px;
-              font-size: 0.76rem;
+              font-size: 0.72rem;
               gap: 4px;
+              overflow: hidden;
+              text-overflow: ellipsis;
             }
             .chat-tab-pill .hot-badge {
               display: none;
@@ -767,7 +770,7 @@
               border-radius: 10px;
             }
             .daxshat-chat-input {
-              font-size: 0.92rem;
+              font-size: 16px;
               padding: 8px 4px;
             }
             .daxshat-send-btn {
@@ -1825,7 +1828,7 @@
               <input class="daxshat-chat-input" id="chatInput" placeholder="Savolingizni yozing yoki 🎤 bosing..." onkeydown="if(event.key==='Enter')sendMsg()">
               <button class="daxshat-send-btn" onclick="sendMsg()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
             </div>
-            <div id="voiceStatus" style="text-align: center; color: #ff3366; font-size: 0.85rem; margin-top: 8px; height: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;"></div>
+            <div id="voiceStatus" style="text-align: center; color: #ff3366; font-size: 0.78rem; margin-top: 5px; min-height: 16px; line-height: 1.3; font-weight: 700;"></div>
           </div>
 
           <!-- 2. Interactive Whiteboard Studio View (xuddi videodagi Lampo kabi) -->
@@ -2362,12 +2365,12 @@
 <script src="js/deutsch_data.js?v=20261201_saidov_pro1"></script>
 <script src="js/deutsch_telc_data.js?v=20261201_theme1"></script>
 <script src="js/english_data.js?v=20261201_arena1"></script>
-<script src="js/deutsch_telc_studio.js?v=20261201_voice_hw1"></script>
+<script src="js/deutsch_telc_studio.js?v=20261201_mobile_fix1"></script>
 <script src="js/deutsch_module.js?v=20261201_pro_lang2"></script>
 <script src="js/english_module.js?v=20261201_pro_lang2"></script>
 <script src="js/arena_module.js?v=20261201_arena1"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261201_voice_hw1"></script>
+<script src="js/app.js?v=20261201_mobile_fix1"></script>
 <script src="js/whiteboard_tutor.js?v=20261201_saidov_pro3"></script>
 
 

@@ -967,38 +967,41 @@ function renderTelcStudioShell() {
     <div class="voice-ai-shell" data-voice-studio="1">
       <div class="voice-ai-topbar">
         <div class="voice-topbar-row1">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button class="daxshat-back-btn" style="padding:6px 12px;font-size:0.78rem;" onclick="backFromVoiceStudio()">${ui.hub}</button>
+          <div class="voice-topbar-brand">
+            <button class="daxshat-back-btn voice-back-compact" onclick="backFromVoiceStudio()">${ui.hub}</button>
             <span class="${isEnStudio() ? 'deutsch-badge-blue' : 'deutsch-badge-green'}">${isEnStudio() ? 'EN • English' : 'DE • Deutsch'}</span>
           </div>
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <select id="telcMicSelect" class="voice-topic-select" style="max-width:190px;padding:5px 8px;font-size:0.74rem;" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
+          <div class="voice-topbar-actions">
             <button onclick="toggleTelcHeadphones()" class="voice-icon-btn ${telcState.headphoneMode ? 'on' : ''}" title="Naushnik (Headphones) rejimi">🎧 ${telcState.headphoneMode ? 'ON' : 'OFF'}</button>
-            <div class="voice-pill-group">
-              <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
-              <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
-            </div>
             <button onclick="toggleTelcUzTranslation()" class="voice-icon-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}">${ui.trFlag}</button>
             <button onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
           </div>
         </div>
 
         <div class="voice-topbar-row2">
-          <div class="voice-pill-group">
+          <div class="voice-pill-group voice-scroll-group">
             ${levels.map((l) => `
               <button onclick="setTelcLevel('${l}')" class="voice-pill ${telcState.level === l ? 'active' : ''}">${l}</button>
             `).join('')}
           </div>
 
-          <div class="voice-pill-group">
+          <div class="voice-pill-group voice-scroll-group">
             ${lvlObj.parts.map((p) => {
               const shortLbl = p.tabLabel || (p.id === 'free' ? ui.freeTab : p.id.replace('teil', 'Teil '));
               return `<button onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
             }).join('')}
           </div>
 
+          <div class="voice-pill-group voice-scroll-group">
+            <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
+            <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
+          </div>
+        </div>
+
+        <div class="voice-topbar-selects">
+          <select id="telcMicSelect" class="voice-topic-select voice-mic-select" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
           ${part.tasks.length > 1 ? `
-            <select class="voice-topic-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
+            <select class="voice-topic-select voice-scenario-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
               ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(t.title)}</option>`).join('')}
             </select>
           ` : ''}
@@ -1073,7 +1076,7 @@ function renderTelcStudioMessages() {
       <div class="voice-msg-row user">
         <div class="voice-bubble user">
           <div class="voice-msg-text">${telcEsc(m.text)}</div>
-          ${m.spellingFixed ? `<div class="voice-inline-ok">${ui.spellingFixed}</div>` : ''}
+          ${m.spellingSuggestion ? `<div class="voice-inline-ok">✍️ ${telcEsc(m.spellingSuggestion)}</div>` : (m.spellingFixed ? `<div class="voice-inline-ok">${ui.spellingFixed}</div>` : '')}
           ${hasFix ? `
             <div class="voice-inline-fix" onclick="speakTelcCorrection(${idx})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -1083,7 +1086,7 @@ function renderTelcStudioMessages() {
               ${corr.explanationUz ? `<div style="font-size:0.76rem;color:var(--de-fix-title);margin-top:4px;line-height:1.42;"><strong>${ui.whyHere}</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
               ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:var(--de-fix-text);margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
             </div>
-          ` : (!m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${ui.correctOk}</div>` : '')}
+          ` : (!m.spellingSuggestion && !m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${ui.correctOk}</div>` : '')}
         </div>
       </div>
     `;
@@ -1212,8 +1215,11 @@ async function runSilentGrammarCheck(msgIdx, germanText) {
     const d = await res.json();
     if (!res.ok || !telcState.history[msgIdx]) return;
     if (d.spellingFixedOnly && d.normalizedUserText && !(d.correction && d.correction.hasError)) {
-      telcState.history[msgIdx].text = d.normalizedUserText;
-      telcState.history[msgIdx].spellingFixed = true;
+      const orig = String(telcState.history[msgIdx].text || '').trim();
+      const sug = String(d.normalizedUserText || '').trim();
+      if (sug && sug !== orig) {
+        telcState.history[msgIdx].spellingSuggestion = sug;
+      }
     }
     if (d.correction) {
       telcState.history[msgIdx].correction = d.correction;
@@ -1522,9 +1528,8 @@ async function transcribeGermanAudioBlob(blob) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tid = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
   try {
-    const sc = getTelcCurrentScenario();
-    const hint = sc ? `${sc.title}. ${sc.situationDe || sc.situationEn || ''}` : (isEnStudio() ? 'English Speaking' : 'telc Deutsch Sprechen');
-    const res = await fetch(`/api/ai/deutsch-transcribe?lang=${encodeURIComponent(telcState.targetLang)}&prompt=${encodeURIComponent(hint.slice(0, 140))}`, {
+    // Do NOT inject scenario/example prompt text so Whisper transcribes ONLY what user actually spoke
+    const res = await fetch(`/api/ai/deutsch-transcribe?lang=${encodeURIComponent(telcState.targetLang)}`, {
       method: 'POST',
       headers: { 'Content-Type': mime },
       body: blob,
@@ -1582,8 +1587,8 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
     if (a > peak) peak = a;
   }
 
-  // Noutbuk va telefonlarda past ovozni ham toza kuchaytirish (Soft AGC + DC fix)
-  const agcGain = peak > 0.0003 ? Math.min(90, 0.72 / peak) : 1;
+  // Xavfsiz kuchaytirish (max 12x, shovqinni 90x kuchaytirib Whisper adashishini oldini oladi)
+  const agcGain = peak >= 0.003 ? Math.min(12, 0.65 / peak) : 1;
 
   let offset = 44;
   for (let i = 0; i < outLen; i++) {
@@ -1599,8 +1604,13 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
 }
 
 async function startRecorderMic(silentOnFail, rawRetry = false) {
+  const wasSpeaking = Boolean(telcState.isSpeaking);
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '');
   stopTelcAudio();
   stopTelcMic(true, false);
+  if (wasSpeaking && isMobile) {
+    await new Promise((r) => setTimeout(r, 85));
+  }
 
   try {
     await acquireFreshMicStream(rawRetry || telcState.headphoneMode, true);
@@ -1772,9 +1782,15 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
     }
 
     let uploadBlob = null;
-    if (pcmChunks.length && capturedPeak >= 0.0002) {
+    const hasNativeAudio = Boolean(nativeBlob && nativeBlob.size >= 1600);
+    const hasClearPcm = Boolean(pcmChunks.length && capturedPeak >= 0.0025);
+    if (capturedPeak < 0.0022 && (!nativeBlob || nativeBlob.size < 2400)) {
+      uploadBlob = null;
+    } else if (hasNativeAudio && (isMobile || !hasClearPcm || capturedPeak < 0.006)) {
+      uploadBlob = nativeBlob;
+    } else if (hasClearPcm) {
       uploadBlob = encodePcmToWavBlob(pcmChunks, telcAudioCtx ? telcAudioCtx.sampleRate : 48000);
-    } else if (nativeBlob && nativeBlob.size >= 1100) {
+    } else if (hasNativeAudio) {
       uploadBlob = nativeBlob;
     }
 
@@ -1845,7 +1861,7 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       noiseFloor = Math.max(0.0004, Math.min(0.008, noiseSum / noiseSamples));
     }
 
-    const speechThreshold = Math.max(0.001, Math.min(0.015, noiseFloor * 2.0));
+    const speechThreshold = Math.max(0.0018, Math.min(0.018, noiseFloor * 2.3));
     telcState.micLevel = Math.min(1, rms * 55);
     if (rms > speechThreshold) {
       telcSpeechHeard = true;
@@ -1866,14 +1882,14 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       return;
     }
 
-    if (telcSpeechHeard && (now - telcLastVoiceAt > 1250) && (now - telcSpeechStartedAt > 950)) {
+    if (telcSpeechHeard && (now - telcLastVoiceAt > 1500) && (now - telcSpeechStartedAt > 1000)) {
       stopTelcMic(false, false);
       return;
     }
 
     if (!telcSpeechHeard && (now - telcSpeechStartedAt > 9500)) {
       const mBytes = mediaChunks.reduce((acc, b) => acc + (b ? b.size : 0), 0);
-      if (mBytes > 2400 && peakRms >= 0.00015) {
+      if (mBytes >= 2400 && (isMobile || peakRms >= 0.0015)) {
         stopTelcMic(false, false);
       } else {
         stopTelcMic(true, false);
@@ -2022,8 +2038,10 @@ async function sendTelcUserTurn(overrideText = null) {
   try {
     const res = await callDeutschSprechenApi(txt, 'reply');
     if (res.spellingFixedOnly && res.normalizedUserText && !(res.correction && res.correction.hasError)) {
-      userMsgObj.text = res.normalizedUserText;
-      userMsgObj.spellingFixed = true;
+      const sug = String(res.normalizedUserText || '').trim();
+      if (sug && sug !== String(userMsgObj.text || '').trim()) {
+        userMsgObj.spellingSuggestion = sug;
+      }
     }
     userMsgObj.correction = res.correction || null;
 
