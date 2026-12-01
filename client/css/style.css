@@ -7925,3 +7925,121 @@ body.chat-page-active .main {
   background: linear-gradient(135deg, #ef4444, #dc2626);
   box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25);
 }
+
+/* ==========================================================================
+   TELEFON (MOBILE <= 680px) UCHUN MAXSUS TOZA VA QULAY DIZAYN
+   ========================================================================== */
+@media (max-width: 680px) {
+  .deutsch-pro-hub-head,
+  .telc-hub-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: 14px;
+  }
+  .deutsch-pro-hub-title {
+    font-size: 1.15rem;
+  }
+  .telc-hub-hero > div:last-child {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px !important;
+  }
+  .telc-hub-hero > div:last-child > button:last-child {
+    grid-column: 1 / -1;
+  }
+  .deutsch-pro-lvl-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .deutsch-pro-lvl-card {
+    padding: 14px;
+    border-radius: 14px;
+    gap: 10px;
+  }
+  .deutsch-pro-topic-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .deutsch-pro-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .deutsch-pro-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .deutsch-pro-tab {
+    flex-shrink: 0;
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+  .deutsch-topic-row {
+    flex-wrap: wrap;
+    padding: 11px 12px !important;
+  }
+
+  /* Voice AI Chat (Gemini Live + telc) Mobile */
+  .voice-ai-shell {
+    border-radius: 14px;
+  }
+  .voice-ai-topbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .voice-pill {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+  .voice-topic-select {
+    max-width: 100%;
+    width: 100%;
+    order: 5;
+  }
+  .voice-ai-stage {
+    padding: 11px 10px 9px;
+    gap: 6px;
+  }
+  .voice-ai-orb {
+    width: 54px;
+    height: 54px;
+    font-size: 1.55rem;
+  }
+  .voice-live-call-btn {
+    padding: 7px 12px;
+    font-size: 0.76rem;
+  }
+  .voice-chat-stream {
+    height: calc(100vh - 390px);
+    min-height: 210px;
+    max-height: 350px;
+    padding: 10px;
+    gap: 8px;
+  }
+  .voice-bubble {
+    max-width: 90%;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+  }
+  .voice-dock {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  .voice-mic-main {
+    padding: 10px 13px;
+    font-size: 0.82rem;
+  }
+  .voice-text-input {
+    min-width: 0;
+    padding: 9px 12px;
+    font-size: 16px;
+  }
+  .voice-send-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
