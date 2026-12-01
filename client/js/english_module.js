@@ -248,6 +248,7 @@ function renderEnglishHub(container) {
   if (!det || typeof ENGLISH_LEVELS === 'undefined') return;
   stopEnglishSpeech();
   det.scrollTop = 0;
+  if (typeof scrollToWorkspaceTop === 'function') scrollToWorkspaceTop();
 
   const ui = enUi();
   const dp = getEnglishProgress();

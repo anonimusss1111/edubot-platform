@@ -136,6 +136,7 @@ function renderDeutschHub(container) {
     try { window.restoreWhiteboardHome(); } catch (e) {}
   }
   container.scrollTop = 0;
+  if (typeof scrollToWorkspaceTop === 'function') scrollToWorkspaceTop();
 
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
   const levels = ['A1', 'A2', 'B1', 'B2'];
@@ -346,6 +347,7 @@ function renderDeutschTopics(level) {
   const det = document.getElementById('courseDetail');
   if (!det) return;
   det.scrollTop = 0;
+  if (typeof scrollToWorkspaceTop === 'function') scrollToWorkspaceTop();
 
   const lData = DEUTSCH_LEVELS[curDeutschLevel];
   if (!lData) return;
@@ -454,6 +456,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
   const det = document.getElementById('courseDetail');
   if (!topic || !det) return;
   det.scrollTop = 0;
+  if (typeof scrollToWorkspaceTop === 'function') scrollToWorkspaceTop();
 
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
   const isDone = dp[`${curDeutschLevel}_${topic.id}`] && dp[`${curDeutschLevel}_${topic.id}`].passed;

@@ -495,6 +495,70 @@ function updateTelcVoiceStage() {
   }
 }
 
+function scrollToWorkspaceTop() {
+  const apply = () => {
+    try {
+      if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+      const m = document.querySelector('.main');
+      if (m) m.scrollTop = 0;
+      const det = document.getElementById('courseDetail');
+      if (det) det.scrollTop = 0;
+    } catch (e) {}
+  };
+  apply();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(apply);
+}
+
+function getDefaultScenarioHints() {
+  const sc = getTelcCurrentScenario();
+  if (isEnStudio()) {
+    if (telcState.level === 'A1') {
+      return [
+        { de: "Hi! My name is Akmal. I'm from Uzbekistan.", uz: "Salom! Mening ismim Akmal. Men O‘zbekistondanman." },
+        { de: "I'm fine, thank you! And you?", uz: "Yaxshiman, rahmat! O‘zingiz-chi?" }
+      ];
+    }
+    const p0 = sc && sc.points && sc.points[0] ? sc.points[0] : 'My point';
+    return [
+      { de: `In my view, ${p0.toLowerCase()} is really important.`, uz: `Menimcha, ${p0} juda muhim.` },
+      { de: "Could you give me an example, please?", uz: "Misol keltira olasizmi?" }
+    ];
+  }
+  if (telcState.level === 'A1') {
+    return [
+      { de: 'Hallo! Ich heiße Akmal und komme aus Usbekistan.', uz: 'Salom! Ismim Akmal, O‘zbekistondanman.' },
+      { de: 'Mir geht es gut, danke!', uz: 'Menda hammasi yaxshi, rahmat!' }
+    ];
+  }
+  return [
+    { de: 'Ich finde das eine sehr gute Idee!', uz: 'Menimcha bu juda yaxshi fikr!' },
+    { de: 'Können Sie das bitte noch einmal erklären?', uz: 'Shuni yana bir bor tushuntira olasizmi?' }
+  ];
+}
+
+function renderTelcHints() {
+  const bar = document.getElementById('telcHintsBar');
+  if (!bar) return;
+  const list = Array.isArray(telcState.hints) && telcState.hints.length
+    ? telcState.hints
+    : getDefaultScenarioHints();
+  bar.innerHTML = list.slice(0, 2).map((h, i) => `
+    <button class="voice-hint-chip" onclick="useTelcHint(${i})" title="${telcEsc(h.uz || '')}">
+      💬 ${telcEsc(h.de)}
+    </button>
+  `).join('');
+}
+
+function useTelcHint(idx) {
+  const list = Array.isArray(telcState.hints) && telcState.hints.length
+    ? telcState.hints
+    : getDefaultScenarioHints();
+  const h = list[idx];
+  if (h && h.de) sendTelcUserTurn(h.de);
+}
+
 function updateTelcMicUi() {
   const btn = document.getElementById('telcMicBtn');
   const interimBox = document.getElementById('telcInterimPreview');
@@ -511,18 +575,20 @@ function updateTelcMicUi() {
     }
   }
   if (interimBox) {
+    interimBox.classList.remove('is-error');
     if (telcState.isListening) {
       const bars = Math.max(1, Math.min(8, Math.round(telcState.micLevel * 8)));
       const meter = '▮'.repeat(bars) + '▯'.repeat(8 - bars);
-      interimBox.style.display = 'block';
+      interimBox.style.display = 'flex';
       interimBox.textContent = telcState.isLiveConnected
         ? `⚡ Live [${meter}] — ${isEnStudio() ? ui.liveActiveEn : ui.liveActiveDe}`
         : `🎙️ [${meter}] — ${isEnStudio() ? ui.listeningEn : ui.listeningDe}`;
     } else if (telcState.isTranscribing) {
-      interimBox.style.display = 'block';
+      interimBox.style.display = 'flex';
       interimBox.textContent = ui.transcribing;
     } else if (telcState.statusNotice) {
-      interimBox.style.display = 'block';
+      interimBox.style.display = 'flex';
+      if (/⚠️|🔇|xato|not/i.test(telcState.statusNotice)) interimBox.classList.add('is-error');
       interimBox.textContent = telcState.statusNotice;
     } else {
       interimBox.style.display = 'none';
@@ -537,6 +603,7 @@ function resetTelcConversation(autoSpeak = false) {
   stopTelcMic(true, false);
   const sc = getTelcCurrentScenario();
   telcState.history = [];
+  telcState.hints = getDefaultScenarioHints();
   telcState.finalReport = null;
   telcState.statusNotice = '';
   telcState.isBusy = false;
@@ -552,6 +619,7 @@ function resetTelcConversation(autoSpeak = false) {
   }
 
   renderTelcStudioMessages();
+  renderTelcHints();
   updateLiveCallBtnUi();
   updateTelcMicUi();
   updateTelcVoiceStage();
@@ -650,7 +718,7 @@ function backFromVoiceStudio() {
 function renderTelcStudioShell() {
   const container = document.getElementById('courseDetail');
   if (!container) return;
-  container.scrollTop = 0;
+  scrollToWorkspaceTop();
 
   const lvlObj = getTelcLevelObj();
   const part = getTelcCurrentPart();
@@ -668,47 +736,56 @@ function renderTelcStudioShell() {
   container.innerHTML = `
     <div class="voice-ai-shell" data-voice-studio="1">
       <div class="voice-ai-topbar">
-        <button class="daxshat-back-btn" style="padding:6px 11px;font-size:0.78rem;" onclick="backFromVoiceStudio()">${ui.hub}</button>
-
-        <div class="voice-pill-group">
-          ${levels.map((l) => `
-            <button onclick="setTelcLevel('${l}')" class="voice-pill ${telcState.level === l ? 'active' : ''}">${l}</button>
-          `).join('')}
+        <div class="voice-topbar-row1">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="daxshat-back-btn" style="padding:6px 12px;font-size:0.78rem;" onclick="backFromVoiceStudio()">${ui.hub}</button>
+            <span class="${isEnStudio() ? 'deutsch-badge-blue' : 'deutsch-badge-green'}">${isEnStudio() ? 'EN • English' : 'DE • Deutsch'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <div class="voice-pill-group">
+              <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
+              <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
+            </div>
+            <button onclick="toggleTelcUzTranslation()" class="voice-icon-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}">${ui.trFlag}</button>
+            <button onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
+          </div>
         </div>
 
-        <div class="voice-pill-group">
-          ${lvlObj.parts.map((p) => {
-            const shortLbl = p.tabLabel || (p.id === 'free' ? ui.freeTab : p.id.replace('teil', 'Teil '));
-            return `<button onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
-          }).join('')}
+        <div class="voice-topbar-row2">
+          <div class="voice-pill-group">
+            ${levels.map((l) => `
+              <button onclick="setTelcLevel('${l}')" class="voice-pill ${telcState.level === l ? 'active' : ''}">${l}</button>
+            `).join('')}
+          </div>
+
+          <div class="voice-pill-group">
+            ${lvlObj.parts.map((p) => {
+              const shortLbl = p.tabLabel || (p.id === 'free' ? ui.freeTab : p.id.replace('teil', 'Teil '));
+              return `<button onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
+            }).join('')}
+          </div>
+
+          ${part.tasks.length > 1 ? `
+            <select class="voice-topic-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
+              ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(t.title)}</option>`).join('')}
+            </select>
+          ` : ''}
         </div>
-
-        ${part.tasks.length > 1 ? `
-          <select class="voice-topic-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
-            ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(t.title)}</option>`).join('')}
-          </select>
-        ` : ''}
-
-        <div class="voice-pill-group">
-          <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
-          <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
-        </div>
-
-        <button onclick="toggleTelcUzTranslation()" class="voice-icon-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}">${ui.trFlag}</button>
-        <button onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
       </div>
 
       <div class="voice-ai-stage">
-        <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${ui.repeat}">
-          <div id="voiceAiOrb" class="voice-ai-orb">
-            <span>${isMaleVoice ? '👨‍🏫' : '👩‍🏫'}</span>
+        <div class="voice-stage-left">
+          <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${ui.repeat}">
+            <div id="voiceAiOrb" class="voice-ai-orb">
+              <span>${isMaleVoice ? '👨‍🏫' : '👩‍🏫'}</span>
+            </div>
+          </div>
+          <div style="min-width:0;">
+            <div style="font-weight:900;font-size:0.96rem;color:var(--de-text);">${whoName} • ${modeTag} ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
+            <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:3px;color:#10b981;">${whoName} • ${ui.ready}</div>
           </div>
         </div>
-        <div style="text-align:center;">
-          <div style="font-weight:900;font-size:0.98rem;color:var(--de-text);">${whoName} • ${modeTag} ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
-          <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:2px;color:#10b981;">${whoName} • ${ui.ready}</div>
-        </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;align-items:center;">
+        <div class="voice-stage-actions">
           <button id="telcLiveCallBtn" onclick="toggleGeminiLiveCall()" class="voice-live-call-btn">${ui.liveIdle}</button>
           <button class="deutsch-tts-mini" onclick="speakTelcLastAi(false)">${ui.repeat}</button>
           <button class="deutsch-tts-mini slow" onclick="speakTelcLastAi(true)">${ui.slow}</button>
@@ -718,7 +795,9 @@ function renderTelcStudioShell() {
 
       <div id="telcChatLog" class="voice-chat-stream"></div>
 
-      <div id="telcInterimPreview" class="telc-interim-box" style="display:none;margin:0 14px 8px;"></div>
+      <div id="telcHintsBar" class="voice-hints-bar"></div>
+
+      <div id="telcInterimPreview" class="telc-interim-box" style="display:none;margin:6px 14px 4px;"></div>
 
       <div class="voice-dock">
         <button id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()">${ui.micSpeak}</button>
@@ -731,6 +810,7 @@ function renderTelcStudioShell() {
   `;
 
   renderTelcStudioMessages();
+  renderTelcHints();
   updateLiveCallBtnUi();
   updateTelcVoiceStage();
   updateTelcMicUi();
@@ -1013,6 +1093,9 @@ async function startGeminiLiveCall() {
             let pcmBatch = [];
             let batchLen = 0;
             const inRate = telcAudioCtx.sampleRate || 48000;
+            let liveUserSpeaking = false;
+            let liveLastVoiceTs = 0;
+            let liveEndSent = true;
 
             liveMicProc.onaudioprocess = (e) => {
               if (!liveWs || liveWs.readyState !== WebSocket.OPEN || !telcState.isLiveConnected) return;
@@ -1024,15 +1107,26 @@ async function startGeminiLiveCall() {
               if (speakerActive) {
                 // Naushniksiz rejim: karnay ovozi mikrofonga qaytmasligi uchun jim freym yuboramiz
                 telcState.micLevel = 0;
+                liveUserSpeaking = false;
+                liveEndSent = true;
               } else {
                 copy.set(inp);
                 let sumSq = 0;
                 for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
                 const rms = Math.sqrt(sumSq / copy.length);
-                telcState.micLevel = Math.min(1, rms * 28);
+                telcState.micLevel = Math.min(1, rms * 45);
+                if (rms > 0.0018) {
+                  liveUserSpeaking = true;
+                  liveLastVoiceTs = now;
+                  liveEndSent = false;
+                } else if (liveUserSpeaking && !liveEndSent && (now - liveLastVoiceTs > 850)) {
+                  liveUserSpeaking = false;
+                  liveEndSent = true;
+                  try { liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (_) {}
+                }
               }
 
-              if (now - lastUi > 120) {
+              if (now - lastUi > 110) {
                 lastUi = now;
                 updateTelcMicUi();
               }
@@ -1219,19 +1313,24 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
 
   const merged = new Float32Array(totalLen);
   let pos = 0;
-  let peak = 0;
+  let sumAll = 0;
   for (let i = 0; i < pcmChunks.length; i++) {
     const ch = pcmChunks[i];
     merged.set(ch, pos);
     pos += ch.length;
-    for (let k = 0; k < ch.length; k++) {
-      const a = Math.abs(ch[k]);
-      if (a > peak) peak = a;
-    }
+    for (let k = 0; k < ch.length; k++) sumAll += ch[k];
+  }
+  const dcOffset = totalLen ? (sumAll / totalLen) : 0;
+  let peak = 0;
+  for (let i = 0; i < totalLen; i++) {
+    const centered = merged[i] - dcOffset;
+    merged[i] = centered;
+    const a = Math.abs(centered);
+    if (a > peak) peak = a;
   }
 
-  // Noutbuk va telefonlarda naushniksiz gapirganda past ovozni avtomatik kuchaytirish (Soft AGC)
-  const agcGain = peak > 0.002 ? Math.min(10, 0.72 / peak) : 1;
+  // Noutbuk va telefonlarda past ovozni ham toza kuchaytirish (Soft AGC + DC fix)
+  const agcGain = peak > 0.0003 ? Math.min(90, 0.72 / peak) : 1;
 
   let offset = 44;
   for (let i = 0; i < outLen; i++) {
@@ -1289,11 +1388,25 @@ async function startRecorderMic(silentOnFail) {
   telcSpeechStartedAt = Date.now();
   telcLastVoiceAt = Date.now();
   let peakRms = 0;
+  let noiseFloor = 0.0008;
+  let noiseSamples = 0;
+  let noiseSum = 0;
+  let callbackCount = 0;
   let lastMeterUi = 0;
   const maxSamples = Math.round((telcAudioCtx.sampleRate || 48000) * 35);
   let collectedSamples = 0;
 
+  const watchdogId = setTimeout(() => {
+    if (callbackCount === 0 && telcState.isListening && telcRecorder) {
+      stopTelcMic(true, true);
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) toggleTelcMic(true, false);
+      else showTelcNotice("⚠️ Mikrofon oqimi bloklandi — matn yozing yoki ⚡ Jonli Qo‘ng‘iroqni sinab ko‘ring.", 4500);
+    }
+  }, 1500);
+
   const finishPcmCapture = async () => {
+    clearTimeout(watchdogId);
     if (!telcRecorder || telcRecorder.state === 'inactive') return;
     telcRecorder.state = 'inactive';
     telcRecorder = null;
@@ -1317,7 +1430,7 @@ async function startRecorderMic(silentOnFail) {
     }
 
     const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
-    if (capturedPeak < 0.0002) {
+    if (capturedPeak < 0.00012) {
       updateTelcMicUi();
       updateTelcVoiceStage();
       const devHint = trackLabel ? ` (${trackLabel})` : '';
@@ -1356,25 +1469,40 @@ async function startRecorderMic(silentOnFail) {
 
   proc.onaudioprocess = (ev) => {
     if (!telcState.isListening || !telcRecorder) return;
+    callbackCount++;
     const input = ev.inputBuffer.getChannelData(0);
     const copy = new Float32Array(input.length);
-    copy.set(input);
+    let mean = 0;
+    for (let i = 0; i < input.length; i++) mean += input[i];
+    mean /= input.length || 1;
+    let sumSq = 0;
+    for (let i = 0; i < input.length; i++) {
+      const v = input[i] - mean;
+      copy[i] = v;
+      sumSq += v * v;
+    }
     telcRecordedChunks.push(copy);
     collectedSamples += copy.length;
 
-    let sumSq = 0;
-    for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
-    const rms = Math.sqrt(sumSq / copy.length);
+    const rms = Math.sqrt(sumSq / (copy.length || 1));
     if (rms > peakRms) peakRms = rms;
-    telcState.micLevel = Math.min(1, rms * 28);
 
     const now = Date.now();
-    if (rms > 0.005) {
+    if (now - telcSpeechStartedAt < 280) {
+      noiseSum += rms;
+      noiseSamples++;
+      noiseFloor = Math.max(0.0005, Math.min(0.008, noiseSum / noiseSamples));
+    }
+
+    const speechThreshold = Math.max(0.0012, Math.min(0.015, noiseFloor * 2.0));
+    telcState.micLevel = Math.min(1, rms * 55);
+
+    if (rms > speechThreshold) {
       telcSpeechHeard = true;
       telcLastVoiceAt = now;
     }
 
-    if (now - lastMeterUi > 110) {
+    if (now - lastMeterUi > 100) {
       lastMeterUi = now;
       updateTelcMicUi();
     }
@@ -1384,8 +1512,16 @@ async function startRecorderMic(silentOnFail) {
       return;
     }
 
-    if (peakRms > 0.012 && telcSpeechHeard && (now - telcLastVoiceAt > 1800) && (now - telcSpeechStartedAt > 1400)) {
+    // Gapirib bo'lgach (hatto past ovozli noutbuk mikrofonida ham) 1.3s sukutdan keyin avtomatik yuborish
+    if (telcSpeechHeard && peakRms > speechThreshold * 1.1 && (now - telcLastVoiceAt > 1300) && (now - telcSpeechStartedAt > 1000)) {
       stopTelcMic(false, false);
+      return;
+    }
+
+    // 9.5 soniyagacha umuman ovoz kelmasa, osilib qolmasdan muloyim eslatma chiqarish
+    if (!telcSpeechHeard && (now - telcSpeechStartedAt > 9500)) {
+      stopTelcMic(true, false);
+      showTelcNotice("⚠️ Ovoz eshitilmadi — «🎙️ Gapiring» tugmasini bosib mikrofonga yaqinroq gapiring yoki yozib yuboring.", 4500);
     }
   };
 
@@ -1547,6 +1683,10 @@ async function sendTelcUserTurn(overrideText = null) {
       text: res.replyDe,
       uz: res.replyUz || ''
     });
+    if (Array.isArray(res.suggestedReplies) && res.suggestedReplies.length) {
+      telcState.hints = res.suggestedReplies;
+      renderTelcHints();
+    }
 
     telcState.isBusy = false;
     renderTelcStudioMessages();

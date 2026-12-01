@@ -963,31 +963,43 @@
     .theme-btn:hover { display: none }
 
     .lang-selector {
-      display: none !important
+      display: inline-flex !important;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(124, 106, 255, .08);
+      border: 1px solid rgba(124, 106, 255, .18);
+      flex-shrink: 0;
     }
 
     .lang-selector button {
       padding: 5px 9px;
       border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, .07);
+      border: none;
       background: transparent;
       color: var(--text3);
       cursor: pointer;
-      font-size: .75rem;
-      font-weight: 600;
-      transition: .2s;
+      font-size: .74rem;
+      font-weight: 800;
+      transition: .18s;
       font-family: inherit
     }
 
     .lang-selector button:hover {
-      background: rgba(255, 255, 255, .06);
-      color: var(--text2)
+      background: rgba(124, 106, 255, .14);
+      color: var(--text)
     }
 
     .lang-selector button.active {
-      background: rgba(99, 102, 241, .2);
-      border-color: var(--primary);
-      color: var(--primary2)
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, .35);
+    }
+
+    body.light-mode .lang-selector {
+      background: rgba(15, 23, 42, .05);
+      border-color: rgba(15, 23, 42, .12);
     }
 
     .lang-pill { display: none !important }
@@ -7626,33 +7638,49 @@ body.chat-page-active .main {
   backdrop-filter: blur(12px);
 }
 .telc-interim-box {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1.5px dashed #f87171;
-  color: #fca5a5;
-  border-radius: 10px;
-  padding: 7px 11px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  color: #38bdf8;
+  border-radius: 12px;
+  padding: 8px 13px;
   font-size: 0.82rem;
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.telc-interim-box.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
 }
 body.light-mode .telc-interim-box {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+body.light-mode .telc-interim-box.is-error {
   background: #fef2f2;
+  border-color: #fca5a5;
   color: #b91c1c;
 }
 
 /* ==========================================================================
-   KUN VA TUN (DAY / NIGHT) PRO TEMA TIZIMI — DEUTSCH AI LEHRER & VOICE CHAT
+   KUN VA TUN (DAY / NIGHT) PRO TEMA TIZIMI — DEUTSCH & ENGLISH + VOICE STUDIO
    ========================================================================== */
 body {
-  --de-card: rgba(15, 23, 42, 0.90);
-  --de-card-soft: rgba(30, 41, 59, 0.82);
-  --de-stream: rgba(9, 14, 28, 0.72);
-  --de-stage: radial-gradient(circle at top center, rgba(37, 99, 235, 0.24) 0%, rgba(15, 23, 42, 0.96) 76%);
+  --de-card: rgba(15, 23, 42, 0.92);
+  --de-card-soft: rgba(30, 41, 59, 0.85);
+  --de-surface: rgba(15, 23, 42, 0.92);
+  --de-surface-soft: rgba(30, 41, 59, 0.72);
+  --de-stream: rgba(9, 14, 28, 0.78);
+  --de-stage: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 58, 138, 0.34) 100%);
   --de-hero: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 58, 138, 0.45) 58%, rgba(6, 78, 59, 0.35) 100%);
   --de-border: rgba(148, 163, 184, 0.22);
   --de-border-strong: rgba(96, 165, 250, 0.38);
   --de-text: #f8fafc;
   --de-muted: #94a3b8;
-  --de-pill-group: rgba(30, 41, 59, 0.95);
+  --de-pill-group: rgba(15, 23, 42, 0.75);
   --de-pill-text: #cbd5e1;
   --de-bubble-ai: #1e293b;
   --de-bubble-ai-border: rgba(96, 165, 250, 0.32);
@@ -7666,8 +7694,10 @@ body {
 body.light-mode {
   --de-card: #ffffff;
   --de-card-soft: #f8fafc;
+  --de-surface: #ffffff;
+  --de-surface-soft: #f8fafc;
   --de-stream: #f8fafc;
-  --de-stage: radial-gradient(circle at center, #eff6ff 0%, #ffffff 74%);
+  --de-stage: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
   --de-hero: linear-gradient(135deg, #ffffff 0%, #eff6ff 58%, #ecfdf5 100%);
   --de-border: #cbd5e1;
   --de-border-strong: #93c5fd;
@@ -7683,6 +7713,147 @@ body.light-mode {
   --de-fix-text: #7c2d12;
   --de-fix-title: #9a3412;
   --de-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+}
+
+.deutsch-hub-wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  color: var(--de-text);
+}
+.deutsch-hub-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.deutsch-hub-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--de-muted);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.deutsch-hub-progress-box {
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.deutsch-hub-track {
+  height: 7px;
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.deutsch-telc-banner {
+  background: var(--de-hero);
+  border: 1.5px solid var(--de-border-strong);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--de-text);
+  box-shadow: var(--de-shadow);
+}
+.deutsch-badge-blue {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.18);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+.deutsch-badge-green {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+.deutsch-free-btn {
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--de-border-strong);
+  background: var(--de-card-soft);
+  color: var(--de-text);
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.deutsch-lvl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 14px;
+}
+.deutsch-lvl-card {
+  background: var(--de-card);
+  border: 1.5px solid var(--de-border);
+  border-top: 4px solid #0284c7;
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--de-text);
+  box-shadow: var(--de-shadow);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+.deutsch-lvl-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgba(2, 132, 199, 0.18);
+}
+.deutsch-lvl-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: rgba(56, 189, 248, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.deutsch-inline-card {
+  background: var(--de-card);
+  border: 1.5px solid var(--de-border);
+  border-radius: 18px;
+  padding: 20px;
+  color: var(--de-text);
+  box-shadow: var(--de-shadow);
+}
+.deutsch-stage-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--de-border);
+}
+.deutsch-stage-tab {
+  background: var(--de-card-soft);
+  border: 1.5px solid var(--de-border);
+  color: var(--de-pill-text);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s;
+}
+.deutsch-stage-tab.active {
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28);
 }
 
 .deutsch-pro-hub-head,
@@ -7713,35 +7884,45 @@ body.light-mode {
 }
 
 /* ==========================================================================
-   TOZA JONLI VOICE AI CHAT STILI (CHATGPT VOICE / GEMINI LIVE USLUBI)
+   PRO DUAL-LANGUAGE VOICE AI STUDIO (BALANCED DESKTOP & MOBILE WORKSPACE)
    ========================================================================== */
 .voice-ai-shell {
   background: var(--de-card);
   border: 1.5px solid var(--de-border-strong);
-  border-radius: 20px;
+  border-radius: 22px;
   box-shadow: var(--de-shadow);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   color: var(--de-text);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
 }
 .voice-ai-topbar {
   background: var(--de-card-soft);
   border-bottom: 1px solid var(--de-border);
-  padding: 10px 14px;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.voice-topbar-row1,
+.voice-topbar-row2 {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.voice-topbar-row1 {
+  justify-content: space-between;
 }
 .voice-pill-group {
   display: inline-flex;
   background: var(--de-pill-group);
   padding: 3px;
   border-radius: 10px;
+  border: 1px solid var(--de-border);
   gap: 2px;
 }
 .voice-pill {
@@ -7749,34 +7930,38 @@ body.light-mode {
   border: none;
   color: var(--de-pill-text);
   font-weight: 800;
-  font-size: 0.77rem;
+  font-size: 0.76rem;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: 7px;
   cursor: pointer;
   transition: all 0.15s;
+  white-space: nowrap;
+}
+.voice-pill:hover {
+  color: var(--de-text);
 }
 .voice-pill.active {
-  background: #0284c7;
+  background: linear-gradient(135deg, #0284c7, #2563eb);
   color: #ffffff;
   box-shadow: 0 2px 8px rgba(2, 132, 199, 0.36);
 }
 .voice-pill.active.alt {
-  background: #4f46e5;
-  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.36);
+  background: linear-gradient(135deg, #6366f1, #7c3aed);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.36);
 }
 .voice-topic-select {
-  padding: 6px 10px;
+  padding: 6px 11px;
   border-radius: 9px;
   border: 1.5px solid var(--de-border);
   background: var(--de-card);
   color: var(--de-text);
   font-size: 0.78rem;
   font-weight: 700;
-  max-width: 210px;
+  max-width: 240px;
   outline: none;
 }
 .voice-icon-btn {
-  padding: 5px 10px;
+  padding: 6px 11px;
   border-radius: 9px;
   border: 1.5px solid var(--de-border);
   background: var(--de-card);
@@ -7784,6 +7969,7 @@ body.light-mode {
   font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
 }
 .voice-icon-btn.on {
   background: rgba(16, 185, 129, 0.16);
@@ -7791,40 +7977,56 @@ body.light-mode {
   color: #10b981;
 }
 .voice-finish-btn {
-  margin-left: auto;
   padding: 6px 13px;
   border-radius: 9px;
   border: none;
   background: linear-gradient(135deg, #059669, #0284c7);
   color: #ffffff;
   font-weight: 900;
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   cursor: pointer;
+  white-space: nowrap;
 }
 .voice-ai-stage {
   background: var(--de-stage);
   border-bottom: 1px solid var(--de-border);
-  padding: 16px 14px 12px;
+  padding: 12px 16px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.voice-stage-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.voice-stage-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
 }
 .voice-orb-wrap {
   cursor: pointer;
-  padding: 4px;
+  padding: 2px;
+  flex-shrink: 0;
 }
 .voice-ai-orb {
-  width: 68px;
-  height: 68px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background: linear-gradient(135deg, #0284c7, #6366f1);
   color: #ffffff;
-  font-size: 1.9rem;
+  font-size: 1.55rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 26px rgba(59, 130, 246, 0.42);
+  box-shadow: 0 6px 22px rgba(59, 130, 246, 0.42);
   transition: transform 0.2s, box-shadow 0.2s, background 0.25s;
 }
 .voice-ai-orb.speaking {
@@ -7832,8 +8034,8 @@ body.light-mode {
   animation: voiceOrbBeat 0.9s infinite ease-in-out;
 }
 .voice-ai-orb.listening {
-  background: linear-gradient(135deg, #ef4444, #f43f5e);
-  animation: voiceOrbListen 0.85s infinite ease-in-out;
+  background: linear-gradient(135deg, #06b6d4, #6366f1);
+  animation: voiceOrbListen 0.95s infinite ease-in-out;
 }
 .voice-ai-orb.thinking {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
@@ -7841,25 +8043,25 @@ body.light-mode {
 }
 @keyframes voiceOrbBeat {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
-  50% { transform: scale(1.09); box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); }
 }
 @keyframes voiceOrbListen {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.48); }
-  50% { transform: scale(1.1); box-shadow: 0 0 0 16px rgba(239, 68, 68, 0); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.48); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 14px rgba(6, 182, 212, 0); }
 }
 .voice-chat-stream {
-  height: 310px;
+  height: clamp(270px, calc(100dvh - 365px), 470px);
   overflow-y: auto;
-  padding: 14px 16px;
+  padding: 16px;
   background: var(--de-stream);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 .voice-msg-row {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
+  gap: 7px;
 }
 .voice-msg-row.ai {
   justify-content: flex-start;
@@ -7869,10 +8071,10 @@ body.light-mode {
 }
 .voice-bubble {
   max-width: 82%;
-  padding: 10px 14px;
+  padding: 11px 15px;
   border-radius: 16px;
-  font-size: 0.93rem;
-  line-height: 1.45;
+  font-size: 0.94rem;
+  line-height: 1.48;
   font-weight: 600;
 }
 .voice-bubble.ai {
@@ -7890,11 +8092,11 @@ body.light-mode {
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.26);
 }
 .voice-msg-uz {
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   color: var(--de-muted);
   font-weight: 500;
-  margin-top: 5px;
-  padding-top: 4px;
+  margin-top: 6px;
+  padding-top: 5px;
   border-top: 1px dashed var(--de-border);
 }
 .voice-mini-play {
@@ -7909,13 +8111,13 @@ body.light-mode {
   flex-shrink: 0;
 }
 .voice-inline-fix {
-  margin-top: 6px;
-  padding: 8px 10px;
+  margin-top: 7px;
+  padding: 9px 11px;
   border-radius: 10px;
   background: var(--de-fix-bg);
   border: 1px solid var(--de-fix-border);
   color: var(--de-fix-text);
-  font-size: 0.77rem;
+  font-size: 0.78rem;
   cursor: pointer;
 }
 .telc-correction {
@@ -7929,45 +8131,69 @@ body.light-mode {
 .telc-correction.bad { background: var(--de-fix-bg); border: 1px solid var(--de-fix-border); color: var(--de-fix-text); }
 .voice-inline-ok {
   margin-top: 4px;
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   color: #d1fae5;
   font-weight: 700;
+}
+.voice-hints-bar {
+  padding: 8px 14px 2px;
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  background: var(--de-card);
+  border-top: 1px solid var(--de-border);
+}
+.voice-hint-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--de-border-strong);
+  background: var(--de-card-soft);
+  color: var(--de-text);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.voice-hint-chip:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38bdf8;
 }
 .voice-final-card {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(37, 99, 235, 0.14));
   border: 1.5px solid #10b981;
   border-radius: 14px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   color: var(--de-text);
 }
 .voice-dock {
   background: var(--de-card);
   border-top: 1px solid var(--de-border);
-  padding: 12px 14px;
+  padding: 11px 14px;
   display: flex;
   gap: 8px;
   align-items: center;
 }
 .voice-mic-main {
-  padding: 11px 18px;
+  padding: 10px 17px;
   border-radius: 999px;
   border: none;
-  background: linear-gradient(135deg, #ef4444, #e11d48);
+  background: linear-gradient(135deg, #0284c7, #2563eb);
   color: #ffffff;
   font-weight: 900;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 5px 14px rgba(225, 29, 72, 0.34);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.34);
+  transition: all 0.18s;
 }
 .voice-mic-main.listening {
-  background: #0f172a;
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+  background: linear-gradient(135deg, #ef4444, #e11d48);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.28);
 }
 .voice-text-input {
   flex: 1;
-  min-width: 140px;
-  padding: 10px 14px;
+  min-width: 130px;
+  padding: 10px 15px;
   border: 1.5px solid var(--de-border);
   border-radius: 999px;
   background: var(--de-input-bg);
@@ -7991,20 +8217,21 @@ body.light-mode {
   flex-shrink: 0;
 }
 .voice-live-call-btn {
-  padding: 6px 13px;
+  padding: 7px 14px;
   border-radius: 999px;
   border: none;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: #ffffff;
   font-weight: 900;
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.28);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.34);
   transition: all 0.2s;
+  white-space: nowrap;
 }
 .voice-live-call-btn.active {
   background: linear-gradient(135deg, #ef4444, #dc2626);
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.28);
 }
 
 /* ==========================================================================
@@ -8012,7 +8239,8 @@ body.light-mode {
    ========================================================================== */
 @media (max-width: 680px) {
   .deutsch-pro-hub-head,
-  .telc-hub-hero {
+  .telc-hub-hero,
+  .deutsch-telc-banner {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
@@ -8022,19 +8250,23 @@ body.light-mode {
   .deutsch-pro-hub-title {
     font-size: 1.15rem;
   }
-  .telc-hub-hero > div:last-child {
+  .telc-hub-hero > div:last-child,
+  .deutsch-telc-banner > div:last-child {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px !important;
   }
-  .telc-hub-hero > div:last-child > button:last-child {
+  .telc-hub-hero > div:last-child > button:last-child,
+  .deutsch-telc-banner > div:last-child > button:last-child {
     grid-column: 1 / -1;
   }
-  .deutsch-pro-lvl-grid {
+  .deutsch-pro-lvl-grid,
+  .deutsch-lvl-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .deutsch-pro-lvl-card {
+  .deutsch-pro-lvl-card,
+  .deutsch-lvl-card {
     padding: 14px;
     border-radius: 14px;
     gap: 10px;
@@ -8043,61 +8275,71 @@ body.light-mode {
     padding: 10px 12px;
     gap: 8px;
   }
-  .deutsch-pro-tabs {
+  .deutsch-pro-tabs,
+  .deutsch-stage-tabs {
     width: 100%;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding-bottom: 4px;
   }
-  .deutsch-pro-tabs::-webkit-scrollbar {
+  .deutsch-pro-tabs::-webkit-scrollbar,
+  .deutsch-stage-tabs::-webkit-scrollbar {
     display: none;
   }
-  .deutsch-pro-tab {
+  .deutsch-pro-tab,
+  .deutsch-stage-tab {
     flex-shrink: 0;
     padding: 7px 11px;
     font-size: 0.78rem;
   }
-  .deutsch-topic-row {
+  .deutsch-topic-row,
+  .english-topic-row {
     flex-wrap: wrap;
     padding: 11px 12px !important;
   }
 
-  /* Voice AI Chat (Gemini Live + telc) Mobile */
+  /* Voice AI Chat (Gemini Live + Whisper) Mobile */
   .voice-ai-shell {
-    border-radius: 14px;
+    border-radius: 15px;
   }
   .voice-ai-topbar {
     padding: 8px 10px;
     gap: 6px;
   }
+  .voice-topbar-row1,
+  .voice-topbar-row2 {
+    gap: 6px;
+  }
   .voice-pill {
     padding: 5px 8px;
-    font-size: 0.74rem;
+    font-size: 0.73rem;
   }
   .voice-topic-select {
     max-width: 100%;
     width: 100%;
-    order: 5;
   }
   .voice-ai-stage {
-    padding: 11px 10px 9px;
-    gap: 6px;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 11px;
+    gap: 9px;
+  }
+  .voice-stage-actions {
+    justify-content: center;
   }
   .voice-ai-orb {
-    width: 54px;
-    height: 54px;
-    font-size: 1.55rem;
+    width: 46px;
+    height: 46px;
+    font-size: 1.35rem;
   }
   .voice-live-call-btn {
     padding: 7px 12px;
     font-size: 0.76rem;
   }
   .voice-chat-stream {
-    height: calc(100vh - 390px);
-    min-height: 210px;
-    max-height: 350px;
+    height: clamp(220px, calc(100dvh - 410px), 360px);
     padding: 10px;
     gap: 8px;
   }
@@ -8111,8 +8353,8 @@ body.light-mode {
     gap: 6px;
   }
   .voice-mic-main {
-    padding: 10px 13px;
-    font-size: 0.82rem;
+    padding: 9px 12px;
+    font-size: 0.8rem;
   }
   .voice-text-input {
     min-width: 0;
