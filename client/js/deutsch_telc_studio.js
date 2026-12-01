@@ -570,12 +570,17 @@ function renderTelcStudioMessages() {
       <div class="voice-msg-row user">
         <div class="voice-bubble user">
           <div class="voice-msg-text">${telcEsc(m.text)}</div>
+          ${m.spellingFixed ? `<div class="voice-inline-ok">✏️ Imlo (harf) tuzatildi</div>` : ''}
           ${hasFix ? `
             <div class="voice-inline-fix" onclick="speakTelcCorrection(${idx})">
-              🛠️ To‘g‘risi: <strong>«${telcEsc(corr.correctedDe)}»</strong> 🔊
-              ${corr.explanationUz ? `<div style="font-size:0.72rem;opacity:0.9;margin-top:2px;">${telcEsc(corr.explanationUz)}</div>` : ''}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span>🛠️ To‘g‘risi: <strong>«${telcEsc(corr.correctedDe)}»</strong></span>
+                <span style="font-size:0.72rem;background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-weight:800;">🔊 O‘zbekcha tushuntirish</span>
+              </div>
+              ${corr.explanationUz ? `<div style="font-size:0.76rem;color:#7c2d12;margin-top:4px;line-height:1.42;"><strong>🎓 Shu yerda bunday bo‘ladi:</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
+              ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:#9a3412;margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
             </div>
-          ` : (corr && corr.explanationUz ? `<div class="voice-inline-ok">✅ To‘g‘ri!</div>` : '')}
+          ` : (!m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">✅ To‘g‘ri!</div>` : '')}
         </div>
       </div>
     `;
@@ -600,7 +605,7 @@ function speakTelcCorrection(msgIdx) {
   const m = telcState.history[msgIdx];
   if (!m || !m.correction || !m.correction.correctedDe) return;
   const c = m.correction;
-  speakTelcAudio(`[[DE]]${c.correctedDe}.[[/DE]] ${c.explanationUz || ''}`);
+  speakTelcAudio(`[[DE]]${c.correctedDe}.[[/DE]] ${c.explanationUz || ''} ${c.ruleTipUz || ''}`);
 }
 
 function speakTelcLastAi(isSlow) {
@@ -608,19 +613,27 @@ function speakTelcLastAi(isSlow) {
   if (lastAi) speakTelcAudio(lastAi.text, { slow: isSlow });
 }
 
-// ===== GEMINI LIVE REAL-TIME WEBSOCKET VOICE-TO-VOICE =====
+// ===== GEMINI LIVE REAL-TIME WEBSOCKET VOICE-TO-VOICE (NO-HEADPHONES SAFE) =====
+let liveSpeakerEndedAt = 0;
+
 function floatTo16BitBase64(float32Chunk, inputRate) {
   const targetRate = 16000;
   const ratio = Math.max(1, (inputRate || 48000) / targetRate);
   const outLen = Math.max(1, Math.floor(float32Chunk.length / ratio));
   const bytes = new Uint8Array(outLen * 2);
   const view = new DataView(bytes.buffer);
+  let peak = 0;
+  for (let i = 0; i < float32Chunk.length; i++) {
+    const a = Math.abs(float32Chunk[i]);
+    if (a > peak) peak = a;
+  }
+  const gain = peak > 0.002 ? Math.min(8, 0.55 / peak) : 1;
   for (let i = 0; i < outLen; i++) {
     const start = Math.floor(i * ratio);
     const end = Math.min(float32Chunk.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
     let acc = 0;
     for (let j = start; j < end; j++) acc += float32Chunk[j];
-    const s = Math.max(-1, Math.min(1, acc / (end - start)));
+    const s = Math.max(-1, Math.min(1, (acc / (end - start)) * gain));
     view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
   }
   let bin = '';
@@ -663,6 +676,7 @@ function playGemini24kPcmChunk(base64Pcm) {
       liveActiveSources = liveActiveSources.filter((s) => s !== src);
       if (!liveActiveSources.length) {
         telcState.isSpeaking = false;
+        liveSpeakerEndedAt = Date.now();
         updateTelcVoiceStage();
       }
     };
@@ -672,7 +686,7 @@ function playGemini24kPcmChunk(base64Pcm) {
 async function runSilentGrammarCheck(msgIdx, germanText) {
   try {
     const clean = String(germanText || '').trim();
-    if (!clean || clean.split(/\s+/).length < 2) return;
+    if (!clean) return;
     const sc = getTelcCurrentScenario();
     const res = await fetch('/api/ai/deutsch-sprechen', {
       method: 'POST',
@@ -688,10 +702,15 @@ async function runSilentGrammarCheck(msgIdx, germanText) {
       })
     });
     const d = await res.json();
-    if (res.ok && d.correction && telcState.history[msgIdx]) {
-      telcState.history[msgIdx].correction = d.correction;
-      renderTelcStudioMessages();
+    if (!res.ok || !telcState.history[msgIdx]) return;
+    if (d.spellingFixedOnly && d.normalizedUserText && !(d.correction && d.correction.hasError)) {
+      telcState.history[msgIdx].text = d.normalizedUserText;
+      telcState.history[msgIdx].spellingFixed = true;
     }
+    if (d.correction) {
+      telcState.history[msgIdx].correction = d.correction;
+    }
+    renderTelcStudioMessages();
   } catch (e) {}
 }
 
@@ -712,9 +731,13 @@ async function startGeminiLiveCall() {
 
   try {
     if (!telcMicStream || !telcMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
-      telcMicStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
+      try {
+        telcMicStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (e) {
+        telcMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
     }
   } catch (err) {
     telcState.isLiveConnecting = false;
@@ -797,16 +820,22 @@ async function startGeminiLiveCall() {
 
             liveMicProc.onaudioprocess = (e) => {
               if (!liveWs || liveWs.readyState !== WebSocket.OPEN || !telcState.isLiveConnected) return;
+              const now = Date.now();
+              const speakerActive = telcState.isSpeaking || (now - liveSpeakerEndedAt < 380);
               const inp = e.inputBuffer.getChannelData(0);
               const copy = new Float32Array(inp.length);
-              copy.set(inp);
 
-              let sumSq = 0;
-              for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
-              const rms = Math.sqrt(sumSq / copy.length);
-              telcState.micLevel = Math.min(1, rms * 28);
+              if (speakerActive) {
+                // Naushniksiz rejim: karnay ovozi mikrofonga qaytmasligi uchun jim freym yuboramiz
+                telcState.micLevel = 0;
+              } else {
+                copy.set(inp);
+                let sumSq = 0;
+                for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
+                const rms = Math.sqrt(sumSq / copy.length);
+                telcState.micLevel = Math.min(1, rms * 28);
+              }
 
-              const now = Date.now();
               if (now - lastUi > 120) {
                 lastUi = now;
                 updateTelcMicUi();
@@ -994,10 +1023,19 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
 
   const merged = new Float32Array(totalLen);
   let pos = 0;
+  let peak = 0;
   for (let i = 0; i < pcmChunks.length; i++) {
-    merged.set(pcmChunks[i], pos);
-    pos += pcmChunks[i].length;
+    const ch = pcmChunks[i];
+    merged.set(ch, pos);
+    pos += ch.length;
+    for (let k = 0; k < ch.length; k++) {
+      const a = Math.abs(ch[k]);
+      if (a > peak) peak = a;
+    }
   }
+
+  // Noutbuk va telefonlarda naushniksiz gapirganda past ovozni avtomatik kuchaytirish (Soft AGC)
+  const agcGain = peak > 0.002 ? Math.min(10, 0.72 / peak) : 1;
 
   let offset = 44;
   for (let i = 0; i < outLen; i++) {
@@ -1005,7 +1043,7 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
     const endIdx = Math.min(totalLen, Math.max(startIdx + 1, Math.floor((i + 1) * ratio)));
     let acc = 0;
     for (let j = startIdx; j < endIdx; j++) acc += merged[j];
-    const sample = Math.max(-1, Math.min(1, acc / (endIdx - startIdx)));
+    const sample = Math.max(-1, Math.min(1, (acc / (endIdx - startIdx)) * agcGain));
     view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
     offset += 2;
   }
@@ -1018,9 +1056,13 @@ async function startRecorderMic(silentOnFail) {
 
   try {
     if (!telcMicStream || !telcMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
-      telcMicStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
+      try {
+        telcMicStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (e) {
+        telcMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
     }
   } catch (err) {
     if (!silentOnFail) {
@@ -1079,11 +1121,11 @@ async function startRecorderMic(silentOnFail) {
     }
 
     const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
-    if (capturedPeak < 0.0012) {
+    if (capturedPeak < 0.0002) {
       updateTelcMicUi();
       updateTelcVoiceStage();
       const devHint = trackLabel ? ` (${trackLabel})` : '';
-      showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — Windows/naushnik mikrofonini yoqing yoki yozib yuboring.`, 5000);
+      showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — Windows/telefon mikrofonini yoqing yoki yozib yuboring.`, 5000);
       return;
     }
 
@@ -1296,6 +1338,10 @@ async function sendTelcUserTurn(overrideText = null) {
 
   try {
     const res = await callDeutschSprechenApi(txt, 'reply');
+    if (res.spellingFixedOnly && res.normalizedUserText && !(res.correction && res.correction.hasError)) {
+      userMsgObj.text = res.normalizedUserText;
+      userMsgObj.spellingFixed = true;
+    }
     userMsgObj.correction = res.correction || null;
 
     telcState.history.push({

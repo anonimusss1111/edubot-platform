@@ -292,9 +292,16 @@ ${levelRules[lvl]}
 STRIKTE REGELN:
 1. "replyDe": Yoziladigan BARCHA gaplar FAQAT mukammal, jonli va tabiiy NEMIS TILIDA bo'lsin (markdown, *, ** yo'q!). O'quvchining oxirgi gapiga tabiiy javob ber, keyin esa keyingi ochilmagan Stichpunkt yoki suhbat oqimi bo'yicha aniq 1 ta savol/taklif ber (jami 1–3 ta qisqa gap).
 2. "replyUz": "replyDe" ning aniq va ravon o'zbekcha tarjimasi.
-3. "correction": O'quvchining oxirgi nemischa gapini xuddi S. Saidov grammatika ustozidek tekshir:
-   - Agar gap to'g'ri yoki juda kichik stilistik nyuans bo'lsa: "hasError": false, "correctedDe": "", "explanationUz": "Ajoyib! Grammatika va so'z tartibi to'g'ri.", "ruleTipUz": "<1 ta foydali qo'shimcha maslahat>"
-   - Agar V2 fe'l o'rni, artikl (der/die/das/den/dem), kelishik, Perfekt yoki fe'l tuslanishida xato bo'lsa: "hasError": true, "correctedDe": "<to'g'rilangan to'liq nemischa gap>", "explanationUz": "<o'zbek tilida juda sodda va aniq tushuntirish: nima uchun xato va qanday to'g'ri>", "ruleTipUz": "<qisqa oltin qoida>".
+3. "normalizedUserText", "spellingFixedOnly" va "correction": O'quvchining oxirgi nemischa gapini diqqat bilan tekshir va HARF/IMLO xatosini SO'Z/GRAMMATIKA xatosidan QAT'IY ajrat:
+   - A) Agar gapning grammatikasi va so'zlari TO'G'RI bo'lib, FAQAT harf/imlo/bosh harf xatosi bo'lsa (masalan «halo»→«Hallo», «usbekstan»→«Usbekistan», «heisse»→«heiße»):
+        "normalizedUserText": "<faqat imlosi to'g'rilangan matn>",
+        "spellingFixedOnly": true,
+        "correction": {"hasError": false, "errorType": "spelling", "correctedDe": "", "explanationUz": "Imlo (harf) tuzatildi.", "ruleTipUz": "<qisqa imlo eslatmasi>"}
+   - B) Agar gapda SO'ZNING O'ZI, artikl (der/die/das/den/dem), predlog, fe'l tuslanishi, zamon yoki so'z tartibi (V2) XATO bo'lsa — ZINHOR foydalanuvchi gapini qayta yozib yuborma ("normalizedUserText": "", "spellingFixedOnly": false)! Uning o'rniga:
+        "correction": {"hasError": true, "errorType": "grammar_or_word", "correctedDe": "<to'g'ri to'liq nemischa gap>", "explanationUz": "<o'zbek tilida juda aniq, sodda qilib 'Shu yerda bunday bo'ladi:' deb tushuntir — aynan qaysi so'z/qo'shimcha xato va nimaga bunday yozilishi kerakligini o'rgat>", "ruleTipUz": "<1 ta oltin qoida>"}
+   - C) Agar gap mutlaqo to'g'ri bo'lsa:
+        "normalizedUserText": "", "spellingFixedOnly": false,
+        "correction": {"hasError": false, "errorType": "none", "correctedDe": "", "explanationUz": "Ajoyib! Grammatika va talaffuz/yozuv to'g'ri.", "ruleTipUz": "<1 ta foydali qo'shimcha maslahat>"}
 4. "coveredPointIndices": Shu paytgacha suhbatda qamrab olingan Leitpunkt indekslari massivi (0 dan ${Math.max(0, points.length - 1)} gacha butun sonlar).
 5. "suggestedReplies": Ayni shu navbatda o'quvchi ishlata oladigan 2 ta zo'r va qisqa ${lvl} darajadagi tayyor nemischa javob/Redemittel varianti: [{"de":"...","uz":"..."},{"de":"...","uz":"..."}].
 6. "telcScore": Rasmiy telc mezonlari asosida joriy baho (har mezon 0..5 butun yoki 0.5 son):
@@ -359,10 +366,15 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Codeblock)!`;
       success: true,
       replyDe: sanitizeAiResponse(parsed.replyDe || 'Sehr gut! Erzählen Sie bitte weiter.'),
       replyUz: sanitizeAiResponse(parsed.replyUz || ''),
+      normalizedUserText: isStart || isEval || Boolean(corr.hasError)
+        ? ''
+        : sanitizeAiResponse(parsed.normalizedUserText || ''),
+      spellingFixedOnly: !isStart && !isEval && !corr.hasError && Boolean(parsed.spellingFixedOnly && parsed.normalizedUserText),
       correction: isStart || isEval
-        ? { hasError: false, correctedDe: '', explanationUz: '', ruleTipUz: '' }
+        ? { hasError: false, errorType: 'none', correctedDe: '', explanationUz: '', ruleTipUz: '' }
         : {
             hasError: Boolean(corr.hasError),
+            errorType: corr.errorType || (corr.hasError ? 'grammar_or_word' : 'none'),
             correctedDe: sanitizeAiResponse(corr.correctedDe || ''),
             explanationUz: sanitizeAiResponse(corr.explanationUz || ''),
             ruleTipUz: sanitizeAiResponse(corr.ruleTipUz || '')
@@ -1328,6 +1340,284 @@ router.post('/tts', async (req, res) => {
     res.send(audioBuf);
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+// ===== PRO VOICE CHAT: OVOZ -> MATN -> AI -> OVOZ (bir so'rovda to'liq pipeline) =====
+router.post('/voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, async (req, res) => {
+  try {
+    await consumeAIUsage(req.user._id, 'chat');
+
+    const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!audioBuf || audioBuf.length < 400) {
+      return res.status(400).json({ message: 'Audio yuborilmadi yoki juda qisqa.' });
+    }
+
+    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
+    const ext = contentType.includes('mp4') || contentType.includes('m4a')
+      ? 'm4a'
+      : contentType.includes('mpeg') || contentType.includes('mp3')
+        ? 'mp3'
+        : contentType.includes('ogg')
+          ? 'ogg'
+          : contentType.includes('wav')
+            ? 'wav'
+            : 'webm';
+
+    // ---------- 1-QADAM: OVOZNI MATNGA AYLANTRISH (Groq Whisper) ----------
+    const apiKey = process.env.GROQ_API_KEY || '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';
+    const boundary = '----EduBotVoiceChat' + Date.now() + Math.random().toString(16).slice(2);
+    const head = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.${ext}\"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
+      'utf8'
+    );
+    const tail = Buffer.from(
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nuz` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\nEduBot AI o'quvchi bilan ovozli muloqot.` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson` +
+      `\r\n--${boundary}--\r\n`,
+      'utf8'
+    );
+    const body = Buffer.concat([head, audioBuf, tail]);
+
+    const userText = await new Promise((resolve, reject) => {
+      const gReq = https.request({
+        hostname: 'api.groq.com',
+        path: '/openai/v1/audio/transcriptions',
+        method: 'POST',
+        agent: keepAliveAgent,
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length
+        }
+      }, (gRes) => {
+        let data = '';
+        gRes.on('data', c => data += c);
+        gRes.on('end', () => {
+          try {
+            const p = JSON.parse(data);
+            if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
+              return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
+            }
+            resolve(String(p.text || '').trim());
+          } catch (e) { reject(e); }
+        });
+      });
+      gReq.setTimeout(25000, () => gReq.destroy(new Error('STT javobi kechikdi')));
+      gReq.on('error', reject);
+      gReq.write(body);
+      gReq.end();
+    });
+
+    if (!userText) {
+      return res.json({
+        success: true,
+        userText: '',
+        aiText: "Afsus, hech nima eshitilmadi. Iltimos, mikrofonga yaqinroq gapiring va qaytadan urinib ko'ring.",
+        audio: null,
+        audioMime: 'audio/mpeg'
+      });
+    }
+
+    // ---------- 2-QADAM: AI JAVOB (Groq LLM) ----------
+    const sys = `Sen EduBot AI - professional o'quvchi yordachisiz. Foydalanuvchi siz bilan ovoz bilan muloqot qilmoqda.\nQoidalar:\n1. Javobni FAQAT toza, qisqa va aniq o'zbek tilida yoz (maksimal 200 so'z).\n2. Markdown belgilarini (* ** # _ ~) ISHLATMA.\n3. Samimiy, doslugan va yordamchi uslubda bo'lsin.\n4. Agar foydalanuvchi savol bo'rsa - batafsil, lekin oson tushunilirda javob ber.\n5. Javob eshitilishi qulay bo'lsin (juda uzun bo'lmasin).`;
+    const aiReply = await callGroq(
+      [
+        { role: 'system', content: sys },
+        { role: 'user', content: userText }
+      ],
+      1200,
+      0.5,
+      'openai/gpt-oss-120b'
+    );
+    const aiText = sanitizeAiResponse(aiReply);
+
+    // ---------- 2.5-QADAM: AI O'ZINI TAHLIL QILADI VA TO'G'RILADI (Self-Correction) ----------
+    // AI o'z javobini qayta tekshiradi, xatolarni aniqlaydi va kuchliroq, aniqroq versiyasini yozadi
+    let correctedAiText = aiText;
+    let correctionNote = '';
+    try {
+      const correctionSys = `Sen EduBot AI - o'z javobingizni kritik tahlil qiluvchi professional redaktor-is.\nFoydalanuvchi siz bilan ovoz bilan muloqot qilmoqda, shuning uchun javob:\n- FAQAT toza o'zbek tilida bo'lishi kerak (maksimal 200 so'z).\n- Markdown belgilarini (* ** # _ ~) ISHLATMA.\n- Samimiy, qisqa, aniq va eshitilishi qulay bo'lishi kerak.\n- Xato, noto'g'ri yoki etilmagan qismlar bo'lsa - ulani to'g'rilab, aniqlash kerak.\n- Agar asosiy javob allaqachon to'g'ri bo'lsa - uni o'zgarmasdan qaytarishingiz mumkin.\n\nVAZIFA: Quyidagi AI javobini o'zingiz tahlil qiling. Agar xato yoki kamqarilgan qism topilsa, uni to'g'irang va yakuniy aniq javobni yozing. Faqat yakuniy javobni yozing, izoh yoki qismnoma qo'shma.`;
+      const correctionReply = await callGroq(
+        [
+          { role: 'system', content: correctionSys },
+          { role: 'user', content: `Foydalanuvchining xabari: "${userText}"\n\nAIning boshiqchi javobi: "${aiText}"\n\nYuqoridagi AI javobini tahlil qilib, xatolarini to'g'rilab, yakuniy aniq versiyasini faqat toza matn sifatida qaytar.` }
+        ],
+        1200,
+        0.3,
+        'openai/gpt-oss-120b'
+      );
+      correctedAiText = sanitizeAiResponse(correctionReply);
+      if (correctedAiText && correctedAiText !== aiText) {
+        correctionNote = ' (AI o’zini to‘g’irdi)';
+      }
+    } catch (corrErr) {
+      console.warn('[Voice-Chat Self-Correction]', corrErr.message);
+      // Agar self-correction xatosa bo'lsa - boshiqchi javobdan foydalanamiz
+      correctedAiText = aiText;
+    }
+
+    // ---------- 3-QADAM: JAVOBNI OVOZGA AYLANTRISH (TTS) ----------
+    let audioBase64 = null;
+    try {
+      const ttsBuf = await generateTTSBuffer(correctedAiText, 'uz-UZ-MadinaNeural');
+      if (ttsBuf && Buffer.isBuffer(ttsBuf)) {
+        audioBase64 = ttsBuf.toString('base64');
+      }
+    } catch (ttsErr) {
+      console.warn('[Voice-Chat TTS]', ttsErr.message);
+    }
+
+    res.json({
+      success: true,
+      userText,
+      aiText: correctedAiText,
+      rawAiText: aiText,
+      correctionNote,
+      audio: audioBase64,
+      audioMime: 'audio/mpeg'
+    });
+
+  } catch (err) {
+    console.error('[Voice-Chat Error]', err.message);
+    res.status(500).json({ message: 'Ovozli suhbat xatosi: ' + err.message });
+  }
+});
+
+// ===== NEMISCHA OVZLI SUHBAT: DEUTSCH STT -> TO'GIRILAISH -> AI JAVOB -> DEUTSCH TTS =====
+router.post('/deutsch-voice-chat', express.raw({ type: '*/*', limit: '12mb' }), async (req, res) => {
+  try {
+    const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!audioBuf || audioBuf.length < 400) {
+      return res.status(400).json({ message: 'Audio yuborilmadi yoki juda qisqa.' });
+    }
+
+    const contentType = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
+    const ext = contentType.includes('mp4') || contentType.includes('m4a')
+      ? 'm4a'
+      : contentType.includes('mpeg') || contentType.includes('mp3')
+        ? 'mp3'
+        : contentType.includes('ogg')
+          ? 'ogg'
+          : contentType.includes('wav')
+            ? 'wav'
+            : 'webm';
+
+    // ---------- 1-QADAM: NEMISCHA OVZNI MATNGA AYLANTRISH (Whisper, til=de) ----------
+    const apiKey = process.env.GROQ_API_KEY || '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';
+    const boundary = '----EduBotDeutsch' + Date.now() + Math.random().toString(16).slice(2);
+    const head = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.${ext}\"\r\nContent-Type: ${contentType || 'audio/webm'}\r\n\r\n`,
+      'utf8'
+    );
+    const tail = Buffer.from(
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nde` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\ntelc Deutsch Sprechen A1 A2 B1 B2. Hallo, ich heiße Akmal und komme aus Usbekistan.` +
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson` +
+      `\r\n--${boundary}--\r\n`,
+      'utf8'
+    );
+    const body = Buffer.concat([head, audioBuf, tail]);
+
+    const userTextDe = await new Promise((resolve, reject) => {
+      const gReq = https.request({
+        hostname: 'api.groq.com',
+        path: '/openai/v1/audio/transcriptions',
+        method: 'POST',
+        agent: keepAliveAgent,
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length
+        }
+      }, (gRes) => {
+        let data = '';
+        gRes.on('data', c => data += c);
+        gRes.on('end', () => {
+          try {
+            const p = JSON.parse(data);
+            if (gRes.statusCode < 200 || gRes.statusCode >= 300) {
+              return reject(new Error(p.error?.message || `Whisper HTTP ${gRes.statusCode}`));
+            }
+            resolve(String(p.text || '').trim());
+          } catch (e) { reject(e); }
+        });
+      });
+      gReq.setTimeout(25000, () => gReq.destroy(new Error('STT javobi kechikdi')));
+      gReq.on('error', reject);
+      gReq.write(body);
+      gReq.end();
+    });
+
+    if (!userTextDe) {
+      return res.json({
+        success: true,
+        userTextDe: '',
+        correctedDe: '',
+        aiTextDe: "Afsus, hech nima eshitilmadi. Iltimos, mikrofonga yaqinroq nemischa gapiring va qaytadan urinib ko'ring.",
+        audio: null,
+        audioMime: 'audio/mpeg'
+      });
+    }
+
+    // ---------- 2-QADAM: NEMISCHA TO'GIRILAVCHI + AI JAVOB (Groq) ----------
+    const sysDe = `Du bist eine freundliche, geduldige Deutsch-Lehrerin (EduBot). Der Lernende spricht mit dir auf Deutsch.\n\nREGELN:\n1. Antworte AUSSCHLIESSLICH auf Deutsch.\n2. Schreibe den Satz des Lernenden EXAKT so, wie er gesagt wurde — verändere, übersetze oder formuliere ihn NICHT um. Korrigiere NUR tatsächliche Grammatikfehler sanft und gib den korrigierten Satz separat aus. Wenn der Satz richtig ist, schreibe 'Keine Korrektur nötig.'\n3. Deine Antwort soll kurz, natürlich und verständlich sein (max. 3-4 Sätze).\n4. Stelle am Ende immer eine einfache Frage auf Deutsch, damit das Gespräch weitergeht.\n5. Kein Markdown, keine Sternchen, keine Hashtags.\n\nFORMAT (nur reiner Text):\nKorrektur: <korrigierter Satz des Lernenden oder 'Keine Korrektur nötig.'>\nLehrer: <deine deutsche Antwort mit einer Frage am Ende>`;
+
+    const aiReplyDe = await callGroq(
+      [
+        { role: 'system', content: sysDe },
+        { role: 'user', content: `Lernender sagt: "${userTextDe}"` }
+      ],
+      1000,
+      0.4,
+      'openai/gpt-oss-120b'
+    );
+    const rawReplyDe = sanitizeAiResponse(aiReplyDe);
+
+    // Parse Korrektur und Lehrer
+    let correctedDe = '';
+    let aiTextDe = rawReplyDe;
+    let hasCorrection = false;
+    const korrIdx = rawReplyDe.indexOf('Korrektur:');
+    const lehrerIdx = rawReplyDe.indexOf('Lehrer:');
+    if (korrIdx !== -1 && lehrerIdx !== -1) {
+      correctedDe = rawReplyDe.slice(korrIdx + 10, lehrerIdx).trim();
+      aiTextDe = rawReplyDe.slice(lehrerIdx + 8).trim();
+      const korrekturLower = correctedDe.toLowerCase();
+      if (korrekturLower && !korrekturLower.includes('keine korrektur nötig') && !korrekturLower.includes('keine fehler')) {
+        hasCorrection = true;
+      }
+    } else if (lehrerIdx !== -1) {
+      aiTextDe = rawReplyDe.slice(lehrerIdx + 8).trim();
+    }
+
+    // ---------- 3-QADAM: NEMISCHA JAVOBNI OVZGA AYLANTRISH (TTS de-DE-KatjaNeural) ----------
+    let audioBase64 = null;
+    try {
+      const ttsBuf = await generateTTSBuffer(aiTextDe, 'de-DE-KatjaNeural');
+      if (ttsBuf && Buffer.isBuffer(ttsBuf)) {
+        audioBase64 = ttsBuf.toString('base64');
+      }
+    } catch (ttsErr) {
+      console.warn('[Deutsch Voice-Chat TTS]', ttsErr.message);
+    }
+
+    res.json({
+      success: true,
+      userTextDe,
+      correctedDe: correctedDe || 'Keine Korrektur nötig.',
+      hasCorrection,
+      aiTextDe,
+      audio: audioBase64,
+      audioMime: 'audio/mpeg'
+    });
+
+  } catch (err) {
+    console.error('[Deutsch Voice-Chat Error]', err.message);
+    res.status(500).json({ message: 'Nemishcha ovozli suhbat xatosi: ' + err.message });
   }
 });
 
