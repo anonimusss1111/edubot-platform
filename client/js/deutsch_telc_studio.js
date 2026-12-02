@@ -12,7 +12,7 @@ const telcState = {
   rateMode: 'auto',
   autoCall: true,
   showUz: false,
-  headphoneMode: localStorage.getItem('edubot_headphone_mode') === '1',
+  headphoneMode: localStorage.getItem('edubot_headphone_manual') === '1',
   selectedDeviceId: localStorage.getItem('edubot_mic_id') || '',
   micDevices: [],
   isLiveConnected: false,
@@ -169,6 +169,7 @@ let telcAudioEl = null;
 let telcUnlockedAudioEl = null;
 let telcAudioObjUrl = null;
 let telcTtsBufferSrc = null;
+let telcSpeechSeqToken = 0;
 let telcMicStream = null;
 let telcRecorder = null;
 let telcMediaRecorder = null;
@@ -352,9 +353,6 @@ async function refreshMicDevices(autoSelectHeadset = false) {
     telcState.micDevices = mics;
     const detectedHeadset = mics.find((m) => !LOOPBACK_MIC_RE.test(m.label || '') && HEADSET_MIC_RE.test(m.label || ''));
     const firstRealMic = detectedHeadset || mics.find((m) => m.deviceId && !LOOPBACK_MIC_RE.test(m.label || ''));
-    if (detectedHeadset && localStorage.getItem('edubot_headphone_mode') === null) {
-      telcState.headphoneMode = true;
-    }
     if (!telcState.selectedDeviceId && mics.length) {
       if (autoSelectHeadset && detectedHeadset) {
         telcState.selectedDeviceId = detectedHeadset.deviceId || '';
@@ -396,11 +394,6 @@ function setTelcMicDevice(deviceId) {
   telcState.selectedDeviceId = deviceId || '';
   if (telcState.selectedDeviceId) localStorage.setItem('edubot_mic_id', telcState.selectedDeviceId);
   else localStorage.removeItem('edubot_mic_id');
-  const active = (telcState.micDevices || []).find((m) => m.deviceId === telcState.selectedDeviceId);
-  if (active && /head|ear|airpod|bud|bluetooth|hands-free|jabra|usb/i.test(active.label || '')) {
-    telcState.headphoneMode = true;
-    localStorage.setItem('edubot_headphone_mode', '1');
-  }
   releaseTelcMicHardware();
   if (telcState.isLiveConnected) {
     startGeminiLiveCall();
@@ -411,6 +404,7 @@ function setTelcMicDevice(deviceId) {
 
 function toggleTelcHeadphones() {
   telcState.headphoneMode = !telcState.headphoneMode;
+  localStorage.setItem('edubot_headphone_manual', telcState.headphoneMode ? '1' : '0');
   localStorage.setItem('edubot_headphone_mode', telcState.headphoneMode ? '1' : '0');
   renderTelcStudioShell();
 }
@@ -519,6 +513,7 @@ function stopGeminiLiveCall(releaseMic = true) {
 }
 
 function stopTelcAudio() {
+  telcSpeechSeqToken++;
   clearLivePlaybackQueue();
   if (telcTtsBufferSrc) {
     try { telcTtsBufferSrc.onended = null; telcTtsBufferSrc.stop(); telcTtsBufferSrc.disconnect(); } catch (e) {}
@@ -597,41 +592,22 @@ function stopTelcMic(abortOnly = true, releaseHardware = false) {
   updateTelcVoiceStage();
 }
 
-function speakTelcAudio(text, options = {}) {
-  const clean = String(text || '').replace(/[«»"'`*#]/g, '').trim();
-  if (!clean) {
-    if (typeof options.onEnd === 'function') options.onEnd();
-    return;
-  }
-  stopTelcAudio();
+function playSingleTtsSegment(seg, seqToken) {
+  return new Promise(async (resolve) => {
+    const clean = String((seg && seg.text) || '').replace(/[«»"'`*#]/g, '').trim();
+    if (!clean || seqToken !== telcSpeechSeqToken) return resolve();
 
-  const isBilingual = /\[\[DE\]\]/i.test(clean);
-  const voice = options.voice || (isBilingual ? getTelcBilingualVoiceId() : getTelcGermanVoiceId());
-  const rate = options.slow ? '-25%' : (options.rate || (isBilingual ? '-10%' : getTelcRateValue()));
-
-  telcState.isSpeaking = true;
-  updateTelcVoiceStage();
-
-  fetch('/api/ai/tts?v=5', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: clean, voice, rate })
-  })
-    .then((r) => {
+    const voice = seg.voice || getTelcGermanVoiceId();
+    const rate = seg.rate || getTelcRateValue();
+    try {
+      const r = await fetch('/api/ai/tts?v=5', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean, voice, rate })
+      });
       if (!r.ok) throw new Error('TTS HTTP ' + r.status);
-      return r.blob();
-    })
-    .then(async (blob) => {
-      if (!telcState.isSpeaking) return;
-      const done = () => {
-        telcState.isSpeaking = false;
-        if (telcAudioObjUrl) {
-          try { URL.revokeObjectURL(telcAudioObjUrl); } catch (e) {}
-          telcAudioObjUrl = null;
-        }
-        updateTelcVoiceStage();
-        if (typeof options.onEnd === 'function') options.onEnd();
-      };
+      const blob = await r.blob();
+      if (seqToken !== telcSpeechSeqToken) return resolve();
 
       const objUrl = URL.createObjectURL(blob);
       telcAudioObjUrl = objUrl;
@@ -639,14 +615,28 @@ function speakTelcAudio(text, options = {}) {
       audio.src = objUrl;
       audio.currentTime = 0;
       telcAudioEl = audio;
-      audio.onended = done;
-      audio.onerror = done;
+
+      let settled = false;
+      const finishSeg = () => {
+        if (settled) return;
+        settled = true;
+        audio.onended = null;
+        audio.onerror = null;
+        if (telcAudioObjUrl === objUrl) {
+          try { URL.revokeObjectURL(objUrl); } catch (e) {}
+          telcAudioObjUrl = null;
+        }
+        resolve();
+      };
+      audio.onended = finishSeg;
+      audio.onerror = finishSeg;
 
       try {
         await audio.play();
         return;
       } catch (playErr) {
-        // Fallback through pre-unlocked Web AudioContext when HTMLAudio autoplay is restricted
+        audio.onended = null;
+        audio.onerror = null;
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
@@ -654,44 +644,137 @@ function speakTelcAudio(text, options = {}) {
             if (livePlayCtx.state === 'suspended') await livePlayCtx.resume();
             const arr = await blob.arrayBuffer();
             const decoded = await livePlayCtx.decodeAudioData(arr);
-            if (!telcState.isSpeaking) return;
+            if (seqToken !== telcSpeechSeqToken) return finishSeg();
             const bSrc = livePlayCtx.createBufferSource();
             bSrc.buffer = decoded;
             bSrc.connect(livePlayCtx.destination);
             telcTtsBufferSrc = bSrc;
             bSrc.onended = () => {
               if (telcTtsBufferSrc === bSrc) telcTtsBufferSrc = null;
-              done();
+              finishSeg();
             };
             bSrc.start(0);
             return;
           }
         } catch (_) {}
-        done();
+        return finishSeg();
       }
-    })
-    .catch(() => {
+    } catch (_) {
+      if (seqToken !== telcSpeechSeqToken) return resolve();
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         try {
-          const utt = new SpeechSynthesisUtterance(clean.replace(/\[\[\/?DE\]\]/g, ''));
-          utt.lang = isBilingual
-            ? (studioLangCode() === 'en' ? 'en-US' : studioLangCode() === 'de' ? 'de-DE' : 'uz-UZ')
-            : (isEnStudio() ? 'en-GB' : 'de-DE');
-          utt.rate = options.slow ? 0.78 : 0.96;
-          utt.onend = () => {
-            telcState.isSpeaking = false;
-            updateTelcVoiceStage();
-            if (typeof options.onEnd === 'function') options.onEnd();
-          };
-          utt.onerror = utt.onend;
+          const utt = new SpeechSynthesisUtterance(clean);
+          utt.lang = seg.speechLang || (isEnStudio() ? 'en-GB' : 'de-DE');
+          utt.rate = seg.slow ? 0.8 : 0.96;
+          utt.onend = () => resolve();
+          utt.onerror = () => resolve();
           window.speechSynthesis.speak(utt);
           return;
         } catch (e) {}
       }
-      telcState.isSpeaking = false;
-      updateTelcVoiceStage();
-      if (typeof options.onEnd === 'function') options.onEnd();
+      resolve();
+    }
+  });
+}
+
+async function speakTelcSegments(segments, options = {}) {
+  const list = (Array.isArray(segments) ? segments : []).filter((s) => s && String(s.text || '').trim());
+  if (!list.length) {
+    if (typeof options.onEnd === 'function') options.onEnd();
+    return;
+  }
+  stopTelcAudio();
+  const seqToken = telcSpeechSeqToken;
+  telcState.isSpeaking = true;
+  updateTelcVoiceStage();
+
+  for (const seg of list) {
+    if (seqToken !== telcSpeechSeqToken) break;
+    await playSingleTtsSegment(seg, seqToken);
+  }
+
+  if (seqToken === telcSpeechSeqToken) {
+    telcState.isSpeaking = false;
+    updateTelcVoiceStage();
+    if (typeof options.onEnd === 'function') options.onEnd();
+  }
+}
+
+function parseMixedVoiceSegments(text, slow = false) {
+  const src = String(text || '').trim();
+  const parts = [];
+  const tagRe = /\[\[(?:DE|TARGET)\]\]([\s\S]*?)\[\[\/(?:DE|TARGET)\]\]/gi;
+  let lastIdx = 0;
+  let m;
+  const uiLangVoice = getTelcBilingualVoiceId();
+  const uiSpeechLang = studioLangCode() === 'en' ? 'en-US' : studioLangCode() === 'de' ? 'de-DE' : 'uz-UZ';
+  const targetVoice = getTelcGermanVoiceId();
+  const targetSpeechLang = isEnStudio() ? 'en-GB' : 'de-DE';
+
+  while ((m = tagRe.exec(src)) !== null) {
+    const before = src.slice(lastIdx, m.index).trim();
+    if (before) parts.push({ text: before, voice: uiLangVoice, rate: '-6%', speechLang: uiSpeechLang });
+    const inner = String(m[1] || '').trim();
+    if (inner) parts.push({ text: inner, voice: targetVoice, rate: slow ? '-25%' : '-12%', slow: true, speechLang: targetSpeechLang });
+    lastIdx = tagRe.lastIndex;
+  }
+  const rest = src.slice(lastIdx).trim();
+  if (rest) {
+    parts.push({
+      text: rest,
+      voice: parts.length ? uiLangVoice : targetVoice,
+      rate: parts.length ? '-6%' : (slow ? '-25%' : getTelcRateValue()),
+      slow,
+      speechLang: parts.length ? uiSpeechLang : targetSpeechLang
     });
+  }
+  return parts;
+}
+
+function speakTelcAudio(text, options = {}) {
+  const raw = String(text || '').trim();
+  if (!raw) {
+    if (typeof options.onEnd === 'function') options.onEnd();
+    return;
+  }
+  if (/\[\[(?:DE|TARGET)\]\]/i.test(raw)) {
+    const segs = parseMixedVoiceSegments(raw, Boolean(options.slow));
+    speakTelcSegments(segs, options);
+    return;
+  }
+  const clean = raw.replace(/[«»"'`*#]/g, '').trim();
+  if (!clean) {
+    if (typeof options.onEnd === 'function') options.onEnd();
+    return;
+  }
+  speakTelcSegments([{
+    text: clean,
+    voice: options.voice || getTelcGermanVoiceId(),
+    rate: options.slow ? '-25%' : (options.rate || getTelcRateValue()),
+    slow: Boolean(options.slow),
+    speechLang: isEnStudio() ? 'en-GB' : 'de-DE'
+  }], options);
+}
+
+function speakTelcRetryCoach(coach, options = {}) {
+  if (!coach || !coach.expectedPhrase) {
+    if (typeof options.onEnd === 'function') options.onEnd();
+    return;
+  }
+  const male = telcState.voice === 'Conrad' || telcState.voice === 'Brian';
+  const uzVoice = male ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
+  const uzLang = 'uz-UZ';
+  const targetVoice = getTelcGermanVoiceId();
+  const targetLang = isEnStudio() ? 'en-GB' : 'de-DE';
+
+  const intro = coach.coachIntroUz || "Siz so‘zni yaxshilab aytmadingiz! To‘g‘risi bunday aytiladi:";
+  const outro = coach.coachOutroUz || "Endi qaytadan aniqroq ayting!";
+
+  speakTelcSegments([
+    { text: intro, voice: uzVoice, rate: '-5%', speechLang: uzLang },
+    { text: coach.expectedPhrase, voice: targetVoice, rate: '-18%', slow: true, speechLang: targetLang },
+    { text: outro, voice: uzVoice, rate: '-5%', speechLang: uzLang }
+  ], options);
 }
 
 function updateLiveCallBtnUi() {
@@ -1101,12 +1184,23 @@ function renderTelcStudioMessages() {
     }
 
     const corr = m.correction;
-    const hasFix = corr && corr.hasError && corr.correctedDe;
+    const pc = m.pronunciationCoach && m.pronunciationCoach.needsRetry && m.pronunciationCoach.expectedPhrase ? m.pronunciationCoach : null;
+    const hasFix = !pc && corr && corr.hasError && corr.correctedDe;
     return `
       <div class="voice-msg-row user">
         <div class="voice-bubble user">
           <div class="voice-msg-text">${telcEsc(m.text)}</div>
           ${m.spellingSuggestion ? `<div class="voice-inline-ok">✍️ ${telcEsc(m.spellingSuggestion)}</div>` : (m.spellingFixed ? `<div class="voice-inline-ok">${ui.spellingFixed}</div>` : '')}
+          ${pc ? `
+            <div class="voice-retry-card" onclick="speakTelcRetryMsg(${idx})">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span>🎙️ To‘g‘ri talaffuzi: <strong>«${telcEsc(pc.expectedPhrase)}»</strong></span>
+                <span style="font-size:0.71rem;background:rgba(56,189,248,0.2);color:#0284c7;padding:2px 8px;border-radius:999px;font-weight:900;">🔊 Qayta eshitish</span>
+              </div>
+              ${pc.coachIntroUz ? `<div style="font-size:0.76rem;margin-top:4px;font-weight:800;">🗣️ ${telcEsc(pc.coachIntroUz)} ${telcEsc(pc.coachOutroUz || '')}</div>` : ''}
+              ${pc.issueUz ? `<div style="font-size:0.74rem;margin-top:3px;opacity:0.9;">${telcEsc(pc.issueUz)}</div>` : ''}
+            </div>
+          ` : ''}
           ${hasFix ? `
             <div class="voice-inline-fix" onclick="speakTelcCorrection(${idx})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -1116,7 +1210,7 @@ function renderTelcStudioMessages() {
               ${corr.explanationUz ? `<div style="font-size:0.76rem;color:var(--de-fix-title);margin-top:4px;line-height:1.42;"><strong>${ui.whyHere}</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
               ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:var(--de-fix-text);margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
             </div>
-          ` : (!m.spellingSuggestion && !m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${ui.correctOk}</div>` : '')}
+          ` : (!pc && !m.spellingSuggestion && !m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${ui.correctOk}</div>` : '')}
         </div>
       </div>
     `;
@@ -1139,10 +1233,18 @@ function renderTelcStudioMessages() {
 }
 
 function speakTelcCorrection(msgIdx) {
+  unlockAudioContextsSync();
   const m = telcState.history[msgIdx];
   if (!m || !m.correction || !m.correction.correctedDe) return;
   const c = m.correction;
   speakTelcAudio(`[[DE]]${c.correctedDe}.[[/DE]] ${c.explanationUz || ''} ${c.ruleTipUz || ''}`);
+}
+
+function speakTelcRetryMsg(msgIdx) {
+  unlockAudioContextsSync();
+  const m = telcState.history[msgIdx];
+  if (!m || !m.pronunciationCoach) return;
+  speakTelcRetryCoach(m.pronunciationCoach);
 }
 
 function speakTelcLastAi(isSlow) {
@@ -1617,8 +1719,8 @@ function encodePcmToWavBlob(pcmChunks, inputSampleRate) {
     if (a > peak) peak = a;
   }
 
-  // Xavfsiz kuchaytirish (max 12x, shovqinni 90x kuchaytirib Whisper adashishini oldini oladi)
-  const agcGain = peak >= 0.003 ? Math.min(12, 0.65 / peak) : 1;
+  // Past ovozli naushnik/mikrofonlarni ham toza kuchaytirish (Soft AGC + DC fix)
+  const agcGain = peak >= 0.00025 ? Math.min(55, 0.72 / peak) : 1;
 
   let offset = 44;
   for (let i = 0; i < outLen; i++) {
@@ -1699,6 +1801,9 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
   let worklet = null;
   let muteGain = null;
   let tdBuf = null;
+  let pcmCallbackCount = 0;
+  let peakRms = 0;
+  let collectedSamples = 0;
   if (telcAudioCtx && telcMicStream) {
     try {
       src = telcAudioCtx.createMediaStreamSource(telcMicStream);
@@ -1713,6 +1818,7 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
 
       const pushPcmFrame = (input) => {
         if (!telcState.isListening || !telcRecorder) return;
+        pcmCallbackCount++;
         const copy = new Float32Array(input.length);
         let mean = 0;
         for (let i = 0; i < input.length; i++) mean += input[i];
@@ -1758,13 +1864,12 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
   telcSpeechHeard = false;
   telcSpeechStartedAt = Date.now();
   telcLastVoiceAt = Date.now();
-  let peakRms = 0;
-  let noiseFloor = 0.0008;
+  let speechFrames = 0;
+  let noiseFloor = 0.0005;
   let noiseSamples = 0;
   let noiseSum = 0;
   let rawRetried = rawRetry;
   const maxSamples = Math.round(((telcAudioCtx && telcAudioCtx.sampleRate) || 48000) * 35);
-  let collectedSamples = 0;
 
   const stopTimerCleanup = () => {
     if (telcVadTimerId) {
@@ -1811,14 +1916,11 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       return;
     }
 
+    // Primary: normalized 16kHz PCM WAV (proven across headphones & laptops); Fallback: MediaRecorder Blob
     let uploadBlob = null;
-    const hasNativeAudio = Boolean(nativeBlob && nativeBlob.size >= 1600);
-    const hasClearPcm = Boolean(pcmChunks.length && capturedPeak >= 0.0025);
-    if (capturedPeak < 0.0022 && (!nativeBlob || nativeBlob.size < 2400)) {
-      uploadBlob = null;
-    } else if (hasNativeAudio && (isMobile || !hasClearPcm || capturedPeak < 0.006)) {
-      uploadBlob = nativeBlob;
-    } else if (hasClearPcm) {
+    const hasNativeAudio = Boolean(nativeBlob && nativeBlob.size >= 1100);
+    const hasClearPcm = Boolean(pcmChunks.length && capturedPeak >= 0.00018);
+    if (hasClearPcm) {
       uploadBlob = encodePcmToWavBlob(pcmChunks, telcAudioCtx ? telcAudioCtx.sampleRate : 48000);
     } else if (hasNativeAudio) {
       uploadBlob = nativeBlob;
@@ -1891,16 +1993,17 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       noiseFloor = Math.max(0.0004, Math.min(0.008, noiseSum / noiseSamples));
     }
 
-    const speechThreshold = Math.max(0.0018, Math.min(0.018, noiseFloor * 2.3));
+    const speechThreshold = Math.max(0.001, Math.min(0.015, noiseFloor * 2.1));
     telcState.micLevel = Math.min(1, rms * 55);
     if (rms > speechThreshold) {
-      telcSpeechHeard = true;
+      speechFrames++;
+      if (speechFrames >= 3) telcSpeechHeard = true;
       telcLastVoiceAt = now;
     }
     updateTelcMicUi();
 
     // Auto-recover ONCE if Windows AEC/Headset muted incoming WebRTC stream!
-    if (!rawRetried && !telcState.headphoneMode && (now - telcSpeechStartedAt > 1600) && peakRms < 0.00018) {
+    if (!rawRetried && !telcState.headphoneMode && (now - telcSpeechStartedAt > 1600) && peakRms < 0.00012 && pcmCallbackCount > 2) {
       rawRetried = true;
       stopTelcMic(true, true);
       startRecorderMic(silentOnFail, true);
@@ -1912,14 +2015,14 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       return;
     }
 
-    if (telcSpeechHeard && (now - telcLastVoiceAt > 1500) && (now - telcSpeechStartedAt > 1000)) {
+    if (telcSpeechHeard && (now - telcLastVoiceAt > 1600) && (now - telcSpeechStartedAt > 1100)) {
       stopTelcMic(false, false);
       return;
     }
 
     if (!telcSpeechHeard && (now - telcSpeechStartedAt > 9500)) {
       const mBytes = mediaChunks.reduce((acc, b) => acc + (b ? b.size : 0), 0);
-      if (mBytes >= 2400 && (isMobile || peakRms >= 0.0015)) {
+      if (mBytes >= 1400 || peakRms >= 0.0003) {
         stopTelcMic(false, false);
       } else {
         stopTelcMic(true, false);
@@ -2074,11 +2177,19 @@ async function sendTelcUserTurn(overrideText = null) {
       }
     }
     userMsgObj.correction = res.correction || null;
+    const pCoach = res.pronunciationCoach && res.pronunciationCoach.needsRetry && res.pronunciationCoach.expectedPhrase
+      ? res.pronunciationCoach
+      : null;
+    if (pCoach) {
+      userMsgObj.pronunciationCoach = pCoach;
+    }
 
     telcState.history.push({
       role: 'assistant',
       text: res.replyDe,
-      uz: res.replyUz || ''
+      uz: pCoach
+        ? `${pCoach.coachIntroUz} ${pCoach.coachOutroUz || ''}`.trim()
+        : (res.replyUz || '')
     });
     if (Array.isArray(res.suggestedReplies) && res.suggestedReplies.length) {
       telcState.hints = res.suggestedReplies;
@@ -2089,13 +2200,16 @@ async function sendTelcUserTurn(overrideText = null) {
     renderTelcStudioMessages();
     updateTelcVoiceStage();
 
-    speakTelcAudio(res.replyDe, {
-      onEnd: () => {
-        if (telcState.autoCall && !telcState.finalReport) {
-          setTimeout(() => toggleTelcMic(true, true), 280);
-        }
+    const onCoachOrAiDone = () => {
+      if ((telcState.autoCall || pCoach) && !telcState.finalReport) {
+        setTimeout(() => toggleTelcMic(true, true), 280);
       }
-    });
+    };
+    if (pCoach) {
+      speakTelcRetryCoach(pCoach, { onEnd: onCoachOrAiDone });
+    } else {
+      speakTelcAudio(res.replyDe, { onEnd: onCoachOrAiDone });
+    }
   } catch (err) {
     telcState.isBusy = false;
     const fallbackDe = isEnStudio()

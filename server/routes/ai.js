@@ -353,7 +353,21 @@ STRICT HUMAN-CONVERSATION & COACHING RULES:
         "correction": {"hasError": false, "errorType": "none", "correctedDe": "", "explanationUz": "<short praise in ${feedbackLangLabel}>", "ruleTipUz": "<1 helpful natural-speaking tip in ${feedbackLangLabel}>"}
 4. "coveredPointIndices": Array of covered Guiding Point indices (integers from 0 to ${Math.max(0, points.length - 1)}).
 5. "suggestedReplies": 2 short, ready-to-speak ${lvl} ${targetLangUpper} replies for the user's next turn: [{"de":"<target sentence in ${targetLangUpper}>","uz":"<translation in ${feedbackLangLabel}>"}].
-6. "telcScore": Speaking score criteria (0..5 integer or 0.5 step):
+6. "pronunciationCoach": Evaluate speech clarity, completeness, and pronunciation accuracy for language learners:
+   - If the learner's latest utterance has incomplete/mispronounced/garbled target words (e.g. "ich bn" instead of "Ich bin Mamur.", "ih hase" instead of "Ich heiße...", "my nem" instead of "My name is...", broken phrasing, or serious grammar/word confusion that makes the sentence broken):
+     Set:
+     "pronunciationCoach": {
+       "needsRetry": true,
+       "expectedPhrase": "<the exact clean natural sentence in ${targetLangUpper} they should repeat, e.g. 'Ich bin Mamur.' or 'My name is Mamur.'>",
+       "coachIntroUz": "<in ${feedbackLangLabel}, warmly say they didn't pronounce/complete the words clearly, e.g. 'Siz so‘zni yaxshilab aytmadingiz!'>",
+       "coachOutroUz": "<in ${feedbackLangLabel}, ask them to say it again clearly, e.g. 'Qaytadan aniqroq ayting!'>",
+       "issueUz": "<in ${feedbackLangLabel}, explain briefly what word/part was unclear or mispronounced>"
+     }
+     AND when "needsRetry" is true, keep "replyDe" focused on kindly encouraging them to repeat that phrase (do NOT jump to a brand new topic yet)!
+   - If the sentence is clear, natural, and understandable (even with minor punctuation/casing typos):
+     Set:
+     "pronunciationCoach": {"needsRetry": false, "expectedPhrase": "", "coachIntroUz": "", "coachOutroUz": "", "issueUz": ""}
+7. "telcScore": Speaking score criteria (0..5 integer or 0.5 step):
    - taskFulfillment (0-5)
    - fluency (0-5)
    - vocabulary (0-5)
@@ -408,6 +422,9 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
     const computedPct = Math.round(((taskFulfillment + fluency + vocabulary + grammar + interaction) / 25) * 100);
 
     const corr = parsed.correction && typeof parsed.correction === 'object' ? parsed.correction : {};
+    const pCoachRaw = parsed.pronunciationCoach && typeof parsed.pronunciationCoach === 'object' ? parsed.pronunciationCoach : {};
+    const expectedPhraseClean = sanitizeAiResponse(pCoachRaw.expectedPhrase || corr.correctedDe || '');
+    const needsRetry = !isStart && !isEval && Boolean(pCoachRaw.needsRetry) && Boolean(expectedPhraseClean);
     const hints = Array.isArray(parsed.suggestedReplies)
       ? parsed.suggestedReplies.slice(0, 3).map(h => ({
           de: sanitizeAiResponse(h && (h.de || h.en || h.target) ? (h.de || h.en || h.target) : ''),
@@ -431,12 +448,21 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
       correction: isStart || isEval
         ? { hasError: false, errorType: 'none', correctedDe: '', explanationUz: '', ruleTipUz: '' }
         : {
-            hasError: Boolean(corr.hasError),
-            errorType: corr.errorType || (corr.hasError ? 'grammar_or_word' : 'none'),
-            correctedDe: sanitizeAiResponse(corr.correctedDe || ''),
-            explanationUz: sanitizeAiResponse(corr.explanationUz || ''),
+            hasError: Boolean(corr.hasError || needsRetry),
+            errorType: corr.errorType || (needsRetry ? 'pronunciation_retry' : (corr.hasError ? 'grammar_or_word' : 'none')),
+            correctedDe: sanitizeAiResponse(corr.correctedDe || expectedPhraseClean),
+            explanationUz: sanitizeAiResponse(corr.explanationUz || pCoachRaw.issueUz || ''),
             ruleTipUz: sanitizeAiResponse(corr.ruleTipUz || '')
           },
+      pronunciationCoach: needsRetry
+        ? {
+            needsRetry: true,
+            expectedPhrase: expectedPhraseClean,
+            coachIntroUz: sanitizeAiResponse(pCoachRaw.coachIntroUz || '') || "Siz so‘zni yaxshilab aytmadingiz!",
+            coachOutroUz: sanitizeAiResponse(pCoachRaw.coachOutroUz || '') || "Endi qaytadan aniqroq ayting!",
+            issueUz: sanitizeAiResponse(pCoachRaw.issueUz || corr.explanationUz || '')
+          }
+        : { needsRetry: false, expectedPhrase: '', coachIntroUz: '', coachOutroUz: '', issueUz: '' },
       coveredPointIndices: Array.isArray(parsed.coveredPointIndices)
         ? parsed.coveredPointIndices.map(Number).filter(n => Number.isInteger(n) && n >= 0)
         : [],
@@ -484,7 +510,7 @@ async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
     ? 'The speaker is speaking Uzbek.'
     : 'Transcribe in the exact language spoken (Uzbek, English, German, or Russian).';
 
-  const promptTxt = `Strict verbatim speech transcriber. ${langHint} Listen ONLY for clear human speech. If the audio is silent, quiet static, humming, or has no clearly audible spoken words, respond ONLY with [SILENCE] — NEVER guess or invent any word. Otherwise transcribe ONLY the exact spoken human words verbatim without quotes or commentary.`;
+  const promptTxt = `High-sensitivity verbatim learner speech transcriber. ${langHint} The learner is practicing speaking and may speak softly, pause, or mispronounce partial words (e.g. "ich bn", "halo ih", "my nem"). Transcribe literally EVERY spoken syllable or word you hear verbatim without quotes or commentary — NEVER translate or fix broken pronunciation, and NEVER drop quiet speech. ONLY respond with [SILENCE] if the entire audio contains zero human vocalization at all.`;
 
   const bodyStr = JSON.stringify({
     contents: [{
@@ -561,7 +587,7 @@ function isSilentWavBuffer(audioBuf) {
     sumSq += s * s;
   }
   const rms = Math.sqrt(sumSq / sampleCount);
-  return rms < 0.0012;
+  return rms < 0.00012;
 }
 
 async function transcribeAudioBuffer(audioBuf, contentType, sttLang = 'auto', literalHint = '') {
@@ -759,7 +785,8 @@ LIVE REAL-HUMAN VOICE RULES:
 2. Sound genuinely human — use natural warmth, brief conversational reactions ("Oh nice!", "Haha, I love that!", "Got it!", "Really? Tell me more!"), and expressive spoken rhythm. NEVER sound like an exam robot or read lists aloud!
 3. Keep each turn crisp (1–3 natural spoken sentences) and finish with ONE engaging, easy-to-answer question so the back-and-forth flows fast.
 4. Only if the learner explicitly asks for help in ${helpLangNote}, explain briefly in 1 sentence and jump right back into natural English.
-5. If they make a noticeable grammar slip, gently recast it naturally ("Oh, you went to Tashkent yesterday — awesome!") and keep the vibe encouraging!`
+5. If they make a noticeable grammar slip, gently recast it naturally ("Oh, you went to Tashkent yesterday — awesome!") and keep the vibe encouraging!
+6. PRONUNCIATION & RETRY COACHING: If the learner clearly mispronounces, mumbles, or says broken words (like "my nem" instead of "My name is..." or "i liv"), briefly tell them kindly in ${helpLangNote} (e.g. "Siz so‘zni yaxshilab aytmadingiz!"), say the exact correct English phrase slowly and clearly, ask them to repeat it ("Qaytadan ayting!"), and wait for their retry!`
       : `Du bist ${who}, ein echter, herzlicher, geduldiger und authentischer deutscher Gesprächspartner & Coach (${lvl}, ${partName || 'telc Sprechen'}).
 Aktuelles Szenario: "${scenario.title || 'Freies Gespräch'}".
 Aufgabe: ${situationText}
@@ -770,7 +797,8 @@ REGELN FÜR EIN ECHTES, MENSCHLICHES LIVE-GESPRÄCH:
 2. Klinge wie ein echter Mensch — nutze kurze, natürliche Reaktionen („Ach, wie schön!“, „Verstehe!“, „Super, das klingt gut!“, „Echt?“), lächle hörbar in der Stimme und vermeide trockene Roboter-Floskeln!
 3. Antworte lebendig in 1 bis 3 kurzen Sätzen und stelle am Ende genau EINE klare, lockere Frage, damit ein flüssiger Dialog entsteht.
 4. Sprich konsequent klares, natürliches Deutsch (nur wenn der Lernende ausdrücklich um Hilfe auf ${helpLangNote} bittet, erkläre es ganz kurz in 1 Satz und wechsle sofort zurück ins Deutsche).
-5. Wenn der Lernende einen wichtigen Grammatikfehler macht, wiederhole beiläufig die richtige Form ganz charmant („Ach, du wohnst seit zwei Jahren in Taschkent — toll!“) und führe das Gespräch locker weiter.`;
+5. Wenn der Lernende einen wichtigen Grammatikfehler macht, wiederhole beiläufig die richtige Form ganz charmant („Ach, du wohnst seit zwei Jahren in Taschkent — toll!“) und führe das Gespräch locker weiter.
+6. AUSSPRACHE & WIEDERHOLUNG: Wenn der Lernende Wörter undeutlich, unvollständig oder falsch ausspricht (z.B. „ich bn“ statt „Ich bin Mamur“), sage ihm herzlich kurz auf ${helpLangNote} („Siz so‘zni yaxshilab aytmadingiz!“), sprich den genauen deutschen Satz langsam vor („Ich bin Mamur.“), und bitte ihn auf ${helpLangNote} darum, es noch einmal deutlich nachzusprechen („Qaytadan aniqroq ayting!“)!`;
 
     const expireTime = new Date(Date.now() + 12 * 60 * 1000).toISOString();
     const tokPayload = JSON.stringify({ expireTime, uses: 1 });
