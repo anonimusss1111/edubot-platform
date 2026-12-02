@@ -446,7 +446,20 @@ async function acquireFreshMicStream(preferRaw = false, forceFresh = true) {
   }
   telcMicStream = stream;
   // Once permission is granted, real device labels (including newly connected headphones) become visible!
-  refreshMicDevices(true).catch(() => {});
+  const gotTrack = stream && stream.getAudioTracks && stream.getAudioTracks()[0];
+  const micsNow = await refreshMicDevices(true).catch(() => []);
+  if (gotTrack && LOOPBACK_MIC_RE.test(gotTrack.label || '') && telcState.selectedDeviceId && Array.isArray(micsNow) && micsNow.some((m) => m.deviceId === telcState.selectedDeviceId && !LOOPBACK_MIC_RE.test(m.label || ''))) {
+    try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    const reCfg = rawAudio
+      ? { echoCancellation: false, noiseSuppression: false, autoGainControl: true, deviceId: { exact: telcState.selectedDeviceId } }
+      : { echoCancellation: true, noiseSuppression: true, autoGainControl: true, deviceId: { exact: telcState.selectedDeviceId } };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: reCfg });
+    } catch (_) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: telcState.selectedDeviceId } }).catch(() => stream);
+    }
+    telcMicStream = stream;
+  }
   return stream;
 }
 
