@@ -757,13 +757,14 @@ router.post('/gemini-live-token', async (req, res) => {
       B2: 'Speak like a native speaker at B2 / IELTS Speaking level — expressive intonation, natural discourse markers ("Actually", "That makes sense", "On the other hand"), and thoughtful follow-up questions.'
     };
 
-    const isMale = voiceName === 'Conrad' || voiceName === 'Brian';
+    const GEMINI_LIVE_VOICES = new Set(['Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus']);
+    const isMale = voiceName === 'Conrad' || voiceName === 'Brian' || voiceName === 'Puck' || voiceName === 'Charon' || voiceName === 'Fenrir' || voiceName === 'Orus';
     const who = isEn
       ? (isMale ? 'Brian' : 'Emma')
       : (isMale ? 'Herr Conrad' : 'Frau Katja');
-    const geminiVoice = isEn
-      ? (isMale ? 'Puck' : 'Aoede')
-      : (isMale ? 'Fenrir' : 'Aoede');
+    const geminiVoice = GEMINI_LIVE_VOICES.has(voiceName)
+      ? voiceName
+      : (isMale ? 'Puck' : 'Zephyr');
 
     const points = Array.isArray(scenario.points) && scenario.points.length
       ? scenario.points.join(', ')
@@ -801,7 +802,7 @@ REGELN FÜR EIN ECHTES, MENSCHLICHES LIVE-GESPRÄCH:
 6. AUSSPRACHE & WIEDERHOLUNG: Wenn der Lernende Wörter undeutlich, unvollständig oder falsch ausspricht (z.B. „ich bn“ statt „Ich bin Mamur“), sage ihm herzlich kurz auf ${helpLangNote} („Siz so‘zni yaxshilab aytmadingiz!“), sprich den genauen deutschen Satz langsam vor („Ich bin Mamur.“), und bitte ihn auf ${helpLangNote} darum, es noch einmal deutlich nachzusprechen („Qaytadan aniqroq ayting!“)!`;
 
     const expireTime = new Date(Date.now() + 12 * 60 * 1000).toISOString();
-    const tokPayload = JSON.stringify({ expireTime, uses: 1 });
+    const tokPayload = JSON.stringify({ expireTime, uses: 3 });
     const tokData = await new Promise((resolve, reject) => {
       const tReq = https.request({
         hostname: 'generativelanguage.googleapis.com',
@@ -834,8 +835,18 @@ REGELN FÜR EIN ECHTES, MENSCHLICHES LIVE-GESPRÄCH:
       targetLang: isEn ? 'en' : 'de',
       token: tokData.name,
       wsUrl: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokData.name)}`,
-      model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+      model: 'models/gemini-3.8-live',
+      fallbackModels: [
+        'models/gemini-3.8-live',
+        'models/gemini-3.1-flash-live-preview',
+        'models/gemini-2.5-flash-native-audio-preview-12-2025'
+      ],
       voiceName: geminiVoice,
+      mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+      contextWindowCompression: {
+        triggerTokens: '104857',
+        slidingWindow: { targetTokens: '52428' }
+      },
       systemInstruction,
       starterPrompt: isEn
         ? (starterText

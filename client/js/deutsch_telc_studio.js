@@ -1262,17 +1262,20 @@ function floatTo16BitBase64(float32Chunk, inputRate) {
   const outLen = Math.max(1, Math.floor(float32Chunk.length / ratio));
   const bytes = new Uint8Array(outLen * 2);
   const view = new DataView(bytes.buffer);
+  let sum = 0;
+  for (let i = 0; i < float32Chunk.length; i++) sum += float32Chunk[i];
+  const dc = float32Chunk.length ? (sum / float32Chunk.length) : 0;
   let peak = 0;
   for (let i = 0; i < float32Chunk.length; i++) {
-    const a = Math.abs(float32Chunk[i]);
+    const a = Math.abs(float32Chunk[i] - dc);
     if (a > peak) peak = a;
   }
-  const gain = peak > 0.002 ? Math.min(8, 0.55 / peak) : 1;
+  const gain = peak >= 0.00035 ? Math.min(24, 0.55 / peak) : 1;
   for (let i = 0; i < outLen; i++) {
     const start = Math.floor(i * ratio);
     const end = Math.min(float32Chunk.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
     let acc = 0;
-    for (let j = start; j < end; j++) acc += float32Chunk[j];
+    for (let j = start; j < end; j++) acc += (float32Chunk[j] - dc);
     const s = Math.max(-1, Math.min(1, (acc / (end - start)) * gain));
     view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
   }
@@ -1305,8 +1308,8 @@ function playGemini24kPcmChunk(base64Pcm) {
     const src = livePlayCtx.createBufferSource();
     src.buffer = audioBuf;
     src.connect(livePlayCtx.destination);
-    const initialLead = liveActiveSources.length === 0 ? 0.06 : 0.01;
-    const startAt = Math.max(livePlayCtx.currentTime + initialLead, liveNextPlayTime);
+    const initialLead = liveActiveSources.length === 0 ? 0.04 : 0.008;
+    const startAt = Math.max(livePlayCtx.currentTime + initialLead, liveNextPlayTime || 0);
     src.start(startAt);
     liveNextPlayTime = startAt + audioBuf.duration;
 
@@ -1419,209 +1422,253 @@ async function startGeminiLiveCall() {
       if (livePlayCtx.state === 'suspended') await livePlayCtx.resume().catch(() => {});
     }
 
-    const ws = new WebSocket(cfg.wsUrl);
-    liveWs = ws;
+    const modelQueue = Array.isArray(cfg.fallbackModels) && cfg.fallbackModels.length
+      ? cfg.fallbackModels
+      : [cfg.model || 'models/gemini-3.8-live'];
+    let liveAudioAttached = false;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({
-        setup: {
-          model: cfg.model,
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voiceName || 'Aoede' } }
-            }
-          },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          systemInstruction: { parts: [{ text: cfg.systemInstruction }] }
+    const attachLiveAudioCapture = async () => {
+      if (liveAudioAttached || !telcAudioCtx || !telcMicStream) return;
+      liveAudioAttached = true;
+      liveMicSrc = telcAudioCtx.createMediaStreamSource(telcMicStream);
+      liveMicGain = telcAudioCtx.createGain();
+      liveMicGain.gain.value = 0;
+
+      let lastUi = 0;
+      let pcmBatch = [];
+      let batchLen = 0;
+      const inRate = telcAudioCtx.sampleRate || 48000;
+      let liveUserSpeaking = false;
+      let liveLastVoiceTs = 0;
+      let liveEndSent = true;
+      let liveBargeFrames = 0;
+
+      const handlePcmFrame = (inp) => {
+        if (!liveWs || liveWs.readyState !== WebSocket.OPEN || !telcState.isLiveConnected) return;
+        const now = Date.now();
+        const speakerActive = !telcState.headphoneMode && (telcState.isSpeaking || (now - liveSpeakerEndedAt < 140));
+        const copy = new Float32Array(inp.length);
+
+        let sumSq = 0;
+        for (let i = 0; i < inp.length; i++) sumSq += inp[i] * inp[i];
+        const rms = Math.sqrt(sumSq / (inp.length || 1));
+
+        // Allow genuine user voice to interrupt AI (barge-in) while keeping speaker bleed muted
+        const bargeIn = speakerActive && rms > 0.015 && (++liveBargeFrames >= 2);
+        if (!speakerActive) liveBargeFrames = 0;
+
+        if (speakerActive && !bargeIn) {
+          telcState.micLevel = 0;
+          liveUserSpeaking = false;
+          liveEndSent = true;
+        } else {
+          copy.set(inp);
+          telcState.micLevel = Math.min(1, rms * 55);
+          const vadFloor = speakerActive ? 0.012 : 0.0008;
+          if (rms > vadFloor) {
+            liveUserSpeaking = true;
+            liveLastVoiceTs = now;
+            liveEndSent = false;
+          } else if (liveUserSpeaking && !liveEndSent && (now - liveLastVoiceTs > 820)) {
+            liveUserSpeaking = false;
+            liveEndSent = true;
+            try { liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (_) {}
+          }
         }
-      }));
-    };
 
-    ws.onmessage = async (ev) => {
-      try {
-        const rawText = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
-        const msg = JSON.parse(rawText);
-
-        if (msg.setupComplete) {
-          telcState.isLiveConnecting = false;
-          telcState.isLiveConnected = true;
-          telcState.isListening = true;
-          updateLiveCallBtnUi();
+        if (now - lastUi > 110) {
+          lastUi = now;
           updateTelcMicUi();
-          updateTelcVoiceStage();
+        }
 
-          // Stream real-time 16kHz PCM audio via modern AudioWorklet (with ScriptProcessor fallback)
-          if (telcAudioCtx && telcMicStream) {
-            liveMicSrc = telcAudioCtx.createMediaStreamSource(telcMicStream);
-            liveMicGain = telcAudioCtx.createGain();
-            liveMicGain.gain.value = 0;
-
-            let lastUi = 0;
-            let pcmBatch = [];
-            let batchLen = 0;
-            const inRate = telcAudioCtx.sampleRate || 48000;
-            let liveUserSpeaking = false;
-            let liveLastVoiceTs = 0;
-            let liveEndSent = true;
-
-            const handlePcmFrame = (inp) => {
-              if (!liveWs || liveWs.readyState !== WebSocket.OPEN || !telcState.isLiveConnected) return;
-              const now = Date.now();
-              const speakerActive = !telcState.headphoneMode && (telcState.isSpeaking || (now - liveSpeakerEndedAt < 380));
-              const copy = new Float32Array(inp.length);
-
-              if (speakerActive) {
-                telcState.micLevel = 0;
-                liveUserSpeaking = false;
-                liveEndSent = true;
-              } else {
-                copy.set(inp);
-                let sumSq = 0;
-                for (let i = 0; i < copy.length; i++) sumSq += copy[i] * copy[i];
-                const rms = Math.sqrt(sumSq / (copy.length || 1));
-                telcState.micLevel = Math.min(1, rms * 50);
-                if (rms > 0.0014) {
-                  liveUserSpeaking = true;
-                  liveLastVoiceTs = now;
-                  liveEndSent = false;
-                } else if (liveUserSpeaking && !liveEndSent && (now - liveLastVoiceTs > 850)) {
-                  liveUserSpeaking = false;
-                  liveEndSent = true;
-                  try { liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (_) {}
-                }
+        pcmBatch.push(copy);
+        batchLen += copy.length;
+        if (batchLen >= Math.round(inRate * 0.08)) {
+          const merged = new Float32Array(batchLen);
+          let off = 0;
+          for (let k = 0; k < pcmBatch.length; k++) {
+            merged.set(pcmBatch[k], off);
+            off += pcmBatch[k].length;
+          }
+          pcmBatch = [];
+          batchLen = 0;
+          const b64 = floatTo16BitBase64(merged, inRate);
+          try {
+            liveWs.send(JSON.stringify({
+              realtimeInput: {
+                audio: { mimeType: 'audio/pcm;rate=16000', data: b64 }
               }
-
-              if (now - lastUi > 110) {
-                lastUi = now;
-                updateTelcMicUi();
-              }
-
-              pcmBatch.push(copy);
-              batchLen += copy.length;
-              if (batchLen >= Math.round(inRate * 0.12)) {
-                const merged = new Float32Array(batchLen);
-                let off = 0;
-                for (let k = 0; k < pcmBatch.length; k++) {
-                  merged.set(pcmBatch[k], off);
-                  off += pcmBatch[k].length;
-                }
-                pcmBatch = [];
-                batchLen = 0;
-                const b64 = floatTo16BitBase64(merged, inRate);
-                try {
-                  liveWs.send(JSON.stringify({
-                    realtimeInput: {
-                      mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64 }]
-                    }
-                  }));
-                } catch (_) {}
-              }
-            };
-
-            let attachedWorklet = false;
-            try {
-              const wUrl = createCaptureWorkletUrl();
-              if (telcAudioCtx.audioWorklet && wUrl && typeof AudioWorkletNode !== 'undefined') {
-                await telcAudioCtx.audioWorklet.addModule(wUrl);
-                liveMicWorklet = new AudioWorkletNode(telcAudioCtx, 'edubot-capture-processor');
-                liveMicWorklet.port.onmessage = (e) => handlePcmFrame(e.data);
-                liveMicSrc.connect(liveMicWorklet);
-                liveMicWorklet.connect(liveMicGain);
-                liveMicGain.connect(telcAudioCtx.destination);
-                attachedWorklet = true;
-              }
-            } catch (_) {}
-
-            if (!attachedWorklet) {
-              liveMicProc = telcAudioCtx.createScriptProcessor(2048, 1, 1);
-              liveMicProc.onaudioprocess = (e) => handlePcmFrame(e.inputBuffer.getChannelData(0));
-              liveMicSrc.connect(liveMicProc);
-              liveMicProc.connect(liveMicGain);
-              liveMicGain.connect(telcAudioCtx.destination);
-            }
-          }
-
-          // Prompt Gemini Live examiner to greet & begin
-          if (telcState.history.length <= 1) telcState.history = [];
-          liveCurrentAiIdx = -1;
-          ws.send(JSON.stringify({
-            clientContent: {
-              turns: [{ role: 'user', parts: [{ text: cfg.starterPrompt || 'Hello! Let us start.' }] }],
-              turnComplete: true
-            }
-          }));
-          return;
+            }));
+          } catch (_) {}
         }
+      };
 
-        const scEv = msg.serverContent;
-        if (!scEv) return;
-
-        if (scEv.interrupted) {
-          clearLivePlaybackQueue();
-          telcState.isSpeaking = false;
-          liveCurrentAiIdx = -1;
-          updateTelcVoiceStage();
-        }
-
-        if (scEv.inputTranscription && scEv.inputTranscription.text) {
-          const piece = scEv.inputTranscription.text;
-          if (liveCurrentUserIdx === -1 || !telcState.history[liveCurrentUserIdx]) {
-            telcState.history.push({ role: 'user', text: piece.trim(), correction: null });
-            liveCurrentUserIdx = telcState.history.length - 1;
-          } else {
-            telcState.history[liveCurrentUserIdx].text = (telcState.history[liveCurrentUserIdx].text + piece).replace(/\s+/g, ' ').trim();
-          }
-          renderTelcStudioMessages();
-        }
-
-        if (scEv.outputTranscription && scEv.outputTranscription.text) {
-          const piece = scEv.outputTranscription.text;
-          if (liveCurrentAiIdx === -1 || !telcState.history[liveCurrentAiIdx]) {
-            telcState.history.push({ role: 'assistant', text: piece.trimStart(), uz: '' });
-            liveCurrentAiIdx = telcState.history.length - 1;
-          } else {
-            telcState.history[liveCurrentAiIdx].text += piece;
-          }
-          renderTelcStudioMessages();
-        }
-
-        if (scEv.modelTurn && Array.isArray(scEv.modelTurn.parts)) {
-          for (const part of scEv.modelTurn.parts) {
-            if (part.inlineData && part.inlineData.data && String(part.inlineData.mimeType || '').includes('audio/pcm')) {
-              playGemini24kPcmChunk(part.inlineData.data);
-            }
-          }
-        }
-
-        if (scEv.turnComplete) {
-          if (liveCurrentUserIdx !== -1 && telcState.history[liveCurrentUserIdx]) {
-            const finalizedIdx = liveCurrentUserIdx;
-            const spoken = telcState.history[finalizedIdx].text;
-            runSilentGrammarCheck(finalizedIdx, spoken);
-          }
-          liveCurrentUserIdx = -1;
-          liveCurrentAiIdx = -1;
+      let attachedWorklet = false;
+      try {
+        const wUrl = createCaptureWorkletUrl();
+        if (telcAudioCtx.audioWorklet && wUrl && typeof AudioWorkletNode !== 'undefined') {
+          await telcAudioCtx.audioWorklet.addModule(wUrl);
+          liveMicWorklet = new AudioWorkletNode(telcAudioCtx, 'edubot-capture-processor');
+          liveMicWorklet.port.onmessage = (e) => handlePcmFrame(e.data);
+          liveMicSrc.connect(liveMicWorklet);
+          liveMicWorklet.connect(liveMicGain);
+          liveMicGain.connect(telcAudioCtx.destination);
+          attachedWorklet = true;
         }
       } catch (_) {}
-    };
 
-    ws.onerror = () => {
-      if (telcState.isLiveConnecting) {
-        stopGeminiLiveCall(true);
-        showTelcNotice("⚠️ Gemini Live ulana olmadi — oddiy «🎙️ Gapiring» tugmasidan foydalaning.", 4500);
+      if (!attachedWorklet) {
+        liveMicProc = telcAudioCtx.createScriptProcessor(2048, 1, 1);
+        liveMicProc.onaudioprocess = (e) => handlePcmFrame(e.inputBuffer.getChannelData(0));
+        liveMicSrc.connect(liveMicProc);
+        liveMicProc.connect(liveMicGain);
+        liveMicGain.connect(telcAudioCtx.destination);
       }
     };
 
-    ws.onclose = (ev) => {
-      if (telcState.isLiveConnected || telcState.isLiveConnecting) {
-        stopGeminiLiveCall(true);
-        if (ev && ev.code && ev.code !== 1000 && ev.code !== 1005) {
-          showTelcNotice(`⚠️ Jonli aloqa uzildi (${ev.code}) — «🎙️ Gapiring» tugmasidan foydalanishingiz mumkin.`, 4500);
+    const connectLiveModel = (modelIdx) => {
+      const activeModel = modelQueue[modelIdx] || 'models/gemini-3.8-live';
+      let gotSetupComplete = false;
+      let handedOff = false;
+      const ws = new WebSocket(cfg.wsUrl);
+      liveWs = ws;
+
+      const tryFallback = () => {
+        if (handedOff || gotSetupComplete || (!telcState.isLiveConnecting && !telcState.isLiveConnected)) return false;
+        if (modelIdx + 1 >= modelQueue.length) return false;
+        handedOff = true;
+        try {
+          ws.onopen = null;
+          ws.onmessage = null;
+          ws.onerror = null;
+          ws.onclose = null;
+          ws.close();
+        } catch (_) {}
+        connectLiveModel(modelIdx + 1);
+        return true;
+      };
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          setup: {
+            model: activeModel,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              mediaResolution: cfg.mediaResolution || 'MEDIA_RESOLUTION_MEDIUM',
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voiceName || 'Zephyr' } }
+              }
+            },
+            contextWindowCompression: cfg.contextWindowCompression || {
+              triggerTokens: '104857',
+              slidingWindow: { targetTokens: '52428' }
+            },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            systemInstruction: { parts: [{ text: cfg.systemInstruction }] }
+          }
+        }));
+      };
+
+      ws.onmessage = async (ev) => {
+        try {
+          const rawText = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
+          const msg = JSON.parse(rawText);
+
+          if (msg.setupComplete) {
+            gotSetupComplete = true;
+            telcState.isLiveConnecting = false;
+            telcState.isLiveConnected = true;
+            telcState.isListening = true;
+            updateLiveCallBtnUi();
+            updateTelcMicUi();
+            updateTelcVoiceStage();
+
+            await attachLiveAudioCapture();
+
+            if (telcState.history.length <= 1) telcState.history = [];
+            liveCurrentAiIdx = -1;
+            ws.send(JSON.stringify({
+              clientContent: {
+                turns: [{ role: 'user', parts: [{ text: cfg.starterPrompt || 'Hello! Let us start.' }] }],
+                turnComplete: true
+              }
+            }));
+            return;
+          }
+
+          const scEv = msg.serverContent;
+          if (!scEv) return;
+
+          if (scEv.interrupted) {
+            clearLivePlaybackQueue();
+            telcState.isSpeaking = false;
+            liveCurrentAiIdx = -1;
+            updateTelcVoiceStage();
+          }
+
+          if (scEv.inputTranscription && scEv.inputTranscription.text) {
+            const piece = scEv.inputTranscription.text;
+            if (liveCurrentUserIdx === -1 || !telcState.history[liveCurrentUserIdx]) {
+              telcState.history.push({ role: 'user', text: piece.trim(), correction: null });
+              liveCurrentUserIdx = telcState.history.length - 1;
+            } else {
+              telcState.history[liveCurrentUserIdx].text = (telcState.history[liveCurrentUserIdx].text + piece).replace(/\s+/g, ' ').trim();
+            }
+            renderTelcStudioMessages();
+          }
+
+          if (scEv.outputTranscription && scEv.outputTranscription.text) {
+            const piece = scEv.outputTranscription.text;
+            if (liveCurrentAiIdx === -1 || !telcState.history[liveCurrentAiIdx]) {
+              telcState.history.push({ role: 'assistant', text: piece.trimStart(), uz: '' });
+              liveCurrentAiIdx = telcState.history.length - 1;
+            } else {
+              telcState.history[liveCurrentAiIdx].text += piece;
+            }
+            renderTelcStudioMessages();
+          }
+
+          if (scEv.modelTurn && Array.isArray(scEv.modelTurn.parts)) {
+            for (const part of scEv.modelTurn.parts) {
+              if (part.inlineData && part.inlineData.data && String(part.inlineData.mimeType || '').includes('audio/pcm')) {
+                playGemini24kPcmChunk(part.inlineData.data);
+              }
+            }
+          }
+
+          if (scEv.turnComplete) {
+            if (liveCurrentUserIdx !== -1 && telcState.history[liveCurrentUserIdx]) {
+              const finalizedIdx = liveCurrentUserIdx;
+              const spoken = telcState.history[finalizedIdx].text;
+              runSilentGrammarCheck(finalizedIdx, spoken);
+            }
+            liveCurrentUserIdx = -1;
+            liveCurrentAiIdx = -1;
+          }
+        } catch (_) {}
+      };
+
+      ws.onerror = () => {
+        if (tryFallback()) return;
+        if (telcState.isLiveConnecting) {
+          stopGeminiLiveCall(true);
+          showTelcNotice("⚠️ Gemini Live ulana olmadi — oddiy «🎙️ Gapiring» tugmasidan foydalaning.", 4500);
         }
-      }
+      };
+
+      ws.onclose = (ev) => {
+        if (tryFallback()) return;
+        if (telcState.isLiveConnected || telcState.isLiveConnecting) {
+          stopGeminiLiveCall(true);
+          if (ev && ev.code && ev.code !== 1000 && ev.code !== 1005) {
+            showTelcNotice(`⚠️ Jonli aloqa uzildi (${ev.code}) — «🎙️ Gapiring» tugmasidan foydalanishingiz mumkin.`, 4500);
+          }
+        }
+      };
     };
+
+    connectLiveModel(0);
   } catch (err) {
     stopGeminiLiveCall(true);
     showTelcNotice("⚠️ Gemini Live xatosi: " + err.message + " — pastdagi «🎙️ Gapiring» rejimidan foydalaning.", 4500);
