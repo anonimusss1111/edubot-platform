@@ -1608,67 +1608,224 @@ function updateUI() {
 }
 
 
+function getBentoDashLabels() {
+  const l = (typeof currentLang !== 'undefined' && currentLang) ? currentLang : 'uz';
+  const dict = {
+    uz: {
+      overview: 'Umumiy holat',
+      coursesBox: 'Kurslar holati',
+      pointsBox: 'To‘plangan ballar',
+      rankBox: 'Reytingdagi o‘rningiz',
+      sections: 'Bo‘limlar',
+      allBtn: 'Batafsil',
+      metrics: 'Foiz ko‘rsatkichlar',
+      darsUnit: 'dars',
+      grammar: 'Grammatika',
+      listening: 'Eshitish',
+      speaking: 'Gapirish',
+      tests: 'Testlar',
+      levelSub: 'Daraja'
+    },
+    en: {
+      overview: 'Overview',
+      coursesBox: 'Course Progress',
+      pointsBox: 'Total Points',
+      rankBox: 'Leaderboard Rank',
+      sections: 'Quick Access',
+      allBtn: 'Explore',
+      metrics: 'Progress Metrics',
+      darsUnit: 'lessons',
+      grammar: 'Grammar',
+      listening: 'Listening',
+      speaking: 'Speaking',
+      tests: 'Quizzes',
+      levelSub: 'Level'
+    },
+    de: {
+      overview: 'Übersicht',
+      coursesBox: 'Kursfortschritt',
+      pointsBox: 'Gesamtpunkte',
+      rankBox: 'Dein Rang',
+      sections: 'Bereiche',
+      allBtn: 'Mehr',
+      metrics: 'Fortschritt',
+      darsUnit: 'Lektionen',
+      grammar: 'Grammatik',
+      listening: 'Hören',
+      speaking: 'Sprechen',
+      tests: 'Tests',
+      levelSub: 'Stufe'
+    }
+  };
+  return dict[l] || dict.uz;
+}
+
 function renderDash() {
   const dashEl = document.getElementById('dashboard');
   if (!dashEl) return;
   const xp = totalXP(), lv = calcLevel(xp);
-  const nextLvXP = lv * 500, prevLvXP = (lv - 1) * 500;
-  const progress = Math.max(0, Math.min(100, Math.round(((xp - prevLvXP) / Math.max(1, nextLvXP - prevLvXP)) * 100)));
+  const fullName = esc((currentUser && currentUser.name) || 'Akmaljon');
+  const nameWords = String((currentUser && currentUser.name) || 'AM').trim().split(/\s+/);
+  const initials = esc((nameWords.length >= 2 ? nameWords[0][0] + nameWords[1][0] : nameWords[0].slice(0, 2)).toUpperCase());
+  const ui = getBentoDashLabels();
 
-  // Old canvas instance cleanup
-  const oldCanvas = document.getElementById('dashDailyChart');
-  if (oldCanvas && typeof Chart !== 'undefined' && Chart.getChart) {
-    const ex = Chart.getChart(oldCanvas);
-    if (ex) { try { ex.destroy(); } catch (e) {} }
+  // Compute real DE & EN course progress
+  let deDone = 0, deTotal = 0, enDone = 0, enTotal = 0;
+  if (typeof DEUTSCH_LEVELS !== 'undefined' && typeof getDeutschProgress === 'function') {
+    const dp = getDeutschProgress();
+    ['A1', 'A2', 'B1', 'B2'].forEach((k) => {
+      const list = (DEUTSCH_LEVELS[k] && DEUTSCH_LEVELS[k].topics) || [];
+      deTotal += list.length;
+      list.forEach((tp) => {
+        if (dp[`${k}_${tp.id}`] && dp[`${k}_${tp.id}`].passed) deDone++;
+      });
+    });
   }
+  if (typeof ENGLISH_LEVELS !== 'undefined' && typeof getEnglishProgress === 'function') {
+    const ep = getEnglishProgress();
+    ['A1', 'A2', 'B1', 'B2'].forEach((k) => {
+      const list = (ENGLISH_LEVELS[k] && ENGLISH_LEVELS[k].topics) || [];
+      enTotal += list.length;
+      list.forEach((tp) => {
+        if (ep[`${k}_${tp.id}`] && ep[`${k}_${tp.id}`].passed) enDone++;
+      });
+    });
+  }
+  const doneAll = deDone + enDone;
+  const totalAll = Math.max(1, deTotal + enTotal);
+  const dePct = deTotal ? Math.round((deDone / deTotal) * 100) : 0;
+  const enPct = enTotal ? Math.round((enDone / enTotal) * 100) : 0;
+
+  // Skill ring percentages derived strictly from real progress & activity
+  const grammarPct = Math.min(100, Math.round((doneAll / totalAll) * 100));
+  const listeningPct = Math.min(100, Math.round(((deDone + enDone) / totalAll) * 90 + (xp > 0 ? Math.min(15, Math.floor(xp / 200)) : 0)));
+  const speakingTurns = Number(localStorage.getItem('edubot_speaking_turns') || 0);
+  const speakingPct = Math.min(100, speakingTurns > 0 ? Math.min(100, speakingTurns * 5) : Math.min(100, Math.round(xp > 0 ? Math.min(100, xp / 35) : 0)));
+  const testsDoneCount = typeof doneTests === 'function' ? doneTests() : 0;
+  const testPct = Math.min(100, Math.max(Math.round((doneAll / totalAll) * 100), Math.min(100, testsDoneCount * 12)));
+
+  const ringCirc = 213.63;
+  const makeRing = (pct, color, label) => {
+    const safePct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    const dashOff = (ringCirc * (1 - safePct / 100)).toFixed(2);
+    return `
+      <div class="bento-ring-item" onclick="showPage('analytics')">
+        <div class="bento-ring-svg-wrap">
+          <svg viewBox="0 0 84 84" class="bento-ring-svg" aria-hidden="true">
+            <circle cx="42" cy="42" r="34" class="bento-ring-track" stroke-width="8" fill="none" />
+            ${safePct > 0 ? `<circle cx="42" cy="42" r="34" stroke="${color}" stroke-width="8" stroke-linecap="round" fill="none" stroke-dasharray="${ringCirc}" stroke-dashoffset="${dashOff}" transform="rotate(-90 42 42)" />` : ''}
+          </svg>
+          <span class="bento-ring-pct">${safePct}%</span>
+        </div>
+        <div class="bento-ring-lbl">${label}</div>
+      </div>
+    `;
+  };
+
+  const badgeCount = Math.max(0, (currentUser?.badges?.length || 0) + (currentUser?.streak || 0));
+  const rankDisplay = window._edubotMyRank ? `#${window._edubotMyRank}` : `Lv.${lv}`;
+
+  const sections = [
+    { id: 'dashboard', key: 'dashboard', bg: 'linear-gradient(135deg, #2563eb, #1d4ed8)', svg: '<path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-4.5a1 1 0 0 1-1-1v-4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v4a1 1 0 0 1-1 1H4.5A1.5 1.5 0 0 1 3 20v-9.5z"/>' },
+    { id: 'courses', key: 'courses', bg: 'linear-gradient(135deg, #0284c7, #2563eb)', svg: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/>' },
+    { id: 'mistakes', key: 'mistakes', bg: 'linear-gradient(135deg, #e11d48, #f43f5e)', svg: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/>' },
+    { id: 'battle', key: 'arena', bg: 'linear-gradient(135deg, #6366f1, #4f46e5)', svg: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6 2 2-6-4.5-4.5"/><path d="M9.5 6.5L6.5 9.5"/>' },
+    { id: 'chat', key: 'chat', bg: 'linear-gradient(135deg, #10b981, #059669)', svg: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>' },
+    { id: 'aiquiz', key: 'quiz', bg: 'linear-gradient(135deg, #f59e0b, #d97706)', svg: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/>' },
+    { id: 'badges', key: 'badges', bg: 'linear-gradient(135deg, #f97316, #ea580c)', svg: '<path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M10 18.5a4 4 0 0 1-2 3.5h8a4 4 0 0 1-2-3.5V15h-4v3.5z"/><line x1="8" y1="22" x2="16" y2="22"/>' },
+    { id: 'analytics', key: 'analytics', bg: 'linear-gradient(135deg, #06b6d4, #0284c7)', svg: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><path d="M3 20h18"/>' }
+  ];
 
   dashEl.innerHTML = `
-    <div class="dash-diag-only-wrap">
-      <div class="pro-analytics-card">
-        <div class="dash-diag-head">
-          <div class="dash-diag-title-group">
-            <div class="dash-diag-title">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00d2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              <span>${t('dashTabDaily')}</span>
-            </div>
-            <div class="dash-diag-sub">${t('dashDailyGoalFoot')}</div>
+    <div class="bento-home" id="bentoHome">
+      <div class="bento-hero-banner">
+        <div class="bento-hero-left" onclick="openProfilePage()">
+          <div class="bento-hero-avatar">${initials}</div>
+          <div class="bento-hero-user">
+            <div class="bento-hero-name">${fullName}</div>
+            <div class="bento-hero-lvl">${ui.levelSub} ${lv} • DE &amp; EN</div>
           </div>
+        </div>
+        <button type="button" class="bento-bell-btn" onclick="showPage('badges')" aria-label="Medallar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          ${badgeCount > 0 ? `<span class="bento-bell-badge">${badgeCount}</span>` : ''}
+        </button>
+      </div>
 
-          <div class="dash-diag-pod">
-            <div class="dash-diag-pod-top">
-              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
-                <span id="dashLvl" style="font-size:0.86rem;font-weight:950;color:#c084fc;display:flex;align-items:center;gap:5px">
-                  🏆 LEVEL ${lv}
-                </span>
-                <span style="padding:2px 7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:9px;font-size:0.68rem;color:#f59e0b;font-weight:800;display:inline-flex;align-items:center;gap:3px">
-                  🔥 ${currentUser?.streak || 0} KUN
-                </span>
-              </div>
-              <span id="dashXPInfo" style="font-size:0.88rem;color:#f8fafc;font-weight:950;font-family:monospace">
-                ${xp.toLocaleString()} <span style="color:#00f59b;font-size:0.74rem">XP</span>
-              </span>
+      <div class="bento-sec-head">
+        <span class="bento-sec-title">${ui.overview}</span>
+      </div>
+
+      <div class="bento-overview-grid">
+        <div class="bento-card-tall" onclick="showPage('courses')">
+          <div class="bento-card-label">${ui.coursesBox}</div>
+          <div class="bento-tall-rows">
+            <div class="bento-tall-row">
+              <span class="bento-tall-name"><span class="bento-dot red"></span> Deutsch</span>
+              <span class="bento-tall-val">${dePct}%</span>
             </div>
-            <div style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:10px;overflow:hidden">
-              <div id="dashProgBar" style="width:${progress}%;height:100%;background:linear-gradient(90deg, #6366f1, #00d2ff, #00f59b);box-shadow:0 0 14px rgba(0,245,155,.7);transition:width .6s ease"></div>
+            <div class="bento-tall-row">
+              <span class="bento-tall-name"><span class="bento-dot cyan"></span> English</span>
+              <span class="bento-tall-val">${enPct}%</span>
             </div>
+          </div>
+          <div class="bento-tall-foot">
+            <span class="bento-check-badge">✓</span>
+            <span>${doneAll}/${totalAll} ${ui.darsUnit}</span>
           </div>
         </div>
 
-        <div class="dash-chart-canvas-box">
-          <canvas id="dashDailyChart"></canvas>
+        <div class="bento-card-small" onclick="showPage('analytics')">
+          <div class="bento-small-top">
+            <span class="bento-card-label">${ui.pointsBox}</span>
+            <span class="bento-arrow-pill">↗</span>
+          </div>
+          <div class="bento-small-num">${xp.toLocaleString()}</div>
         </div>
+
+        <div class="bento-card-small" onclick="showPage('leaderboard')">
+          <div class="bento-small-top">
+            <span class="bento-card-label">${ui.rankBox}</span>
+            <span class="bento-arrow-pill">↗</span>
+          </div>
+          <div class="bento-small-num" id="dashRankVal">${rankDisplay}</div>
+        </div>
+      </div>
+
+      <div class="bento-sec-head">
+        <span class="bento-sec-title">${ui.sections}</span>
+        <button type="button" class="bento-sec-link" onclick="showPage('courses')">${ui.allBtn}</button>
+      </div>
+
+      <div class="bento-services-grid" id="bentoServicesGrid">
+        ${sections.map((s) => `
+          <button type="button" class="bento-svc-tile" data-svc="${s.id}" style="background:${s.bg}" onclick="showPage('${s.id}')">
+            <span class="bento-svc-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
+            </span>
+            <span class="bento-svc-name" data-i18n="${s.key}">${esc(t(s.key))}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="bento-sec-head">
+        <span class="bento-sec-title">${ui.metrics}</span>
+      </div>
+
+      <div class="bento-rings-grid" id="bentoRingsGrid">
+        ${makeRing(grammarPct, '#7da2ff', ui.grammar)}
+        ${makeRing(listeningPct, '#f59e0b', ui.listening)}
+        ${makeRing(speakingPct, '#f472b6', ui.speaking)}
+        ${makeRing(testPct, '#34d399', ui.tests)}
       </div>
     </div>
   `;
-
-  setTimeout(() => initDashboardCharts(0), 60);
 }
 
 let currentChartMode = 'daily';
 
 function switchChartMode() {
-  currentChartMode = 'daily';
-  initDashboardCharts(0);
+  renderDash();
 }
 
 async function loadDashboardQuests() {
@@ -2637,9 +2794,15 @@ function showPage(id, btn) {
     btn = document.querySelector(`.nav-item[onclick*="'${id}'"]`);
   }
   if (btn) btn.classList.add('active');
+  let activeMobBtn = null;
   document.querySelectorAll('.mob-nav-item').forEach(n => {
-    n.classList.toggle('active', n.getAttribute('data-page') === id);
+    const isAct = n.getAttribute('data-page') === id;
+    n.classList.toggle('active', isAct);
+    if (isAct) activeMobBtn = n;
   });
+  if (activeMobBtn && activeMobBtn.scrollIntoView) {
+    try { activeMobBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch (e) {}
+  }
   if (id === 'dashboard') { renderDash(); updateUI(); }
   if (id === 'courses') backToCourses();
   if (id === 'admin') loadAdmin();
@@ -3242,6 +3405,11 @@ async function loadLB() {
     const medals = ['🥇', '🥈', '🥉'], rc = ['r1', 'r2', 'r3'];
     const me = currentUser?.email;
     const myRank = allUsers.findIndex(u => u.email === me);
+    if (myRank >= 0) {
+      window._edubotMyRank = myRank + 1;
+      const dr = document.getElementById('dashRankVal');
+      if (dr) dr.textContent = '#' + window._edubotMyRank;
+    }
     if (document.getElementById('profRank') && myRank >= 0) document.getElementById('profRank').textContent = (myRank + 1) + '-o\'rin (' + allUsers.length + ' ichida)';
     if (!allUsers.length) { document.getElementById('lbList').innerHTML = '<div style="padding:40px;text-align:center;color:#555">Hali foydalanuvchi yoq</div>'; return; }
     document.getElementById('lbList').innerHTML = allUsers.map((u, i) => {

@@ -2379,6 +2379,9 @@ async function sendTelcUserTurn(overrideText = null) {
       renderTelcHints();
     }
 
+    const prevTurns = Number(localStorage.getItem('edubot_speaking_turns') || 0);
+    localStorage.setItem('edubot_speaking_turns', String(prevTurns + 1));
+
     telcState.isBusy = false;
     renderTelcStudioMessages();
     updateTelcVoiceStage();
