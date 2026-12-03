@@ -175,7 +175,7 @@ async function callGeminiRest(messages, maxTokens = 1400, temperature = 0.4, jso
   }
   if (!contents.length) contents.push({ role: 'user', parts: [{ text: 'Hallo!' }] });
 
-  const gemModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const gemModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash'];
   let lastErr = null;
   for (const gModel of gemModels) {
     try {
@@ -330,6 +330,30 @@ router.post('/deutsch-sprechen', async (req, res) => {
       ? `(e.g. "helo"→"Hello", "im"→"I'm", "usbekstan"→"Uzbekistan", "frend"→"friend")`
       : `(masalan «halo»→«Hallo», «usbekstan»→«Usbekistan», «heisse»→«heiße»)`;
 
+    const safeHistory = Array.isArray(history)
+      ? history
+          .filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.text)
+          .slice(-10)
+          .map(m => ({ role: m.role, content: String(m.text) }))
+      : [];
+
+    let turnPrompt = String(userMessage || '').trim();
+    if (isStart) {
+      turnPrompt = isEn
+        ? `Please start the natural English conversation for "${scenario.title || mode}" at level ${lvl} now. Greet the learner warmly like a real human partner and ask the first clear, level-appropriate question.`
+        : `Bitte beginnen Sie jetzt das Gespräch für "${scenario.title || mode}" auf Niveau ${lvl}. Begrüßen Sie den Teilnehmer freundlich und stellen Sie die erste klare Frage.`;
+    } else if (isEval) {
+      turnPrompt = isEn
+        ? `Please close the speaking session warmly in English ("replyDe": Thank you, that was a great conversation!) and provide a fair, detailed ${lvl} / IELTS-style final evaluation in "telcScore" based on all the learner's answers.`
+        : `Bitte beenden Sie das Prüfungsgespräch jetzt höflich auf Deutsch ("replyDe": Danke, das war das Gespräch!) und geben Sie in "telcScore" eine strenge, faire und ausführliche offizielle telc ${lvl} Abschlussbewertung basierend auf allen bisherigen Antworten des Teilnehmers.`;
+    }
+
+    const lastAiQuestion = [...safeHistory].reverse().find(m => m.role === 'assistant')?.content || '';
+    const turnWords = !isStart && !isEval
+      ? turnPrompt.split(/\s+/).filter(w => /[a-zA-ZäöüßÄÖÜ0-9]/.test(w))
+      : [];
+    const isTooShortA1 = !isStart && !isEval && lvl === 'A1' && mode !== 'grammar_only' && turnWords.length > 0 && turnWords.length < 3;
+
     const sysPrompt = `You are ${personaName} (${partnerRole}) in a REAL, warm, natural human spoken conversation & speaking test (${targetLangUpper}, level ${lvl} — ${partName || mode}).
 SCENARIO: "${scenario.title || (isEn ? 'Free Conversation' : 'Freies Gespräch')}"
 TASK: ${situationText}
@@ -352,21 +376,33 @@ STRICT HUMAN-CONVERSATION & COACHING RULES:
         "normalizedUserText": "", "spellingFixedOnly": false,
         "correction": {"hasError": false, "errorType": "none", "correctedDe": "", "explanationUz": "<short praise in ${feedbackLangLabel}>", "ruleTipUz": "<1 helpful natural-speaking tip in ${feedbackLangLabel}>"}
 4. "coveredPointIndices": Array of covered Guiding Point indices (integers from 0 to ${Math.max(0, points.length - 1)}).
-5. "suggestedReplies": 2 short, ready-to-speak ${lvl} ${targetLangUpper} replies for the user's next turn: [{"de":"<target sentence in ${targetLangUpper}>","uz":"<translation in ${feedbackLangLabel}>"}].
-6. "pronunciationCoach": Evaluate speech clarity, completeness, and pronunciation accuracy for language learners:
-   - If the learner's latest utterance has incomplete/mispronounced/garbled target words (e.g. "ich bn" instead of "Ich bin Mamur.", "ih hase" instead of "Ich heiße...", "my nem" instead of "My name is...", broken phrasing, or serious grammar/word confusion that makes the sentence broken):
-     Set:
+5. "suggestedReplies": 2 short, ready-to-speak ${lvl} ${targetLangUpper} replies for the user's next turn (at level A1 EVERY suggested reply MUST have AT LEAST 3 words!): [{"de":"<target sentence in ${targetLangUpper}>","uz":"<translation in ${feedbackLangLabel}>"}].
+6. "pronunciationCoach": Evaluate speech clarity, completeness, AND minimum sentence length at A1:
+   - RULE 6A (A1 MINIMUM 3 WORDS RULE): At level A1, if the learner's latest utterance has FEWER THAN 3 WORDS (only 1 or 2 words, e.g. "lernen", "gut", "Mamur", "ich bn", "my name"), NEVER praise it as complete and NEVER move to the next question!
+     Instead set:
      "pronunciationCoach": {
        "needsRetry": true,
-       "expectedPhrase": "<the exact clean natural sentence in ${targetLangUpper} they should repeat, e.g. 'Ich bin Mamur.' or 'My name is Mamur.'>",
+       "tooShortA1": true,
+       "expectedPhrase": "<a natural, complete AT LEAST 3-WORD sentence in ${targetLangUpper} directly answering the last question using the learner's word/idea, e.g. 'Mein Hobby ist Deutsch lernen.' or 'Ich bin Mamur.' or 'My name is Mamur.'>",
+       "coachIntroUz": "<in ${feedbackLangLabel}, say they must speak at least 3 words: e.g. 'Kamida 3 ta so‘z bilan gapirishingiz kerak!'>",
+       "coachOutroUz": "<in ${feedbackLangLabel}, ask them to answer the question again with >= 3 words: 'Savolga kamida 3 ta so‘z bilan javob bering!'>",
+       "issueUz": "<in ${feedbackLangLabel}, note briefly that 1–2 words are too short at A1>"
+     }
+     AND repeat the SAME previous question politely in "replyDe" (e.g. "${lastAiQuestion ? lastAiQuestion.replace(/"/g, "'") : ''}").
+   - RULE 6B (Mispronunciation / garbled / non-word / incomplete speech with >= 3 words, e.g. "ich hase mamur", "my nem Mamur", missing main verb or garbled phonetic words like "nem", "hase", "bn"):
+     ALWAYS set:
+     "pronunciationCoach": {
+       "needsRetry": true,
+       "tooShortA1": false,
+       "expectedPhrase": "<the exact clean natural sentence in ${targetLangUpper} they should repeat, e.g. 'My name is Mamur.'>",
        "coachIntroUz": "<in ${feedbackLangLabel}, warmly say they didn't pronounce/complete the words clearly, e.g. 'Siz so‘zni yaxshilab aytmadingiz!'>",
        "coachOutroUz": "<in ${feedbackLangLabel}, ask them to say it again clearly, e.g. 'Qaytadan aniqroq ayting!'>",
        "issueUz": "<in ${feedbackLangLabel}, explain briefly what word/part was unclear or mispronounced>"
      }
-     AND when "needsRetry" is true, keep "replyDe" focused on kindly encouraging them to repeat that phrase (do NOT jump to a brand new topic yet)!
-   - If the sentence is clear, natural, and understandable (even with minor punctuation/casing typos):
+     AND keep "replyDe" focused on kindly asking them to repeat that phrase!
+   - RULE 6C (Clear, natural sentence with >= 3 words at A1 or clear at A2-B2):
      Set:
-     "pronunciationCoach": {"needsRetry": false, "expectedPhrase": "", "coachIntroUz": "", "coachOutroUz": "", "issueUz": ""}
+     "pronunciationCoach": {"needsRetry": false, "tooShortA1": false, "expectedPhrase": "", "coachIntroUz": "", "coachOutroUz": "", "issueUz": ""}
 7. "telcScore": Speaking score criteria (0..5 integer or 0.5 step):
    - taskFulfillment (0-5)
    - fluency (0-5)
@@ -381,28 +417,14 @@ STRICT HUMAN-CONVERSATION & COACHING RULES:
 
 Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
 
-    const safeHistory = Array.isArray(history)
-      ? history
-          .filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.text)
-          .slice(-10)
-          .map(m => ({ role: m.role, content: String(m.text) }))
-      : [];
-
-    let turnPrompt = String(userMessage || '').trim();
-    if (isStart) {
-      turnPrompt = isEn
-        ? `Please start the natural English conversation for "${scenario.title || mode}" at level ${lvl} now. Greet the learner warmly like a real human partner and ask the first clear, level-appropriate question.`
-        : `Bitte beginnen Sie jetzt das Gespräch für "${scenario.title || mode}" auf Niveau ${lvl}. Begrüßen Sie den Teilnehmer freundlich und stellen Sie die erste klare Frage.`;
-    } else if (isEval) {
-      turnPrompt = isEn
-        ? `Please close the speaking session warmly in English ("replyDe": Thank you, that was a great conversation!) and provide a fair, detailed ${lvl} / IELTS-style final evaluation in "telcScore" based on all the learner's answers.`
-        : `Bitte beenden Sie das Prüfungsgespräch jetzt höflich auf Deutsch ("replyDe": Danke, das war das Gespräch!) und geben Sie in "telcScore" eine strenge, faire und ausführliche offizielle telc ${lvl} Abschlussbewertung basierend auf allen bisherigen Antworten des Teilnehmers.`;
-    }
+    const llmTurnPrompt = isTooShortA1
+      ? `${turnPrompt}\n[SYSTEM CHECK: Learner sent only ${turnWords.length} word(s) at A1 level (${lvl}). Enforce RULE 6A: needsRetry=true, tooShortA1=true, give a >=3-word example answer to "${lastAiQuestion || scenario.title || ''}" in expectedPhrase, and repeat the question in replyDe!]`
+      : turnPrompt;
 
     const msgs = [
       { role: 'system', content: sysPrompt },
       ...safeHistory,
-      { role: 'user', content: turnPrompt }
+      { role: 'user', content: llmTurnPrompt }
     ];
 
     const raw = await callGroq(msgs, 1100, isEval ? 0.3 : 0.48, 'openai/gpt-oss-120b', true, 'medium', 'json_object');
@@ -423,8 +445,6 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
 
     const corr = parsed.correction && typeof parsed.correction === 'object' ? parsed.correction : {};
     const pCoachRaw = parsed.pronunciationCoach && typeof parsed.pronunciationCoach === 'object' ? parsed.pronunciationCoach : {};
-    const expectedPhraseClean = sanitizeAiResponse(pCoachRaw.expectedPhrase || corr.correctedDe || '');
-    const needsRetry = !isStart && !isEval && Boolean(pCoachRaw.needsRetry) && Boolean(expectedPhraseClean);
     const hints = Array.isArray(parsed.suggestedReplies)
       ? parsed.suggestedReplies.slice(0, 3).map(h => ({
           de: sanitizeAiResponse(h && (h.de || h.en || h.target) ? (h.de || h.en || h.target) : ''),
@@ -432,8 +452,24 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
         })).filter(h => h.de)
       : [];
 
+    const wordCountOf = (str) => String(str || '').trim().split(/\s+/).filter(w => /[a-zA-ZäöüßÄÖÜ0-9]/.test(w)).length;
+    let expectedPhraseClean = sanitizeAiResponse(pCoachRaw.expectedPhrase || corr.correctedDe || '');
+    if (isTooShortA1 && wordCountOf(expectedPhraseClean) < 3) {
+      const cand3 = [corr.correctedDe, ...hints.map(h => h.de)].find(s3 => wordCountOf(s3) >= 3);
+      expectedPhraseClean = sanitizeAiResponse(
+        cand3 || (isEn ? 'My name is Mamur.' : 'Ich lerne gern Deutsch.')
+      );
+    }
+    const tooShortA1Flag = Boolean(isTooShortA1 || pCoachRaw.tooShortA1);
+    const hasPhoneticOrMissingWord = Boolean(corr.hasError) && /(?:talaffuz|tushib qolgan|tushunarsiz|chala|garbl|mispronounc|non-?word|xato yozilgan.*tushib|noto'g'ri yozilgan.*tushib)/i.test(String(corr.explanationUz || ''));
+    const needsRetry = !isStart && !isEval && (tooShortA1Flag || Boolean(pCoachRaw.needsRetry) || hasPhoneticOrMissingWord) && Boolean(expectedPhraseClean);
+
     const fallbackReply = isEn ? 'That sounds great! Could you tell me a bit more?' : 'Sehr gut! Erzählen Sie bitte weiter.';
-    const finalReplyTarget = sanitizeAiResponse(parsed.replyDe || parsed.replyEn || fallbackReply);
+    const finalReplyTarget = sanitizeAiResponse(
+      tooShortA1Flag && lastAiQuestion
+        ? lastAiQuestion
+        : (parsed.replyDe || parsed.replyEn || fallbackReply)
+    );
 
     res.json({
       success: true,
@@ -441,28 +477,36 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
       replyDe: finalReplyTarget,
       replyTarget: finalReplyTarget,
       replyUz: sanitizeAiResponse(parsed.replyUz || ''),
-      normalizedUserText: isStart || isEval || Boolean(corr.hasError)
+      normalizedUserText: isStart || isEval || tooShortA1Flag || Boolean(corr.hasError)
         ? ''
         : sanitizeAiResponse(parsed.normalizedUserText || ''),
-      spellingFixedOnly: !isStart && !isEval && !corr.hasError && Boolean(parsed.spellingFixedOnly && parsed.normalizedUserText),
+      spellingFixedOnly: !isStart && !isEval && !tooShortA1Flag && !corr.hasError && Boolean(parsed.spellingFixedOnly && parsed.normalizedUserText),
       correction: isStart || isEval
         ? { hasError: false, errorType: 'none', correctedDe: '', explanationUz: '', ruleTipUz: '' }
         : {
             hasError: Boolean(corr.hasError || needsRetry),
-            errorType: corr.errorType || (needsRetry ? 'pronunciation_retry' : (corr.hasError ? 'grammar_or_word' : 'none')),
+            errorType: corr.errorType || (tooShortA1Flag ? 'too_short_a1' : (needsRetry ? 'pronunciation_retry' : (corr.hasError ? 'grammar_or_word' : 'none'))),
             correctedDe: sanitizeAiResponse(corr.correctedDe || expectedPhraseClean),
-            explanationUz: sanitizeAiResponse(corr.explanationUz || pCoachRaw.issueUz || ''),
+            explanationUz: sanitizeAiResponse(corr.explanationUz || pCoachRaw.issueUz || (tooShortA1Flag ? 'A1 darajada kamida 3 ta so‘z bilan to‘liq gap ayting.' : '')),
             ruleTipUz: sanitizeAiResponse(corr.ruleTipUz || '')
           },
       pronunciationCoach: needsRetry
         ? {
             needsRetry: true,
+            tooShortA1: tooShortA1Flag,
+            questionRepeat: sanitizeAiResponse(lastAiQuestion || finalReplyTarget),
             expectedPhrase: expectedPhraseClean,
-            coachIntroUz: sanitizeAiResponse(pCoachRaw.coachIntroUz || '') || "Siz so‘zni yaxshilab aytmadingiz!",
-            coachOutroUz: sanitizeAiResponse(pCoachRaw.coachOutroUz || '') || "Endi qaytadan aniqroq ayting!",
-            issueUz: sanitizeAiResponse(pCoachRaw.issueUz || corr.explanationUz || '')
+            coachIntroUz: tooShortA1Flag
+              ? "Kamida 3 ta so‘z bilan gapirishingiz kerak!"
+              : (sanitizeAiResponse(pCoachRaw.coachIntroUz || '') || "Siz so‘zni yaxshilab aytmadingiz!"),
+            coachOutroUz: tooShortA1Flag
+              ? "Savolga kamida 3 ta so‘z bilan qaytadan javob bering!"
+              : (sanitizeAiResponse(pCoachRaw.coachOutroUz || '') || "Endi qaytadan aniqroq ayting!"),
+            issueUz: tooShortA1Flag
+              ? "A1 darajada 1–2 ta so‘z yetarli emas (kamida 3 ta so‘z ayting)."
+              : sanitizeAiResponse(pCoachRaw.issueUz || corr.explanationUz || '')
           }
-        : { needsRetry: false, expectedPhrase: '', coachIntroUz: '', coachOutroUz: '', issueUz: '' },
+        : { needsRetry: false, tooShortA1: false, questionRepeat: '', expectedPhrase: '', coachIntroUz: '', coachOutroUz: '', issueUz: '' },
       coveredPointIndices: Array.isArray(parsed.coveredPointIndices)
         ? parsed.coveredPointIndices.map(Number).filter(n => Number.isInteger(n) && n >= 0)
         : [],
@@ -485,7 +529,7 @@ Respond EXCLUSIVELY with valid JSON (no markdown code fence)!`;
 });
 
 // ===== UNIFIED VERBATIM AUDIO TRANSCRIPTION (GROQ WHISPER -> GEMINI AUDIO FALLBACK) =====
-const PHANTOM_STT_REGEX = /^(?:vielen dank(?:\s+f(?:ü|u)r.*)?\.?|danke\s+sch(?:ö|o)n\.?|untertitel.*|subtitles?.*|amara\.org.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|mbc.*|\[?(?:silence|music|musik|applause|noise|no speech)\]?|\((?:silence|noise|music)\)|[♪\s.,!?-]+)$/i;
+const PHANTOM_STT_REGEX = /^(?:vielen dank(?:\s+f(?:ü|u)r.*)?\.?|danke\s+sch(?:ö|o)n\.?|untertitel.*|subtitles?.*|amara\.org.*|thank you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|mbc.*|\[?(?:silence|music|musik|applause|noise|no speech|inaudible|unintelligible|background noise|breathing|static|cough)\]?|\((?:silence|noise|music|inaudible|unintelligible)\)|[♪\s.,!?-]+)$/i;
 
 async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
   const gemKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -510,7 +554,7 @@ async function transcribeAudioWithGemini(audioBuf, contentType, sttLang) {
     ? 'The speaker is speaking Uzbek.'
     : 'Transcribe in the exact language spoken (Uzbek, English, German, or Russian).';
 
-  const promptTxt = `High-sensitivity verbatim learner speech transcriber. ${langHint} The learner is practicing speaking and may speak softly, pause, or mispronounce partial words (e.g. "ich bn", "halo ih", "my nem"). Transcribe literally EVERY spoken syllable or word you hear verbatim without quotes or commentary — NEVER translate or fix broken pronunciation, and NEVER drop quiet speech. ONLY respond with [SILENCE] if the entire audio contains zero human vocalization at all.`;
+  const promptTxt = `Accurate verbatim speech-to-text transcriber. ${langHint} Listen carefully to the human voice and transcribe ONLY the exact words or partial learner syllables actually spoken (including short 1–2 word replies or broken words like "ich bn", "lernen", "my nem"). Keep the transcript verbatim without translating or rewriting it. If the recording contains ONLY silent room tone, clicks, or noise with zero human words, reply with exactly: [SILENCE]`;
 
   const bodyStr = JSON.stringify({
     contents: [{

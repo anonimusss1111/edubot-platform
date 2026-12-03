@@ -790,6 +790,20 @@ function speakTelcRetryCoach(coach, options = {}) {
   const targetVoice = getTelcGermanVoiceId();
   const targetLang = isEnStudio() ? 'en-GB' : 'de-DE';
 
+  if (coach.tooShortA1) {
+    const intro3 = coach.coachIntroUz || "Kamida 3 ta so‘z bilan gapirishingiz kerak!";
+    const segs = [
+      { text: intro3, voice: uzVoice, rate: '-5%', speechLang: uzLang }
+    ];
+    if (coach.questionRepeat) {
+      segs.push({ text: coach.questionRepeat, voice: targetVoice, rate: '-8%', speechLang: targetLang });
+    }
+    segs.push({ text: "Masalan, 3 ta so‘z bilan shunday ayting:", voice: uzVoice, rate: '-5%', speechLang: uzLang });
+    segs.push({ text: coach.expectedPhrase, voice: targetVoice, rate: '-16%', slow: true, speechLang: targetLang });
+    speakTelcSegments(segs, options);
+    return;
+  }
+
   const intro = coach.coachIntroUz || "Siz so‘zni yaxshilab aytmadingiz! To‘g‘risi bunday aytiladi:";
   const outro = coach.coachOutroUz || "Endi qaytadan aniqroq ayting!";
 
@@ -798,6 +812,44 @@ function speakTelcRetryCoach(coach, options = {}) {
     { text: coach.expectedPhrase, voice: targetVoice, rate: '-18%', slow: true, speechLang: targetLang },
     { text: outro, voice: uzVoice, rate: '-5%', speechLang: uzLang }
   ], options);
+}
+
+function handleUnheardSpeechTurn() {
+  const uiL = studioLangCode();
+  const unheardNotice = uiL === 'en'
+    ? "🔇 Couldn't hear you clearly — please repeat!"
+    : uiL === 'de'
+    ? '🔇 Nicht klar gehört — bitte wiederholen!'
+    : '🔇 Eshitilmadi! Iltimos, aniqroq qaytadan ayting.';
+  const unheardVoice = uiL === 'en'
+    ? "I didn't hear that clearly! Let me repeat the question."
+    : uiL === 'de'
+    ? 'Ich habe das nicht gehört! Ich wiederhole die Frage.'
+    : "Eshitilmadi! Iltimos, savolga aniqroq qaytadan javob bering.";
+
+  showTelcNotice(unheardNotice, 5000);
+  const male = telcState.voice === 'Conrad' || telcState.voice === 'Brian';
+  const uzVoice = male ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
+  const coachVoice = uiL === 'en' ? (male ? 'en-US-AndrewNeural' : 'en-GB-SoniaNeural') : (uiL === 'de' ? (male ? 'de-DE-ConradNeural' : 'de-DE-KatjaNeural') : uzVoice);
+  const coachLang = uiL === 'en' ? 'en-GB' : (uiL === 'de' ? 'de-DE' : 'uz-UZ');
+  const lastAi = [...telcState.history].reverse().find((m) => m.role === 'assistant' && m.text);
+
+  const segs = [{ text: unheardVoice, voice: coachVoice, rate: '-5%', speechLang: coachLang }];
+  if (lastAi && lastAi.text) {
+    segs.push({
+      text: lastAi.text,
+      voice: getTelcGermanVoiceId(),
+      rate: '-8%',
+      speechLang: isEnStudio() ? 'en-GB' : 'de-DE'
+    });
+  }
+  speakTelcSegments(segs, {
+    onEnd: () => {
+      if (!telcState.finalReport && !telcState.isBusy && !telcState.isLiveConnected) {
+        setTimeout(() => toggleTelcMic(true, true), 280);
+      }
+    }
+  });
 }
 
 function updateLiveCallBtnUi() {
@@ -1189,9 +1241,9 @@ function renderTelcStudioMessages() {
         <div class="voice-msg-row ai">
           <div class="voice-bubble ai" onclick="speakTelcAudio(telcState.history[${idx}].text)">
             <div class="voice-msg-text">${telcEsc(m.text)}</div>
-            ${telcState.showUz && m.uz ? `<div class="voice-msg-uz">${ui.trFlag} ${telcEsc(m.uz)}</div>` : ''}
+            ${(telcState.showUz || m.showTr) && m.uz ? `<div class="voice-msg-uz">${ui.trFlag} ${telcEsc(m.uz)}</div>` : ''}
           </div>
-          <button class="voice-mini-play" onclick="speakTelcAudio(telcState.history[${idx}].text)" title="${ui.repeat}">🔊</button>
+          <button class="voice-mini-play" onclick="speakTelcAiWithUz(${idx})" title="O‘zbekcha tarjima bilan eshitish">🔊</button>
         </div>
       `;
     }
@@ -1206,8 +1258,8 @@ function renderTelcStudioMessages() {
           ${m.spellingSuggestion ? `<div class="voice-inline-ok">✍️ ${telcEsc(m.spellingSuggestion)}</div>` : (m.spellingFixed ? `<div class="voice-inline-ok">${ui.spellingFixed}</div>` : '')}
           ${pc ? `
             <div class="voice-retry-card" onclick="speakTelcRetryMsg(${idx})">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <span>🎙️ To‘g‘ri talaffuzi: <strong>«${telcEsc(pc.expectedPhrase)}»</strong></span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>${pc.tooShortA1 ? '📏 Kamida 3 ta so‘z:' : '🎙️ To‘g‘ri talaffuzi:'} <strong>«${telcEsc(pc.expectedPhrase)}»</strong></span>
                 <span style="font-size:0.71rem;background:rgba(56,189,248,0.2);color:#0284c7;padding:2px 8px;border-radius:999px;font-weight:900;">🔊 Qayta eshitish</span>
               </div>
               ${pc.coachIntroUz ? `<div style="font-size:0.76rem;margin-top:4px;font-weight:800;">🗣️ ${telcEsc(pc.coachIntroUz)} ${telcEsc(pc.coachOutroUz || '')}</div>` : ''}
@@ -1251,6 +1303,24 @@ function speakTelcCorrection(msgIdx) {
   if (!m || !m.correction || !m.correction.correctedDe) return;
   const c = m.correction;
   speakTelcAudio(`[[DE]]${c.correctedDe}.[[/DE]] ${c.explanationUz || ''} ${c.ruleTipUz || ''}`);
+}
+
+function speakTelcAiWithUz(msgIdx) {
+  unlockAudioContextsSync();
+  const m = telcState.history[msgIdx];
+  if (!m || !m.text) return;
+  m.showTr = true;
+  renderTelcStudioMessages();
+  const male = telcState.voice === 'Conrad' || telcState.voice === 'Brian';
+  const uzVoice = male ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
+  const uzText = String(m.uz || '').trim();
+  if (uzText) {
+    speakTelcSegments([
+      { text: uzText, voice: uzVoice, rate: '-4%', speechLang: 'uz-UZ' }
+    ]);
+  } else {
+    speakTelcAudio(m.text);
+  }
 }
 
 function speakTelcRetryMsg(msgIdx) {
@@ -1976,9 +2046,23 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       return;
     }
 
+    const hasNativeAudio = Boolean(nativeBlob && nativeBlob.size >= 1100);
+    // Skip amplifying faint static/clicks into hallucinatory WAV when VAD detected no sustained speech
+    if (!telcSpeechHeard && capturedPeak < 0.0009 && !hasNativeAudio) {
+      updateTelcMicUi();
+      updateTelcVoiceStage();
+      if (pcmCallbackCount > 2) {
+        handleUnheardSpeechTurn();
+      } else {
+        const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
+        const devHint = trackLabel ? ` (${trackLabel})` : '';
+        showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — yuqoridan naushnik/mikrofonni tanlang yoki matn yozing.`, 5500);
+      }
+      return;
+    }
+
     // Primary: normalized 16kHz PCM WAV (proven across headphones & laptops); Fallback: MediaRecorder Blob
     let uploadBlob = null;
-    const hasNativeAudio = Boolean(nativeBlob && nativeBlob.size >= 1100);
     const hasClearPcm = Boolean(pcmChunks.length && capturedPeak >= 0.00018);
     if (hasClearPcm) {
       uploadBlob = encodePcmToWavBlob(pcmChunks, telcAudioCtx ? telcAudioCtx.sampleRate : 48000);
@@ -1989,9 +2073,13 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
     if (!uploadBlob) {
       updateTelcMicUi();
       updateTelcVoiceStage();
-      const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
-      const devHint = trackLabel ? ` (${trackLabel})` : '';
-      showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — yuqoridan naushnik/mikrofonni tanlang yoki matn yozing.`, 5500);
+      if (pcmCallbackCount > 2) {
+        handleUnheardSpeechTurn();
+      } else {
+        const trackLabel = (telcMicStream && telcMicStream.getAudioTracks()[0] && telcMicStream.getAudioTracks()[0].label) || '';
+        const devHint = trackLabel ? ` (${trackLabel})` : '';
+        showTelcNotice(`🔇 Mikrofon${devHint} dan signal kelmayapti — yuqoridan naushnik/mikrofonni tanlang yoki matn yozing.`, 5500);
+      }
       return;
     }
 
@@ -2006,7 +2094,7 @@ async function startRecorderMic(silentOnFail, rawRetry = false) {
       updateTelcVoiceStage();
 
       if (!text) {
-        showTelcNotice("⚠️ So‘zlar aniq eshitilmadi — mikrofonga yaqinroq gapiring yoki yozib yuboring.", 4000);
+        handleUnheardSpeechTurn();
         return;
       }
       await sendTelcUserTurn(text);
@@ -2222,6 +2310,11 @@ async function sendTelcUserTurn(overrideText = null) {
   stopTelcAudio();
   stopTelcMic(true, false);
 
+  const prevAiMsg = [...telcState.history].reverse().find((m) => m.role === 'assistant' && m.text) || null;
+  const prevQuestion = (prevAiMsg && prevAiMsg.text) || '';
+  const spokenWords = txt.split(/\s+/).filter((w) => /[a-zA-ZäöüßÄÖÜ0-9]/.test(w));
+  const isShortA1 = telcState.level === 'A1' && spokenWords.length > 0 && spokenWords.length < 3;
+
   const userMsgObj = { role: 'user', text: txt, correction: null };
   telcState.history.push(userMsgObj);
   telcState.isBusy = true;
@@ -2230,26 +2323,56 @@ async function sendTelcUserTurn(overrideText = null) {
 
   try {
     const res = await callDeutschSprechenApi(txt, 'reply');
-    if (res.spellingFixedOnly && res.normalizedUserText && !(res.correction && res.correction.hasError)) {
+    if (res.spellingFixedOnly && res.normalizedUserText && !(res.correction && res.correction.hasError) && !isShortA1) {
       const sug = String(res.normalizedUserText || '').trim();
       if (sug && sug !== String(userMsgObj.text || '').trim()) {
         userMsgObj.spellingSuggestion = sug;
       }
     }
     userMsgObj.correction = res.correction || null;
-    const pCoach = res.pronunciationCoach && res.pronunciationCoach.needsRetry && res.pronunciationCoach.expectedPhrase
-      ? res.pronunciationCoach
+
+    const srvCoach = res.pronunciationCoach && typeof res.pronunciationCoach === 'object' ? res.pronunciationCoach : {};
+    const tooShortA1 = Boolean(isShortA1 || srvCoach.tooShortA1);
+    const wordCountOf = (s) => String(s || '').trim().split(/\s+/).filter((w) => /[a-zA-ZäöüßÄÖÜ0-9]/.test(w)).length;
+    let coachPhrase = srvCoach.expectedPhrase || (res.correction && res.correction.correctedDe) || '';
+    if (tooShortA1 && wordCountOf(coachPhrase) < 3) {
+      const hint3 = Array.isArray(res.suggestedReplies)
+        ? res.suggestedReplies.map((h) => h && h.de).find((d) => wordCountOf(d) >= 3)
+        : '';
+      coachPhrase = hint3 || (isEnStudio() ? 'My name is Mamur.' : 'Ich lerne gern Deutsch.');
+    }
+
+    const pCoach = (tooShortA1 || (srvCoach.needsRetry && coachPhrase))
+      ? {
+          needsRetry: true,
+          tooShortA1,
+          questionRepeat: srvCoach.questionRepeat || prevQuestion || res.replyDe,
+          expectedPhrase: coachPhrase,
+          coachIntroUz: tooShortA1
+            ? "Kamida 3 ta so‘z bilan gapirishingiz kerak!"
+            : (srvCoach.coachIntroUz || "Siz so‘zni yaxshilab aytmadingiz!"),
+          coachOutroUz: tooShortA1
+            ? "Savolga kamida 3 ta so‘z bilan qaytadan javob bering!"
+            : (srvCoach.coachOutroUz || "Endi qaytadan aniqroq ayting!"),
+          issueUz: tooShortA1
+            ? "A1 darajada kamida 3 ta so‘zdan iborat to‘liq gap ayting."
+            : (srvCoach.issueUz || '')
+        }
       : null;
+
     if (pCoach) {
       userMsgObj.pronunciationCoach = pCoach;
     }
 
+    const isRepeatedQ = Boolean(pCoach && pCoach.tooShortA1 && prevQuestion);
+    const aiReplyText = isRepeatedQ ? (pCoach.questionRepeat || prevQuestion) : res.replyDe;
+
     telcState.history.push({
       role: 'assistant',
-      text: res.replyDe,
-      uz: pCoach
-        ? `${pCoach.coachIntroUz} ${pCoach.coachOutroUz || ''}`.trim()
-        : (res.replyUz || '')
+      text: aiReplyText,
+      uz: (isRepeatedQ && prevAiMsg && prevAiMsg.uz)
+        ? prevAiMsg.uz
+        : (res.replyUz || (pCoach ? `${pCoach.coachIntroUz} ${pCoach.coachOutroUz || ''}`.trim() : ''))
     });
     if (Array.isArray(res.suggestedReplies) && res.suggestedReplies.length) {
       telcState.hints = res.suggestedReplies;
