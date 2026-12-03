@@ -2292,7 +2292,24 @@ function openCourse(cid) {
     <div class="lesson-list">${lessons}</div>`;
 }
 
-function backToCourses() { document.getElementById('coursesList').style.display = 'block'; document.getElementById('courseDetail').style.display = 'none'; document.getElementById('quizWrap').style.display = 'none'; renderAll(); renderDash(); updateUI(); }
+function backToCourses() {
+  if (typeof stopDeutschSpeech === 'function') { try { stopDeutschSpeech(); } catch (e) {} }
+  if (typeof stopEnglishSpeech === 'function') { try { stopEnglishSpeech(); } catch (e) {} }
+  if (typeof stopTelcAudio === 'function') { try { stopTelcAudio(); } catch (e) {} }
+  if (typeof stopTelcMic === 'function') { try { stopTelcMic(true, true); } catch (e) {} }
+  const cl = document.getElementById('coursesList');
+  const cd = document.getElementById('courseDetail');
+  const qw = document.getElementById('quizWrap');
+  if (cl) cl.style.display = 'block';
+  if (cd) {
+    cd.style.display = 'none';
+    cd.classList.remove('voice-studio-flat');
+  }
+  if (qw) qw.style.display = 'none';
+  renderAll();
+  renderDash();
+  updateUI();
+}
 
 function startLesson(cid, lid, isTest) {
   if (isTest) { startQuiz(cid); return; }
@@ -2603,6 +2620,7 @@ function showLvlUp(lv, xp) {
 function closeLvl() { document.getElementById('lvlOverlay').style.display = 'none'; document.getElementById('lvlPopup').style.display = 'none'; }
 
 function logout() {
+  closeMobileSidebar();
   token = null; localStorage.removeItem('edubot_token'); currentUser = null;
   document.getElementById('mainApp').style.display = 'none';
   document.getElementById('authScreen').style.display = 'flex';
@@ -2619,6 +2637,9 @@ function showPage(id, btn) {
     btn = document.querySelector(`.nav-item[onclick*="'${id}'"]`);
   }
   if (btn) btn.classList.add('active');
+  document.querySelectorAll('.mob-nav-item').forEach(n => {
+    n.classList.toggle('active', n.getAttribute('data-page') === id);
+  });
   if (id === 'dashboard') { renderDash(); updateUI(); }
   if (id === 'courses') backToCourses();
   if (id === 'admin') loadAdmin();
@@ -2645,7 +2666,7 @@ function showPage(id, btn) {
       try { window.stopWhiteboardSpeech(); } catch (e) {}
     }
   }
-  document.querySelector('.sidebar')?.classList.remove('mobile-open');
+  closeMobileSidebar();
 }
 
 let userInterests = [];
@@ -3391,7 +3412,15 @@ function cleanAIText(text) {
 
 // ===== MOBILE SIDEBAR =====
 function toggleSidebar() {
-  document.querySelector('.sidebar').classList.toggle('mobile-open');
+  const sb = document.querySelector('.sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  const isOpen = sb ? sb.classList.toggle('mobile-open') : false;
+  if (ov) ov.classList.toggle('open', isOpen);
+}
+
+function closeMobileSidebar() {
+  document.querySelector('.sidebar')?.classList.remove('mobile-open');
+  document.getElementById('sidebarOverlay')?.classList.remove('open');
 }
 
 // ===== AI QUIZ GENERATOR =====
