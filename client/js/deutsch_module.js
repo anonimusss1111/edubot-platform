@@ -170,10 +170,10 @@ function deUi() {
       backLevels: '← Darajalar ro‘yxati',
       savedWords: "Qiyin so'zlar",
       result: 'Natija',
-      savedHeader: "⭐ Takrorlash uchun saqlangan so'zlar",
-      noSaved: "Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida ⭐ tugmasini bosing.",
-      liveVoiceTitle: '🎙️ Jonli Nemischa AI Suhbat (telc A1–B2)',
-      freeChat: '💬 Erkin Suhbat',
+      savedHeader: "Takrorlash uchun saqlangan so'zlar",
+      noSaved: "Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida yulduzcha tugmasini bosing.",
+      liveVoiceTitle: 'Jonli Nemischa AI Suhbat (telc A1–B2)',
+      freeChat: 'Erkin Suhbat',
       lessonsWord: 'dars',
       openTopics: 'Mavzularni ochish',
       liveTopicBtn: 'telc Sprechen & Jonli Chat →',
@@ -187,10 +187,10 @@ function deUi() {
       backLevels: '← Levels Overview',
       savedWords: 'Saved Words',
       result: 'Progress',
-      savedHeader: '⭐ Saved Words for Review',
-      noSaved: 'No saved words yet. Tap ⭐ inside any lesson vocabulary card.',
-      liveVoiceTitle: '🎙️ Live German AI Conversation (telc A1–B2)',
-      freeChat: '💬 Free Talk',
+      savedHeader: 'Saved Words for Review',
+      noSaved: 'No saved words yet. Tap Star inside any lesson vocabulary card.',
+      liveVoiceTitle: 'Live German AI Conversation (telc A1–B2)',
+      freeChat: 'Free Talk',
       lessonsWord: 'lessons',
       openTopics: 'Open Topics',
       liveTopicBtn: 'telc Speaking & Live Chat →',
@@ -204,10 +204,10 @@ function deUi() {
       backLevels: '← Stufenübersicht',
       savedWords: 'Merkliste',
       result: 'Fortschritt',
-      savedHeader: '⭐ Gespeicherte Wörter zum Wiederholen',
-      noSaved: 'Noch keine Wörter gespeichert. Tippe bei Vokabeln auf ⭐.',
-      liveVoiceTitle: '🎙️ Live Deutsch-Gespräch mit KI (telc A1–B2)',
-      freeChat: '💬 Freies Gespräch',
+      savedHeader: 'Gespeicherte Wörter zum Wiederholen',
+      noSaved: 'Noch keine Wörter gespeichert. Tippe bei Vokabeln auf ★.',
+      liveVoiceTitle: 'Live Deutsch-Gespräch mit KI (telc A1–B2)',
+      freeChat: 'Freies Gespräch',
       lessonsWord: 'Lektionen',
       openTopics: 'Themen öffnen',
       liveTopicBtn: 'telc Sprechen & Live-Chat →',
@@ -227,8 +227,9 @@ function deUi() {
   container.innerHTML = `
     <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
       <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
-      <button class="deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;">
-        ⭐ ${ui.savedWords} (${savedWords.length})
+      <button class="deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;display:inline-flex;align-items:center;gap:6px;">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L3 9.4l6.2-.9L12 2.8z"/></svg>
+        ${ui.savedWords} (${savedWords.length})
       </button>
     </div>
 
@@ -256,11 +257,11 @@ function deUi() {
     <div class="telc-hub-hero" style="padding:14px 18px;">
       <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:var(--de-text);">${ui.liveVoiceTitle}</h2>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A1</button>
-        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ A2</button>
-        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B1</button>
-        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">🎙️ B2</button>
-        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab">${ui.freeChat}</button>
+        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1</button>
+        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2</button>
+        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1</button>
+        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B2</button>
+        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab" style="display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}</button>
       </div>
     </div>
 

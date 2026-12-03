@@ -37,22 +37,49 @@ function studioLangCode() {
   return ['uz', 'en', 'de'].includes(l) ? l : 'uz';
 }
 
+const VOICE_SVG_ICONS = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+  bot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h2M9 7v10M13 4v16M17 8v8M20 12h0"/></svg>',
+  translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>',
+  slow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M12 15v5"/><path d="M8 21h8"/><path d="M6 5H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3"/><path d="M18 5h2a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3"/></svg>',
+  voiceSwap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>',
+  headset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+  topic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+  wait: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L19 9.5l-5.1 1.8L12 16l-1.9-4.7L5 9.5l5.1-1.8L12 3z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  fix: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>',
+  rule: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h14"/></svg>'
+};
+
+function voiceSvg(name, size = 16, extraClass = '') {
+  const svg = VOICE_SVG_ICONS[name] || VOICE_SVG_ICONS.spark;
+  return `<span class="voice-svg-ico ${extraClass}" aria-hidden="true" style="width:${size}px;height:${size}px;">${svg}</span>`;
+}
+
 function voiceUi() {
   const l = studioLangCode();
   const map = {
     uz: {
-      hub: '← Hub',
+      hub: 'Hub',
       freeTab: 'Suhbat',
       selectTopic: 'Mavzuni tanlang',
       trTitle: 'Tarjimani ko‘rsatish',
-      trFlag: '🌐',
-      resultBtn: '🏆 Natija',
-      liveIdle: '⚡ Jonli Qo‘ng‘iroq (Real)',
-      liveConn: '⏳ Jonli ulanmoqda...',
-      liveEnd: '📵 Tugatish (Live)',
-      repeat: '🔊 Qayta',
-      slow: '🐢 Sekin',
-      reset: '🔄 Yangidan',
+      trFlag: voiceSvg('translate', 15),
+      resultBtn: `${voiceSvg('award', 14)}<span>Natija</span>`,
+      liveIdle: 'Jonli Qo‘ng‘iroq',
+      liveConn: 'Ulanmoqda...',
+      liveEnd: 'Tugatish',
+      repeat: `${voiceSvg('volume', 14)} Qayta`,
+      slow: `${voiceSvg('slow', 14)}<span>Sekin</span>`,
+      resetTitle: 'Yangidan boshlash',
       ready: 'Suhbatga tayyor',
       speakingLive: 'gapirmoqda...',
       liveActiveDe: 'Jonli aloqa faol',
@@ -62,35 +89,35 @@ function voiceUi() {
       transcribing: 'Ovoz yozilmoqda...',
       thinking: 'Javob tayyorlanmoqda...',
       speaking: 'Gapirmoqda...',
-      micSpeak: '🎙️ Gapiring',
-      micStopSend: '⏹️ To‘xtatib yuborish',
-      micWait: '⏳ Kuting...',
-      micEnd: '📵 Tugatish',
+      micSpeak: `${voiceSvg('mic', 17)}<span class="voice-mic-lbl">Gapiring</span>`,
+      micStopSend: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">Yuborish</span>`,
+      micWait: `${voiceSvg('wait', 16, 'voice-spin')}<span class="voice-mic-lbl">Kuting...</span>`,
+      micEnd: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">Tugatish</span>`,
       placeholderDe: 'Nemis tilida gapiring yoki yozing...',
       placeholderEn: 'Ingliz tilida gapiring yoki yozing...',
-      spellingFixed: '✏️ Imlo (harf) tuzatildi',
-      fixHeader: '🛠️ To‘g‘risi:',
-      explainBadge: '🔊 Tushuntirish',
-      whyHere: '🎓 Shu yerda bunday bo‘ladi:',
-      correctOk: '✅ To‘g‘ri!',
+      spellingFixed: 'Imlo tuzatildi',
+      fixHeader: 'To‘g‘risi:',
+      explainBadge: 'Eshitish',
+      whyHere: 'Izoh:',
+      correctOk: 'To‘g‘ri!',
       finalTitle: 'Natija',
       levelWord: 'Daraja',
-      needTurnsDe: '⚠️ Avval kamida 1–2 marta nemischa gaplashing, keyin natijani oling!',
-      needTurnsEn: '⚠️ Avval kamida 1–2 marta inglizcha gaplashing, keyin natijani oling!'
+      needTurnsDe: 'Avval kamida 1–2 marta nemischa gaplashing, keyin natijani oling!',
+      needTurnsEn: 'Avval kamida 1–2 marta inglizcha gaplashing, keyin natijani oling!'
     },
     en: {
-      hub: '← Hub',
+      hub: 'Hub',
       freeTab: 'Free Talk',
       selectTopic: 'Choose topic',
       trTitle: 'Show translation',
-      trFlag: '🌐',
-      resultBtn: '🏆 Score',
-      liveIdle: '⚡ Live Voice Call (Real)',
-      liveConn: '⏳ Connecting live...',
-      liveEnd: '📵 End Live Call',
-      repeat: '🔊 Repeat',
-      slow: '🐢 Slow',
-      reset: '🔄 Restart',
+      trFlag: voiceSvg('translate', 15),
+      resultBtn: `${voiceSvg('award', 14)}<span>Score</span>`,
+      liveIdle: 'Live Voice Call',
+      liveConn: 'Connecting...',
+      liveEnd: 'End Call',
+      repeat: `${voiceSvg('volume', 14)} Repeat`,
+      slow: `${voiceSvg('slow', 14)}<span>Slow</span>`,
+      resetTitle: 'Restart conversation',
       ready: 'Ready to chat',
       speakingLive: 'Speaking...',
       liveActiveDe: 'Live call active',
@@ -100,35 +127,35 @@ function voiceUi() {
       transcribing: 'Transcribing...',
       thinking: 'Thinking...',
       speaking: 'Speaking...',
-      micSpeak: '🎙️ Speak',
-      micStopSend: '⏹️ Stop & Send',
-      micWait: '⏳ Wait...',
-      micEnd: '📵 End',
+      micSpeak: `${voiceSvg('mic', 17)}<span class="voice-mic-lbl">Speak</span>`,
+      micStopSend: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">Send</span>`,
+      micWait: `${voiceSvg('wait', 16, 'voice-spin')}<span class="voice-mic-lbl">Wait...</span>`,
+      micEnd: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">End</span>`,
       placeholderDe: 'Speak or type in German...',
       placeholderEn: 'Speak or type in English...',
-      spellingFixed: '✏️ Spelling fixed',
-      fixHeader: '🛠️ Better:',
-      explainBadge: '🔊 Explain',
-      whyHere: '🎓 How it works here:',
-      correctOk: '✅ Spot on!',
+      spellingFixed: 'Spelling fixed',
+      fixHeader: 'Better:',
+      explainBadge: 'Listen',
+      whyHere: 'Note:',
+      correctOk: 'Spot on!',
       finalTitle: 'Result',
       levelWord: 'Level',
-      needTurnsDe: '⚠️ Say 1–2 German sentences first before requesting your score!',
-      needTurnsEn: '⚠️ Say 1–2 English sentences first before requesting your score!'
+      needTurnsDe: 'Say 1–2 German sentences first before requesting your score!',
+      needTurnsEn: 'Say 1–2 English sentences first before requesting your score!'
     },
     de: {
-      hub: '← Hub',
+      hub: 'Hub',
       freeTab: 'Gespräch',
       selectTopic: 'Thema wählen',
       trTitle: 'Übersetzung zeigen',
-      trFlag: '🌐',
-      resultBtn: '🏆 Ergebnis',
-      liveIdle: '⚡ Live-Anruf (Echt)',
-      liveConn: '⏳ Live-Verbindung...',
-      liveEnd: '📵 Auflegen (Live)',
-      repeat: '🔊 Nochmal',
-      slow: '🐢 Langsam',
-      reset: '🔄 Neu starten',
+      trFlag: voiceSvg('translate', 15),
+      resultBtn: `${voiceSvg('award', 14)}<span>Ergebnis</span>`,
+      liveIdle: 'Live-Anruf',
+      liveConn: 'Verbindung...',
+      liveEnd: 'Beenden',
+      repeat: `${voiceSvg('volume', 14)} Nochmal`,
+      slow: `${voiceSvg('slow', 14)}<span>Langsam</span>`,
+      resetTitle: 'Neu starten',
       ready: 'Bereit',
       speakingLive: 'Spricht...',
       liveActiveDe: 'Live-Anruf aktiv',
@@ -138,21 +165,21 @@ function voiceUi() {
       transcribing: 'Sprache wird erkannt...',
       thinking: 'Antwortet gleich...',
       speaking: 'Spricht...',
-      micSpeak: '🎙️ Sprechen',
-      micStopSend: '⏹️ Stopp & Senden',
-      micWait: '⏳ Moment...',
-      micEnd: '📵 Beenden',
+      micSpeak: `${voiceSvg('mic', 17)}<span class="voice-mic-lbl">Sprechen</span>`,
+      micStopSend: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">Senden</span>`,
+      micWait: `${voiceSvg('wait', 16, 'voice-spin')}<span class="voice-mic-lbl">Moment...</span>`,
+      micEnd: `${voiceSvg('stop', 16)}<span class="voice-mic-lbl">Ende</span>`,
       placeholderDe: 'Auf Deutsch sprechen oder schreiben...',
       placeholderEn: 'Auf Englisch sprechen oder schreiben...',
-      spellingFixed: '✏️ Rechtschreibung korrigiert',
-      fixHeader: '🛠️ Richtig:',
-      explainBadge: '🔊 Erklärung',
-      whyHere: '🎓 So ist es richtig:',
-      correctOk: '✅ Perfekt!',
+      spellingFixed: 'Rechtschreibung korrigiert',
+      fixHeader: 'Richtig:',
+      explainBadge: 'Anhören',
+      whyHere: 'Hinweis:',
+      correctOk: 'Perfekt!',
       finalTitle: 'Ergebnis',
       levelWord: 'Stufe',
-      needTurnsDe: '⚠️ Bitte sprechen Sie erst 1–2 Sätze auf Deutsch!',
-      needTurnsEn: '⚠️ Bitte sprechen Sie erst 1–2 Sätze auf Englisch!'
+      needTurnsDe: 'Bitte sprechen Sie erst 1–2 Sätze auf Deutsch!',
+      needTurnsEn: 'Bitte sprechen Sie erst 1–2 Sätze auf Englisch!'
     }
   };
   return map[l] || map.uz;
@@ -957,8 +984,8 @@ function renderTelcHints() {
     ? telcState.hints
     : getDefaultScenarioHints();
   bar.innerHTML = list.slice(0, 2).map((h, i) => `
-    <button class="voice-hint-chip" onclick="useTelcHint(${i})" title="${telcEsc(h.uz || '')}">
-      💬 ${telcEsc(h.de)}
+    <button type="button" class="voice-hint-chip" onclick="useTelcHint(${i})" title="${telcEsc(h.uz || '')}">
+      ${voiceSvg('spark', 13)}<span>${telcEsc(h.de)}</span>
     </button>
   `).join('');
 }
@@ -1151,16 +1178,19 @@ function renderTelcStudioShell() {
   const femaleKey = isEnStudio() ? 'Emma' : 'Katja';
   const maleKey = isEnStudio() ? 'Brian' : 'Conrad';
   const isMaleVoice = telcState.voice === 'Conrad' || telcState.voice === 'Brian';
+  const nextVoice = isMaleVoice ? femaleKey : maleKey;
 
   container.innerHTML = `
     <div class="voice-ai-shell" data-voice-studio="1">
       <div class="voice-ai-topbar">
         <div class="voice-topbar-row1">
           <div class="voice-stage-left">
-            <button class="daxshat-back-btn voice-back-compact" onclick="backFromVoiceStudio()">${ui.hub}</button>
-            <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${ui.repeat}">
+            <button type="button" class="daxshat-back-btn voice-back-compact" onclick="backFromVoiceStudio()" title="${ui.hub}">
+              ${voiceSvg('back', 15)}<span class="voice-hub-lbl">${ui.hub}</span>
+            </button>
+            <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${whoName}">
               <div id="voiceAiOrb" class="voice-ai-orb">
-                <span>${isMaleVoice ? '👨‍🏫' : '👩‍🏫'}</span>
+                ${voiceSvg('bot', 19)}
               </div>
             </div>
             <div class="voice-header-meta">
@@ -1169,38 +1199,45 @@ function renderTelcStudioShell() {
             </div>
           </div>
           <div class="voice-topbar-actions">
-            <button onclick="toggleTelcUzTranslation()" class="voice-icon-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}">${ui.trFlag}</button>
-            <button class="deutsch-tts-mini slow" onclick="speakTelcLastAi(true)">${ui.slow}</button>
-            <button class="voice-icon-btn" onclick="resetTelcConversation(true)">${ui.reset}</button>
-            <button onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
+            <button type="button" onclick="toggleTelcUzTranslation()" class="voice-icon-btn voice-tr-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}" aria-pressed="${telcState.showUz ? 'true' : 'false'}">${ui.trFlag}</button>
+            <button type="button" class="deutsch-tts-mini slow voice-slow-btn" onclick="speakTelcLastAi(true)" title="0.75x">${ui.slow}</button>
+            <button type="button" class="voice-icon-btn voice-reset-btn" onclick="resetTelcConversation(true)" title="${ui.resetTitle}" aria-label="${ui.resetTitle}">${voiceSvg('reset', 15)}</button>
+            <button type="button" onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
           </div>
         </div>
 
         <div class="voice-topbar-row2">
-          <div class="voice-pill-group voice-scroll-group">
-            ${levels.map((l) => `
-              <button onclick="setTelcLevel('${l}')" class="voice-pill ${telcState.level === l ? 'active' : ''}">${l}</button>
-            `).join('')}
-          </div>
+          <div class="voice-controls-strip">
+            <div class="voice-pill-group voice-scroll-group">
+              ${levels.map((l) => `
+                <button type="button" onclick="setTelcLevel('${l}')" class="voice-pill ${telcState.level === l ? 'active' : ''}">${l}</button>
+              `).join('')}
+            </div>
 
-          <div class="voice-pill-group voice-scroll-group">
-            ${lvlObj.parts.map((p) => {
-              const shortLbl = getShortPartLabel(p);
-              return `<button onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
-            }).join('')}
-          </div>
+            <div class="voice-pill-group voice-scroll-group">
+              ${lvlObj.parts.map((p) => {
+                const shortLbl = getShortPartLabel(p);
+                return `<button type="button" onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
+              }).join('')}
+            </div>
 
-          <div class="voice-pill-group voice-scroll-group">
-            <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
-            <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
+            <button type="button" onclick="setTelcVoice('${nextVoice}')" class="voice-pill voice-persona-toggle" title="${femaleKey} / ${maleKey}">
+              ${voiceSvg('voiceSwap', 13)}<span>${whoName}</span>
+            </button>
           </div>
 
           <div class="voice-topbar-selects">
-            <select id="telcMicSelect" class="voice-topic-select voice-mic-select" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
+            <div class="voice-select-wrap">
+              ${voiceSvg('headset', 14, 'voice-select-ico')}
+              <select id="telcMicSelect" class="voice-topic-select voice-mic-select" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
+            </div>
             ${part.tasks.length > 1 ? `
-              <select class="voice-topic-select voice-scenario-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
-                ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(getCleanStudioTitle(t))}</option>`).join('')}
-              </select>
+              <div class="voice-select-wrap">
+                ${voiceSvg('topic', 14, 'voice-select-ico')}
+                <select class="voice-topic-select voice-scenario-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
+                  ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(getCleanStudioTitle(t))}</option>`).join('')}
+                </select>
+              </div>
             ` : ''}
           </div>
         </div>
@@ -1213,11 +1250,11 @@ function renderTelcStudioShell() {
       <div id="telcInterimPreview" class="telc-interim-box" style="display:none;margin:6px 14px 4px;"></div>
 
       <div class="voice-dock">
-        <button id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()">${ui.micSpeak}</button>
+        <button type="button" id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()" aria-label="Mikrofon">${ui.micSpeak}</button>
         <input id="telcChatInput" type="text" placeholder="${isEnStudio() ? ui.placeholderEn : ui.placeholderDe}"
                onkeydown="if(event.key==='Enter') sendTelcUserTurn()"
                class="voice-text-input" />
-        <button onclick="handleTelcSendClick()" class="voice-send-btn" title="Send">➤</button>
+        <button type="button" onclick="handleTelcSendClick()" class="voice-send-btn" title="Send" aria-label="Send">${voiceSvg('send', 17)}</button>
       </div>
     </div>
   `;
@@ -1241,9 +1278,9 @@ function renderTelcStudioMessages() {
         <div class="voice-msg-row ai">
           <div class="voice-bubble ai" onclick="speakTelcAudio(telcState.history[${idx}].text)">
             <div class="voice-msg-text">${telcEsc(m.text)}</div>
-            ${(telcState.showUz || m.showTr) && m.uz ? `<div class="voice-msg-uz">${ui.trFlag} ${telcEsc(m.uz)}</div>` : ''}
+            ${(telcState.showUz || m.showTr) && m.uz ? `<div class="voice-msg-uz">${voiceSvg('translate', 12)} <span>${telcEsc(m.uz)}</span></div>` : ''}
           </div>
-          <button class="voice-mini-play" onclick="speakTelcAiWithUz(${idx})" title="O‘zbekcha tarjima bilan eshitish">🔊</button>
+          <button type="button" class="voice-mini-play" onclick="speakTelcAiWithUz(${idx})" title="O‘zbekcha tarjima bilan eshitish" aria-label="O‘zbekcha tarjima bilan eshitish">${voiceSvg('volume', 15)}</button>
         </div>
       `;
     }
@@ -1255,27 +1292,27 @@ function renderTelcStudioMessages() {
       <div class="voice-msg-row user">
         <div class="voice-bubble user">
           <div class="voice-msg-text">${telcEsc(m.text)}</div>
-          ${m.spellingSuggestion ? `<div class="voice-inline-ok">✍️ ${telcEsc(m.spellingSuggestion)}</div>` : (m.spellingFixed ? `<div class="voice-inline-ok">${ui.spellingFixed}</div>` : '')}
+          ${m.spellingSuggestion ? `<div class="voice-inline-ok">${voiceSvg('fix', 12)} <span>${telcEsc(m.spellingSuggestion)}</span></div>` : (m.spellingFixed ? `<div class="voice-inline-ok">${voiceSvg('check', 12)} <span>${ui.spellingFixed}</span></div>` : '')}
           ${pc ? `
             <div class="voice-retry-card" onclick="speakTelcRetryMsg(${idx})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span>${pc.tooShortA1 ? '📏 Kamida 3 ta so‘z:' : '🎙️ To‘g‘ri talaffuzi:'} <strong>«${telcEsc(pc.expectedPhrase)}»</strong></span>
-                <span style="font-size:0.71rem;background:rgba(56,189,248,0.2);color:#0284c7;padding:2px 8px;border-radius:999px;font-weight:900;">🔊 Qayta eshitish</span>
+                <span style="display:inline-flex;align-items:center;gap:5px;">${voiceSvg(pc.tooShortA1 ? 'rule' : 'mic', 13)} <span>${pc.tooShortA1 ? 'Kamida 3 ta so‘z:' : 'To‘g‘ri talaffuzi:'}</span> <strong>«${telcEsc(pc.expectedPhrase)}»</strong></span>
+                <span style="font-size:0.71rem;background:rgba(56,189,248,0.2);color:#0284c7;padding:2px 8px;border-radius:999px;font-weight:900;display:inline-flex;align-items:center;gap:4px;">${voiceSvg('volume', 12)} Qayta eshitish</span>
               </div>
-              ${pc.coachIntroUz ? `<div style="font-size:0.76rem;margin-top:4px;font-weight:800;">🗣️ ${telcEsc(pc.coachIntroUz)} ${telcEsc(pc.coachOutroUz || '')}</div>` : ''}
+              ${pc.coachIntroUz ? `<div style="font-size:0.76rem;margin-top:4px;font-weight:800;display:flex;align-items:flex-start;gap:5px;">${voiceSvg('bot', 13)} <span>${telcEsc(pc.coachIntroUz)} ${telcEsc(pc.coachOutroUz || '')}</span></div>` : ''}
               ${pc.issueUz ? `<div style="font-size:0.74rem;margin-top:3px;opacity:0.9;">${telcEsc(pc.issueUz)}</div>` : ''}
             </div>
           ` : ''}
           ${hasFix ? `
             <div class="voice-inline-fix" onclick="speakTelcCorrection(${idx})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <span>${ui.fixHeader} <strong>«${telcEsc(corr.correctedDe)}»</strong></span>
-                <span style="font-size:0.72rem;background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-weight:800;">${ui.explainBadge}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px;">${voiceSvg('fix', 13)} ${ui.fixHeader} <strong>«${telcEsc(corr.correctedDe)}»</strong></span>
+                <span style="font-size:0.72rem;background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">${voiceSvg('volume', 12)} ${ui.explainBadge}</span>
               </div>
               ${corr.explanationUz ? `<div style="font-size:0.76rem;color:var(--de-fix-title);margin-top:4px;line-height:1.42;"><strong>${ui.whyHere}</strong> ${telcEsc(corr.explanationUz)}</div>` : ''}
-              ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:var(--de-fix-text);margin-top:3px;font-style:italic;">💡 ${telcEsc(corr.ruleTipUz)}</div>` : ''}
+              ${corr.ruleTipUz ? `<div style="font-size:0.73rem;color:var(--de-fix-text);margin-top:3px;font-style:italic;display:flex;align-items:flex-start;gap:4px;">${voiceSvg('bulb', 12)} <span>${telcEsc(corr.ruleTipUz)}</span></div>` : ''}
             </div>
-          ` : (!pc && !m.spellingSuggestion && !m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${ui.correctOk}</div>` : '')}
+          ` : (!pc && !m.spellingSuggestion && !m.spellingFixed && corr && corr.explanationUz ? `<div class="voice-inline-ok">${voiceSvg('check', 12)} <span>${ui.correctOk}</span></div>` : '')}
         </div>
       </div>
     `;
@@ -1286,8 +1323,8 @@ function renderTelcStudioMessages() {
     const tag = isEnStudio() ? 'English Speaking' : 'telc';
     log.innerHTML += `
       <div class="voice-final-card">
-        <div style="font-weight:950;font-size:0.96rem;color:#065f46;margin-bottom:4px;">
-          🏆 ${tag} ${telcEsc(telcState.level)} ${ui.finalTitle}: ${r.totalPct}% (${ui.levelWord}: ${telcEsc(r.estimatedLevel)})
+        <div style="font-weight:950;font-size:0.96rem;color:#065f46;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+          ${voiceSvg('award', 17)} <span>${tag} ${telcEsc(telcState.level)} ${ui.finalTitle}: ${r.totalPct}% (${ui.levelWord}: ${telcEsc(r.estimatedLevel)})</span>
         </div>
         <div style="font-size:0.82rem;color:#0f172a;line-height:1.45;">${telcEsc(r.verdictUz)}</div>
       </div>

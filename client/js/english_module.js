@@ -361,8 +361,9 @@ function renderEnglishTopics(level) {
     <div style="animation:fadeIn .25s ease;">
       <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <button class="daxshat-back-btn" onclick="renderEnglishHub(document.getElementById('courseDetail'))">${ui.backLevels}</button>
-        <button onclick="openEnglishVoiceStudio('${curEnglishLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">
-          🎙️ ${curEnglishLevel} ${ui.voiceTitle} →
+        <button onclick="openEnglishVoiceStudio('${curEnglishLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg>
+          ${curEnglishLevel} ${ui.voiceTitle} →
         </button>
       </div>
 
