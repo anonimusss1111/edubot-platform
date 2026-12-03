@@ -54,14 +54,14 @@ function voiceUi() {
       slow: '🐢 Sekin',
       reset: '🔄 Yangidan',
       ready: 'Suhbatga tayyor',
-      speakingLive: 'gapirmoqda — xohlagan payt bo‘lib gapirishingiz mumkin',
-      liveActiveDe: '🟢 Jonli Qo‘ng‘iroq Faol — bemalol nemischa gapiring!',
-      liveActiveEn: '🟢 Jonli Qo‘ng‘iroq Faol — bemalol inglizcha gapiring!',
-      listeningDe: '🎙️ Sizni eshityapman... Nemischa gapiring',
-      listeningEn: '🎙️ Sizni eshityapman... Inglizcha gapiring',
-      transcribing: '✨ Ovozingiz matnga o‘girilmoqda...',
-      thinking: 'javob tayyorlamoqda...',
-      speaking: 'gapirmoqda...',
+      speakingLive: 'gapirmoqda...',
+      liveActiveDe: 'Jonli aloqa faol',
+      liveActiveEn: 'Jonli aloqa faol',
+      listeningDe: 'Sizni eshityapman...',
+      listeningEn: 'Sizni eshityapman...',
+      transcribing: 'Ovoz yozilmoqda...',
+      thinking: 'Javob tayyorlanmoqda...',
+      speaking: 'Gapirmoqda...',
       micSpeak: '🎙️ Gapiring',
       micStopSend: '⏹️ To‘xtatib yuborish',
       micWait: '⏳ Kuting...',
@@ -91,15 +91,15 @@ function voiceUi() {
       repeat: '🔊 Repeat',
       slow: '🐢 Slow',
       reset: '🔄 Restart',
-      ready: 'Ready to talk',
-      speakingLive: 'is speaking — interrupt naturally anytime',
-      liveActiveDe: '🟢 Live Call Active — speak German naturally!',
-      liveActiveEn: '🟢 Live Call Active — speak English naturally!',
-      listeningDe: '🎙️ Listening... Speak in German',
-      listeningEn: '🎙️ Listening... Speak in English',
-      transcribing: '✨ Turning speech into text...',
-      thinking: 'is thinking...',
-      speaking: 'is speaking...',
+      ready: 'Ready to chat',
+      speakingLive: 'Speaking...',
+      liveActiveDe: 'Live call active',
+      liveActiveEn: 'Live call active',
+      listeningDe: 'Listening (German)...',
+      listeningEn: 'Listening (English)...',
+      transcribing: 'Transcribing...',
+      thinking: 'Thinking...',
+      speaking: 'Speaking...',
       micSpeak: '🎙️ Speak',
       micStopSend: '⏹️ Stop & Send',
       micWait: '⏳ Wait...',
@@ -129,15 +129,15 @@ function voiceUi() {
       repeat: '🔊 Nochmal',
       slow: '🐢 Langsam',
       reset: '🔄 Neu starten',
-      ready: 'Bereit für das Gespräch',
-      speakingLive: 'spricht — Sie können jederzeit einhaken',
-      liveActiveDe: '🟢 Live-Anruf Aktiv — sprechen Sie frei auf Deutsch!',
-      liveActiveEn: '🟢 Live-Anruf Aktiv — sprechen Sie frei auf Englisch!',
-      listeningDe: '🎙️ Ich höre zu... Sprechen Sie Deutsch',
-      listeningEn: '🎙️ Ich höre zu... Sprechen Sie Englisch',
-      transcribing: '✨ Sprache wird erkannt...',
-      thinking: 'antwortet gleich...',
-      speaking: 'spricht...',
+      ready: 'Bereit',
+      speakingLive: 'Spricht...',
+      liveActiveDe: 'Live-Anruf aktiv',
+      liveActiveEn: 'Live-Anruf aktiv',
+      listeningDe: 'Ich höre zu...',
+      listeningEn: 'Ich höre zu...',
+      transcribing: 'Sprache wird erkannt...',
+      thinking: 'Antwortet gleich...',
+      speaking: 'Spricht...',
       micSpeak: '🎙️ Sprechen',
       micStopSend: '⏹️ Stopp & Senden',
       micWait: '⏳ Moment...',
@@ -162,7 +162,30 @@ function getStudioPersonaLabel() {
   if (isEnStudio()) {
     return (telcState.voice === 'Brian' || telcState.voice === 'Conrad') ? 'Brian' : 'Emma';
   }
-  return (telcState.voice === 'Conrad' || telcState.voice === 'Brian') ? 'Herr Conrad' : 'Frau Katja';
+  return (telcState.voice === 'Conrad' || telcState.voice === 'Brian') ? 'Conrad' : 'Katja';
+}
+
+function getCleanStudioTitle(sc) {
+  const raw = String((sc && sc.title) || '').trim();
+  if (!raw) return isEnStudio() ? 'Conversation' : 'Suhbat';
+  const uiLang = studioLangCode();
+  const parenMatch = raw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (parenMatch) {
+    if (uiLang === 'uz') return parenMatch[2].trim();
+    return parenMatch[1].replace(/^Thema:\s*/i, '').trim();
+  }
+  return raw.replace(/^Thema:\s*/i, '').trim();
+}
+
+function getShortPartLabel(part) {
+  if (!part) return '';
+  if (part.id === 'free') {
+    return studioLangCode() === 'uz' ? 'Erkin' : (studioLangCode() === 'de' ? 'Frei' : 'Free');
+  }
+  if (part.id && part.id.startsWith('teil')) {
+    return (isEnStudio() ? 'Part ' : 'Teil ') + part.id.replace('teil', '');
+  }
+  return String(part.tabLabel || part.id || '').split(':')[0].trim();
 }
 
 let telcAudioEl = null;
@@ -802,17 +825,16 @@ function updateTelcVoiceStage() {
   }
   if (statusEl) {
     const ui = voiceUi();
-    const who = getStudioPersonaLabel();
     if (telcState.isLiveConnecting) {
       statusEl.textContent = ui.liveConn;
       statusEl.style.color = '#d97706';
     } else if (telcState.isLiveConnected) {
       if (telcState.isSpeaking) {
-        statusEl.textContent = `🔊 ${who} (Live) ${ui.speakingLive}`;
+        statusEl.textContent = ui.speaking;
         statusEl.style.color = '#2563eb';
       } else {
         statusEl.textContent = isEnStudio() ? ui.liveActiveEn : ui.liveActiveDe;
-        statusEl.style.color = '#059669';
+        statusEl.style.color = '#10b981';
       }
     } else if (telcState.isListening) {
       statusEl.textContent = isEnStudio() ? ui.listeningEn : ui.listeningDe;
@@ -821,14 +843,14 @@ function updateTelcVoiceStage() {
       statusEl.textContent = ui.transcribing;
       statusEl.style.color = '#d97706';
     } else if (telcState.isBusy) {
-      statusEl.textContent = `⏳ ${who} ${ui.thinking}`;
+      statusEl.textContent = ui.thinking;
       statusEl.style.color = '#d97706';
     } else if (telcState.isSpeaking) {
-      statusEl.textContent = `🔊 ${who} ${ui.speaking}`;
+      statusEl.textContent = ui.speaking;
       statusEl.style.color = '#2563eb';
     } else {
-      statusEl.textContent = `${who} • ${ui.ready}`;
-      statusEl.style.color = '#059669';
+      statusEl.textContent = ui.ready;
+      statusEl.style.color = '#10b981';
     }
   }
 }
@@ -1051,6 +1073,7 @@ function backFromVoiceStudio() {
   stopTelcAudio();
   stopTelcMic(true, true);
   const det = document.getElementById('courseDetail');
+  if (det && det.classList) det.classList.remove('voice-studio-flat');
   if (isEnStudio() && typeof renderEnglishHub === 'function') {
     renderEnglishHub(det);
   } else if (typeof renderDeutschHub === 'function') {
@@ -1061,6 +1084,7 @@ function backFromVoiceStudio() {
 function renderTelcStudioShell() {
   const container = document.getElementById('courseDetail');
   if (!container) return;
+  if (container.classList) container.classList.add('voice-studio-flat');
   scrollToWorkspaceTop();
 
   const lvlObj = getTelcLevelObj();
@@ -1071,22 +1095,31 @@ function renderTelcStudioShell() {
   const ui = voiceUi();
   const levels = ['A1', 'A2', 'B1', 'B2'];
   const whoName = getStudioPersonaLabel();
+  const cleanTopic = getCleanStudioTitle(sc);
   const femaleKey = isEnStudio() ? 'Emma' : 'Katja';
   const maleKey = isEnStudio() ? 'Brian' : 'Conrad';
   const isMaleVoice = telcState.voice === 'Conrad' || telcState.voice === 'Brian';
-  const modeTag = isEnStudio() ? 'English' : 'telc';
 
   container.innerHTML = `
     <div class="voice-ai-shell" data-voice-studio="1">
       <div class="voice-ai-topbar">
         <div class="voice-topbar-row1">
-          <div class="voice-topbar-brand">
+          <div class="voice-stage-left">
             <button class="daxshat-back-btn voice-back-compact" onclick="backFromVoiceStudio()">${ui.hub}</button>
-            <span class="${isEnStudio() ? 'deutsch-badge-blue' : 'deutsch-badge-green'}">${isEnStudio() ? 'EN • English' : 'DE • Deutsch'}</span>
+            <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${ui.repeat}">
+              <div id="voiceAiOrb" class="voice-ai-orb">
+                <span>${isMaleVoice ? '👨‍🏫' : '👩‍🏫'}</span>
+              </div>
+            </div>
+            <div class="voice-header-meta">
+              <div class="voice-header-title">${whoName} • ${telcEsc(telcState.level)} — ${telcEsc(cleanTopic)}</div>
+              <div id="voiceAiStatusText" class="voice-header-sub">${ui.ready}</div>
+            </div>
           </div>
           <div class="voice-topbar-actions">
-            <button onclick="toggleTelcHeadphones()" class="voice-icon-btn ${telcState.headphoneMode ? 'on' : ''}" title="Naushnik (Headphones) rejimi">🎧 ${telcState.headphoneMode ? 'ON' : 'OFF'}</button>
             <button onclick="toggleTelcUzTranslation()" class="voice-icon-btn ${telcState.showUz ? 'on' : ''}" title="${ui.trTitle}">${ui.trFlag}</button>
+            <button class="deutsch-tts-mini slow" onclick="speakTelcLastAi(true)">${ui.slow}</button>
+            <button class="voice-icon-btn" onclick="resetTelcConversation(true)">${ui.reset}</button>
             <button onclick="evaluateTelcExam()" class="voice-finish-btn">${ui.resultBtn}</button>
           </div>
         </div>
@@ -1100,7 +1133,7 @@ function renderTelcStudioShell() {
 
           <div class="voice-pill-group voice-scroll-group">
             ${lvlObj.parts.map((p) => {
-              const shortLbl = p.tabLabel || (p.id === 'free' ? ui.freeTab : p.id.replace('teil', 'Teil '));
+              const shortLbl = getShortPartLabel(p);
               return `<button onclick="setTelcPart('${p.id}')" class="voice-pill ${p.id === part.id ? 'active alt' : ''}">${telcEsc(shortLbl)}</button>`;
             }).join('')}
           </div>
@@ -1109,35 +1142,15 @@ function renderTelcStudioShell() {
             <button onclick="setTelcVoice('${femaleKey}')" class="voice-pill ${!isMaleVoice ? 'active' : ''}">👩 ${femaleKey}</button>
             <button onclick="setTelcVoice('${maleKey}')" class="voice-pill ${isMaleVoice ? 'active' : ''}">👨 ${maleKey}</button>
           </div>
-        </div>
 
-        <div class="voice-topbar-selects">
-          <select id="telcMicSelect" class="voice-topic-select voice-mic-select" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
-          ${part.tasks.length > 1 ? `
-            <select class="voice-topic-select voice-scenario-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
-              ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(t.title)}</option>`).join('')}
-            </select>
-          ` : ''}
-        </div>
-      </div>
-
-      <div class="voice-ai-stage">
-        <div class="voice-stage-left">
-          <div class="voice-orb-wrap" onclick="speakTelcLastAi(false)" title="${ui.repeat}">
-            <div id="voiceAiOrb" class="voice-ai-orb">
-              <span>${isMaleVoice ? '👨‍🏫' : '👩‍🏫'}</span>
-            </div>
+          <div class="voice-topbar-selects">
+            <select id="telcMicSelect" class="voice-topic-select voice-mic-select" onchange="setTelcMicDevice(this.value)" title="Mikrofon / Naushnik"></select>
+            ${part.tasks.length > 1 ? `
+              <select class="voice-topic-select voice-scenario-select" onchange="setTelcScenario(this.value)" title="${ui.selectTopic}">
+                ${part.tasks.map((t) => `<option value="${telcEsc(t.id)}" ${t.id === sc.id ? 'selected' : ''}>${telcEsc(getCleanStudioTitle(t))}</option>`).join('')}
+              </select>
+            ` : ''}
           </div>
-          <div style="min-width:0;">
-            <div style="font-weight:900;font-size:0.96rem;color:var(--de-text);">${whoName} • ${modeTag} ${telcEsc(telcState.level)} (${telcEsc(sc.title)})</div>
-            <div id="voiceAiStatusText" style="font-size:0.8rem;font-weight:800;margin-top:3px;color:#10b981;">${whoName} • ${ui.ready}</div>
-          </div>
-        </div>
-        <div class="voice-stage-actions">
-          <button id="telcLiveCallBtn" onclick="toggleGeminiLiveCall()" class="voice-live-call-btn">${ui.liveIdle}</button>
-          <button class="deutsch-tts-mini" onclick="speakTelcLastAi(false)">${ui.repeat}</button>
-          <button class="deutsch-tts-mini slow" onclick="speakTelcLastAi(true)">${ui.slow}</button>
-          <button class="voice-icon-btn" onclick="resetTelcConversation(true)">${ui.reset}</button>
         </div>
       </div>
 

@@ -8029,8 +8029,16 @@ body.light-mode {
 }
 
 /* ==========================================================================
-   PRO DUAL-LANGUAGE VOICE AI STUDIO (BALANCED DESKTOP & MOBILE WORKSPACE)
+   PRO DUAL-LANGUAGE VOICE AI STUDIO (SINGLE UNIFIED CLEAN CONTAINER)
    ========================================================================== */
+.course-detail.voice-studio-flat,
+.course-detail:has([data-voice-studio="1"]) {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
 .voice-ai-shell {
   background: var(--de-card);
   border: 1.5px solid var(--de-border-strong);
@@ -8039,7 +8047,8 @@ body.light-mode {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  max-width: 980px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   color: var(--de-text);
   backdrop-filter: blur(16px);
@@ -8047,14 +8056,13 @@ body.light-mode {
 .voice-ai-topbar {
   background: var(--de-card-soft);
   border-bottom: 1px solid var(--de-border);
-  padding: 10px 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .voice-topbar-row1,
-.voice-topbar-row2,
-.voice-topbar-selects {
+.voice-topbar-row2 {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -8063,24 +8071,51 @@ body.light-mode {
 .voice-topbar-row1 {
   justify-content: space-between;
 }
-.voice-topbar-brand,
+.voice-topbar-selects {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
 .voice-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.voice-header-meta {
+  min-width: 0;
+  flex: 1;
+}
+.voice-header-title {
+  font-weight: 900;
+  font-size: 0.96rem;
+  color: var(--de-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.voice-header-sub {
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-top: 2px;
+  color: #10b981;
 }
 .voice-back-compact {
-  padding: 6px 12px !important;
+  padding: 6px 11px !important;
   font-size: 0.78rem !important;
+  flex-shrink: 0;
 }
 .voice-mic-select {
-  max-width: 240px;
-  flex: 1 1 180px;
+  max-width: 230px;
+  flex: 1 1 160px;
 }
 .voice-scenario-select {
-  max-width: 280px;
-  flex: 1 1 200px;
+  max-width: 250px;
+  flex: 1 1 170px;
 }
 .voice-pill-group {
   display: inline-flex;
@@ -8182,16 +8217,16 @@ body.light-mode {
   flex-shrink: 0;
 }
 .voice-ai-orb {
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: linear-gradient(135deg, #0284c7, #6366f1);
   color: #ffffff;
-  font-size: 1.55rem;
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 22px rgba(59, 130, 246, 0.42);
+  box-shadow: 0 5px 16px rgba(59, 130, 246, 0.36);
   transition: transform 0.2s, box-shadow 0.2s, background 0.25s;
 }
 .voice-ai-orb.speaking {
@@ -8215,7 +8250,7 @@ body.light-mode {
   50% { transform: scale(1.08); box-shadow: 0 0 0 14px rgba(6, 182, 212, 0); }
 }
 .voice-chat-stream {
-  height: clamp(270px, calc(100dvh - 365px), 470px);
+  height: clamp(320px, calc(100dvh - 285px), 540px);
   overflow-y: auto;
   padding: 16px;
   background: var(--de-stream);
@@ -8490,20 +8525,31 @@ body.light-mode .voice-retry-card {
     border-radius: 14px;
   }
 
-  /* Voice AI Chat (Gemini Live + Whisper) Mobile PRO */
+  /* Voice AI Chat (Single Unified Container) Mobile PRO */
   .voice-ai-shell {
-    border-radius: 15px;
+    border-radius: 16px;
   }
   .voice-ai-topbar {
-    padding: 8px 10px;
-    gap: 7px;
+    padding: 9px 10px;
+    gap: 8px;
   }
   .voice-topbar-row1 {
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 7px;
   }
-  .voice-topbar-brand,
+  .voice-stage-left {
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+  .voice-header-title {
+    font-size: 0.86rem;
+  }
+  .voice-header-sub {
+    font-size: 0.72rem;
+  }
   .voice-topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
     gap: 5px;
     flex-wrap: nowrap;
   }
@@ -8520,16 +8566,17 @@ body.light-mode .voice-retry-card {
     font-size: 0.73rem;
   }
   .voice-topbar-row2 {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .voice-topbar-row2 .voice-scroll-group {
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 6px;
-    padding-bottom: 2px;
   }
-  .voice-topbar-row2::-webkit-scrollbar,
-  .voice-hints-bar::-webkit-scrollbar,
-  .voice-stage-actions::-webkit-scrollbar {
+  .voice-topbar-row2 .voice-scroll-group::-webkit-scrollbar,
+  .voice-hints-bar::-webkit-scrollbar {
     display: none;
   }
   .voice-scroll-group {
@@ -8537,7 +8584,8 @@ body.light-mode .voice-retry-card {
   }
   .voice-topbar-selects {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    width: 100%;
     gap: 6px;
   }
   .voice-pill {
@@ -8553,35 +8601,13 @@ body.light-mode .voice-retry-card {
     padding: 6px 8px;
     font-size: 0.75rem;
   }
-  .voice-ai-stage {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 9px 10px;
-    gap: 8px;
-  }
-  .voice-stage-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .voice-stage-actions > button {
-    flex-shrink: 0;
-  }
   .voice-ai-orb {
-    width: 40px;
-    height: 40px;
-    font-size: 1.2rem;
-  }
-  .voice-live-call-btn {
-    padding: 6px 11px;
-    font-size: 0.74rem;
+    width: 34px;
+    height: 34px;
+    font-size: 1.05rem;
   }
   .voice-chat-stream {
-    height: clamp(235px, 46dvh, 420px);
+    height: clamp(275px, 50dvh, 450px);
     padding: 10px;
     gap: 9px;
   }
