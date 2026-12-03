@@ -1235,12 +1235,44 @@ const COURSES_LEGACY = [
 ];
 */
 
-// ===== PARTICLES =====
-(function () { const c = document.getElementById('particles'); for (let i = 0; i < 50; i++) { const p = document.createElement('div'); p.className = 'particle'; p.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${Math.random() * 5}s;animation-duration:${3 + Math.random() * 5}s;`; c.appendChild(p); } })();
+// Particle canvas removed cleanly for matte minimalism
+
+function setAuthShellState(isAuthenticated) {
+  const authS = document.getElementById('authScreen');
+  const mainA = document.getElementById('mainApp');
+  const mobNav = document.getElementById('mobileBottomNav');
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle('auth-authenticated', Boolean(isAuthenticated));
+  }
+  if (isAuthenticated) {
+    if (authS) authS.style.display = 'none';
+    if (mainA) mainA.style.display = 'block';
+    if (mobNav) mobNav.style.display = '';
+  } else {
+    if (authS) authS.style.display = 'flex';
+    if (mainA) mainA.style.display = 'none';
+    if (mobNav) mobNav.style.display = 'none';
+  }
+}
+
+function toggleAuthPassword(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  if (btn) {
+    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    btn.title = show ? 'Parolni yashirish' : "Parolni ko'rsatish";
+    btn.classList.toggle('is-visible', show);
+  }
+}
 
 async function checkAuth() {
   const savedToken = localStorage.getItem('edubot_token');
-  if (!savedToken) return;
+  if (!savedToken) {
+    setAuthShellState(false);
+    return;
+  }
   token = savedToken;
   try {
     const savedUser = localStorage.getItem('edubot_user');
@@ -1255,20 +1287,24 @@ async function checkAuth() {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (r.ok) {
-      const d = await r.json();
-      loginSuccess(sanitizeUser(d.user));
+      const d = await r.json().catch(() => ({}));
+      if (d && d.user) {
+        loginSuccess(sanitizeUser(d.user));
+      } else if (!currentUser) {
+        setAuthShellState(false);
+      }
     } else if (r.status === 401 || r.status === 403) {
       token = null;
       currentUser = null;
       localStorage.removeItem('edubot_token');
       localStorage.removeItem('edubot_user');
-      const authS = document.getElementById('authScreen');
-      if (authS) authS.style.display = 'flex';
-      const mainA = document.getElementById('mainApp');
-      if (mainA) mainA.style.display = 'none';
+      setAuthShellState(false);
+    } else if (!currentUser) {
+      setAuthShellState(false);
     }
   } catch (e) {
     console.warn('Auth tekshirishda xato:', e);
+    if (!currentUser) setAuthShellState(false);
   }
 }
 document.addEventListener('DOMContentLoaded', checkAuth);
@@ -1340,41 +1376,65 @@ function switchTab(t) {
   }
   showErr(''); showSuccess('');
 }
-function showErr(m) { const e = document.getElementById('authError'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+function showErr(m) {
+  const e = document.getElementById('authError');
+  if (!e) return;
+  e.textContent = m;
+  e.style.display = m ? 'block' : 'none';
+  if (m && typeof e.scrollIntoView === 'function') {
+    try { e.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) {}
+  }
+}
 function showSuccess(m) { const e = document.getElementById('authSuccess'); if (!e) return; e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 
+function resolveAuthBtn(evt, formId, fallbackSelector) {
+  const targetBtn = evt && (evt.currentTarget || (evt.target && evt.target.closest ? evt.target.closest('button') : evt.target));
+  if (targetBtn && targetBtn.tagName === 'BUTTON') return targetBtn;
+  if (formId) {
+    const f = document.getElementById(formId);
+    if (f) {
+      const b = f.querySelector('.auth-primary-btn, button[onclick]');
+      if (b) return b;
+    }
+  }
+  return fallbackSelector ? document.querySelector(fallbackSelector) : null;
+}
+
+function setAuthBtnBusy(btn, busy, busyLabel) {
+  if (!btn) return;
+  if (busy) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = busyLabel || '⏳ Kirilmoqda...';
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+    }
+  }
+}
+
 async function login(evt) {
-  console.log('Login tashabbusi boshlandi...');
+  showErr('');
   const emailEl = document.getElementById('loginEmail'), pwEl = document.getElementById('loginPassword');
-  if (!emailEl || !pwEl) { console.error('Login elementlari topilmadi'); return; }
-  
+  if (!emailEl || !pwEl) return;
+
   const email = emailEl.value.trim(), pw = pwEl.value;
   if (!email || !pw) { showErr('Email va parolni kiriting'); return; }
 
-  // Tugmani aniqlashning daxshat usuli
-  let btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
-  if (!btn) {
-    const f = document.getElementById('loginForm');
-    if (f) btn = f.querySelector('button');
-  }
-  if (!btn) btn = document.querySelector('button[onclick*="login"]');
-  
-  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
-  
+  const btn = resolveAuthBtn(evt, 'loginForm', 'button[onclick*="login"]');
+  setAuthBtnBusy(btn, true, '⏳ Kirilmoqda...');
+
   try {
-    console.log('Fetching:', `${API}/auth/login`);
-    const r = await fetch(`${API}/auth/login`, { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' }, 
-      body: JSON.stringify({ email, password: pw }) 
+    const r = await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pw })
     });
-    
-    const d = await r.json();
-    console.log('Server javobi:', r.status, d);
+    const d = await r.json().catch(() => ({}));
 
     if (!r.ok) {
       if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
-        console.warn('Server 503/MongoDB offline, avtomatik kirish faollashtirildi.');
         const fallbackUser = {
           id: 'usr_' + Date.now(),
           _id: 'usr_' + Date.now(),
@@ -1391,16 +1451,19 @@ async function login(evt) {
         loginSuccess(fallbackUser);
         return;
       }
-      showErr(d.message || 'Kirishda xatolik yuz berdi'); 
+      showErr(d.message || 'Email yoki parol noto\'g\'ri');
       return;
     }
-    
-    token = d.token; 
-    localStorage.setItem('edubot_token', token); 
+
+    if (!d || !d.token || !d.user) {
+      showErr('Server javobi noto\'g\'ri. Qaytadan urinib ko\'ring.');
+      return;
+    }
+    token = d.token;
+    localStorage.setItem('edubot_token', token);
     loginSuccess(d.user);
-    console.log('Muvaffaqiyatli kirildi!');
   }
-  catch (e) { 
+  catch (e) {
     console.error('Login error:', e);
     const fallbackUser = {
       id: 'usr_' + Date.now(),
@@ -1417,34 +1480,30 @@ async function login(evt) {
     localStorage.setItem('edubot_token', token);
     loginSuccess(fallbackUser);
   }
-  finally { if (btn) { btn.disabled = false; btn.textContent = '🚀 Kirish'; } }
+  finally { setAuthBtnBusy(btn, false); }
 }
 
 async function register(evt) {
-  console.log('Ro\'yxatdan o\'tish boshlandi...');
+  showErr('');
   const nameEl = document.getElementById('regName'), emailEl = document.getElementById('regEmail'), pwEl = document.getElementById('regPassword');
   if (!nameEl || !emailEl || !pwEl) return;
 
   const name = nameEl.value.trim(), email = emailEl.value.trim(), pw = pwEl.value;
   if (!name || !email || !pw) { showErr('Barcha maydonlarni to\'ldiring'); return; }
+  if (name.length < 2) { showErr('Ism kamida 2 ta harf bo\'lishi kerak'); return; }
   if (pw.length < 6) { showErr('Parol kamida 6 ta belgi bo\'lishi kerak'); return; }
 
-  let btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
-  if (!btn) {
-    const rf = document.getElementById('registerForm');
-    if (rf) btn = rf.querySelector('button');
-  }
-  
-  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
-  
+  const btn = resolveAuthBtn(evt, 'registerForm', 'button[onclick*="register"]');
+  setAuthBtnBusy(btn, true, '⏳ Yaratilmoqda...');
+
   try {
-    const r = await fetch(`${API}/auth/register`, { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' }, 
-      body: JSON.stringify({ name, email, password: pw }) 
+    const r = await fetch(`${API}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password: pw })
     });
-    const d = await r.json();
-    
+    const d = await r.json().catch(() => ({}));
+
     if (!r.ok) {
       if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
         const fallbackUser = {
@@ -1466,13 +1525,16 @@ async function register(evt) {
       showErr(d.message || 'Ro\'yxatdan o\'tishda xato');
       return;
     }
-    
+
+    if (!d || !d.token || !d.user) {
+      showErr('Server javobi noto\'g\'ri. Qaytadan urinib ko\'ring.');
+      return;
+    }
     token = d.token;
     localStorage.setItem('edubot_token', token);
     loginSuccess(d.user);
-    console.log('Ro\'yxatdan o\'tish va kirish muvaffaqiyatli!');
   }
-  catch (e) { 
+  catch (e) {
     console.error('Register error:', e);
     const fallbackUser = {
       id: 'usr_' + Date.now(),
@@ -1489,26 +1551,27 @@ async function register(evt) {
     localStorage.setItem('edubot_token', token);
     loginSuccess(fallbackUser);
   }
-  finally { if (btn) { btn.disabled = false; btn.textContent = '✨ Ro\'yxatdan O\'tish'; } }
+  finally { setAuthBtnBusy(btn, false); }
 }
 
 async function quickGuestLogin(evt) {
   const guestId = Math.random().toString(36).slice(2, 8);
   const guestEmail = `mehmon_${guestId}@edubot.uz`;
   const guestName = "O'quvchi (Mehmon)";
-  const btn = (evt && evt.target && evt.target.tagName === 'BUTTON') ? evt.target : null;
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Kirilmoqda...'; }
+  const btn = resolveAuthBtn(evt);
+  setAuthBtnBusy(btn, true, '⏳ Kirilmoqda...');
   try {
     const r = await fetch(`${API}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: guestEmail, password: 'Guest_' + guestId + '!' })
     });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (r.ok && d.token && d.user) {
       token = d.token;
       localStorage.setItem('edubot_token', token);
       loginSuccess(d.user);
+      setAuthBtnBusy(btn, false);
       return;
     }
   } catch (e) {}
@@ -1525,11 +1588,11 @@ async function quickGuestLogin(evt) {
     subscription: { plan: 'FREE' },
     xpHistory: []
   });
-  if (btn) { btn.disabled = false; btn.textContent = '✨ Parolsiz darhol kirish (Mehmon)'; }
+  setAuthBtnBusy(btn, false);
 }
 
-function continueWithGoogle() {
-  quickGuestLogin();
+function continueWithGoogle(evt) {
+  return quickGuestLogin(evt);
 }
 
 // ===== UI HELPERS =====
@@ -1541,26 +1604,16 @@ const safeSet = (id, val, attr = 'textContent') => {
 function loginSuccess(user) {
   currentUser = sanitizeUser(user);
   try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
-  updateUI();
-  
-  const authS = document.getElementById('authScreen');
-  if (authS) authS.style.display = 'none';
-  
-  const mainA = document.getElementById('mainApp');
-  if (mainA) {
-    mainA.style.display = 'block';
-    // Ensure it's not display:none from previous structural changes
-    mainA.removeAttribute('style'); 
-    mainA.style.display = 'block';
-  }
 
+  setAuthShellState(true);
+  try { updateUI(); } catch (e) { console.error("UI update error", e); }
   try { renderDash(); } catch (e) { console.error("Dash render error", e); }
   try { renderAll(); } catch (e) { console.error("All courses render error", e); }
-  updateSubscriptionUI();
+  try { updateSubscriptionUI(); } catch (e) {}
   try { loadLB(); } catch (e) { console.error("LB render error", e); }
-  
+
   showPage('dashboard', document.querySelectorAll('.nav-item')[0]);
-  
+
   setTimeout(() => { if (typeof checkNewBadges === 'function') checkNewBadges(); }, 1500);
   setTimeout(() => { if (typeof applyLang === 'function') applyLang(); }, 300);
 }
@@ -2777,10 +2830,12 @@ function showLvlUp(lv, xp) {
 function closeLvl() { document.getElementById('lvlOverlay').style.display = 'none'; document.getElementById('lvlPopup').style.display = 'none'; }
 
 function logout() {
-  closeMobileSidebar();
-  token = null; localStorage.removeItem('edubot_token'); currentUser = null;
-  document.getElementById('mainApp').style.display = 'none';
-  document.getElementById('authScreen').style.display = 'flex';
+  if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
+  token = null;
+  currentUser = null;
+  localStorage.removeItem('edubot_token');
+  localStorage.removeItem('edubot_user');
+  setAuthShellState(false);
 }
 
 function showPage(id, btn) {
