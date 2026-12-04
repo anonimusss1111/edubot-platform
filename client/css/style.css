@@ -11337,3 +11337,31 @@ body.light-mode .hub-xp-pill {
     min-height: 0;
   }
 }
+
+.deutsch-pro-hub-head.hub-head-compact {
+  padding: 15px 20px !important;
+  margin-bottom: 14px !important;
+}
+
+.telc-hub-hero.hub-voice-compact,
+.deutsch-telc-banner.hub-voice-compact {
+  padding: 14px 18px !important;
+  margin-bottom: 14px !important;
+}
+
+.hub-voice-inline {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.hub-card-desc-short {
+  min-height: 1.5em !important;
+  font-size: 0.81rem;
+  opacity: 0.9;
+}
+
+.hub-level-card {
+  gap: 12px !important;
+}

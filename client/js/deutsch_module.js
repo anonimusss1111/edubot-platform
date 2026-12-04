@@ -51,22 +51,22 @@ const DEUTSCH_LEVEL_ICONS = {
 
 const DEUTSCH_LEVEL_COPY = {
   uz: {
-    A1: { title: "Boshlang‘ich daraja", badge: "1-bosqich • A1", scope: "S. Saidov §1", desc: "Gap tuzilishi, ega va kesim hamda V2 so‘z tartibi asoslari." },
-    A2: { title: "Asosiy grammatika", badge: "2-bosqich • A2", scope: "S. Saidov §2–24", desc: "Kelishiklar, artikllar, zamonlar va o‘zlik fe’llari tizimi." },
-    B1: { title: "O‘rta daraja", badge: "3-bosqich • B1", scope: "S. Saidov §25–48", desc: "Passiv, Konjunktiv I/II, Infinitiv va barcha ergash gaplar." },
-    B2: { title: "Yuqori akademik", badge: "4-bosqich • B2", scope: "S. Saidov §49–56", desc: "Akademik uslub, sifatdosh oborotlar va murakkab tuzilmalar." }
+    A1: { title: "Boshlang‘ich daraja", badge: "A1", desc: "Gap tuzilishi • V2 tartibi" },
+    A2: { title: "Asosiy grammatika", badge: "A2", desc: "Kelishiklar • Zamonlar" },
+    B1: { title: "O‘rta daraja", badge: "B1", desc: "Passiv • Konjunktiv" },
+    B2: { title: "Yuqori akademik", badge: "B2", desc: "Akademik uslub • Sifatdosh" }
   },
   en: {
-    A1: { title: "Foundation Level", badge: "Stage 1 • A1", scope: "S. Saidov §1", desc: "Sentence structure, subject-predicate & core V2 word order." },
-    A2: { title: "Core Grammar", badge: "Stage 2 • A2", scope: "S. Saidov §2–24", desc: "Cases, articles, reflexive verbs, and key tense forms." },
-    B1: { title: "Intermediate Pro", badge: "Stage 3 • B1", scope: "S. Saidov §25–48", desc: "Passive voice, Konjunktiv I/II, Infinitiv & subordinate clauses." },
-    B2: { title: "Upper Academic", badge: "Stage 4 • B2", scope: "S. Saidov §49–56", desc: "Academic style, participial phrases & advanced syntax." }
+    A1: { title: "Foundation", badge: "A1", desc: "Sentence basics • V2 order" },
+    A2: { title: "Core Grammar", badge: "A2", desc: "Cases • Tenses • Verbs" },
+    B1: { title: "Intermediate", badge: "B1", desc: "Passive • Konjunktiv" },
+    B2: { title: "Upper Academic", badge: "B2", desc: "Academic style • Syntax" }
   },
   de: {
-    A1: { title: "Grundstufe Start", badge: "Stufe 1 • A1", scope: "S. Saidov §1", desc: "Satzbau, Subjekt, Prädikat und die V2-Wortstellung." },
-    A2: { title: "Basisgrammatik", badge: "Stufe 2 • A2", scope: "S. Saidov §2–24", desc: "Kasus, Artikelgebrauch, Zeitformen und reflexive Verben." },
-    B1: { title: "Mittelstufe Pro", badge: "Stufe 3 • B1", scope: "S. Saidov §25–48", desc: "Passiv, Konjunktiv I/II, Infinitivkonstruktionen & Nebensätze." },
-    B2: { title: "Oberstufe Fokus", badge: "Stufe 4 • B2", scope: "S. Saidov §49–56", desc: "Akademischer Stil, Partizipialattribute & komplexe Syntax." }
+    A1: { title: "Grundstufe", badge: "A1", desc: "Satzbau • V2-Stellung" },
+    A2: { title: "Basisgrammatik", badge: "A2", desc: "Kasus • Zeitformen" },
+    B1: { title: "Mittelstufe", badge: "B1", desc: "Passiv • Konjunktiv" },
+    B2: { title: "Oberstufe", badge: "B2", desc: "Akademischer Stil" }
   }
 };
 
@@ -226,59 +226,53 @@ function deUi() {
   const l = deLangCode();
   const dict = {
     uz: {
-      backCourses: '← Barcha Kurslar',
-      backLevels: '← Darajalar ro‘yxati',
-      savedWords: "Qiyin so'zlar",
-      result: 'Umumiy natija',
-      hubBadge: 'CEFR A1–B2 • S. Saidov + telc AI',
-      hubSub: 'S. Saidov darsligi, interaktiv AI doska, grammatika jadvallari va jonli telc ovozli mashqlar.',
-      voiceBadge: 'REAL-TIME AI • TELC A1–B2',
-      voiceSub: 'Katja va Conrad bilan jonli talaffuz mashqi va xatolarni darhol tuzatish.',
-      savedHeader: "Takrorlash uchun saqlangan so'zlar",
-      noSaved: "Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida yulduzcha tugmasini bosing.",
-      liveVoiceTitle: 'Jonli Nemischa AI Suhbat',
-      freeChat: 'Erkin Suhbat',
+      backCourses: '← Kurslar',
+      backLevels: '← Darajalar',
+      savedWords: "Saqlangan",
+      result: 'Natija',
+      hubBadge: 'CEFR A1–B2',
+      voiceBadge: 'JONLI AI',
+      savedHeader: "Saqlangan so'zlar",
+      noSaved: "Hali saqlangan so'z yo'q.",
+      liveVoiceTitle: 'Nemischa AI Suhbat',
+      freeChat: 'Erkin suhbat',
       lessonsWord: 'dars',
-      openTopics: 'Mavzularni ochish',
-      liveTopicBtn: 'telc Sprechen & Jonli Chat →',
-      topicsDone: 'ta mavzu • Tugallandi:',
-      searchTopic: 'Mavzuni qidirish...',
-      donePill: '✓ Tugallangan',
+      openTopics: 'Ochish',
+      liveTopicBtn: 'Sprechen →',
+      topicsDone: 'mavzu •',
+      searchTopic: 'Qidirish...',
+      donePill: '✓ Tayyor',
       openBtn: 'Ochish →'
     },
     en: {
-      backCourses: '← All Courses',
-      backLevels: '← Levels Overview',
-      savedWords: 'Saved Words',
-      result: 'Overall Progress',
-      hubBadge: 'CEFR A1–B2 • S. Saidov + telc AI',
-      hubSub: 'S. Saidov textbook, interactive AI whiteboard, grammar tables, and live telc voice coaching.',
-      voiceBadge: 'REAL-TIME AI • TELC A1–B2',
-      voiceSub: 'Practice live pronunciation and get instant feedback with Katja & Conrad.',
-      savedHeader: 'Saved Words for Review',
-      noSaved: 'No saved words yet. Tap Star inside any lesson vocabulary card.',
-      liveVoiceTitle: 'Live German AI Conversation',
+      backCourses: '← Courses',
+      backLevels: '← Levels',
+      savedWords: 'Saved',
+      result: 'Progress',
+      hubBadge: 'CEFR A1–B2',
+      voiceBadge: 'LIVE AI',
+      savedHeader: 'Saved Words',
+      noSaved: 'No saved words yet.',
+      liveVoiceTitle: 'German Voice AI',
       freeChat: 'Free Talk',
       lessonsWord: 'lessons',
-      openTopics: 'Open Topics',
-      liveTopicBtn: 'telc Speaking & Live Chat →',
-      topicsDone: 'topics • Completed:',
-      searchTopic: 'Search topics...',
+      openTopics: 'Open',
+      liveTopicBtn: 'Speaking →',
+      topicsDone: 'topics •',
+      searchTopic: 'Search...',
       donePill: '✓ Done',
       openBtn: 'Open →'
     },
     de: {
-      backCourses: '← Alle Kurse',
-      backLevels: '← Stufenübersicht',
+      backCourses: '← Kurse',
+      backLevels: '← Stufen',
       savedWords: 'Merkliste',
-      result: 'Gesamtfortschritt',
-      hubBadge: 'GER A1–B2 • S. Saidov + telc KI',
-      hubSub: 'S. Saidov Lehrbuch, interaktive KI-Tafel, Grammatiktabellen & echtes telc-Sprachtraining.',
-      voiceBadge: 'ECHTZEIT-KI • TELC A1–B2',
-      voiceSub: 'Trainiere freie Aussprache und Grammatik im Live-Gespräch mit Katja & Conrad.',
-      savedHeader: 'Gespeicherte Wörter zum Wiederholen',
-      noSaved: 'Noch keine Wörter gespeichert. Tippe bei Vokabeln auf ★.',
-      liveVoiceTitle: 'Live Deutsch-Gespräch mit KI',
+      result: 'Fortschritt',
+      hubBadge: 'GER A1–B2',
+      voiceBadge: 'LIVE-KI',
+      savedHeader: 'Gespeicherte Wörter',
+      noSaved: 'Noch keine Wörter gespeichert.',
+      liveVoiceTitle: 'Deutsch KI-Chat',
       freeChat: 'Freies Gespräch',
       lessonsWord: 'Lektionen',
       openTopics: 'Themen öffnen',
@@ -311,10 +305,10 @@ function deUi() {
         </button>
       </div>
 
-      <div class="deutsch-pro-hub-head hub-head-de">
+      <div class="deutsch-pro-hub-head hub-head-de hub-head-compact">
         <div class="hub-accent-ribbon hub-ribbon-de"></div>
         <div class="hub-head-left">
-          <div class="hub-head-title-row">
+          <div class="hub-head-title-row" style="margin-bottom:0;">
             <span class="hub-lang-emblem hub-emblem-de" aria-hidden="true">
               <svg viewBox="0 0 28 28" width="22" height="22">
                 <clipPath id="deFlagClip"><rect x="2" y="4" width="24" height="20" rx="5"/></clipPath>
@@ -329,7 +323,6 @@ function deUi() {
             <h1 class="deutsch-pro-hub-title">Deutsch AI Lehrer</h1>
             <span class="deutsch-hub-pill">${ui.hubBadge}</span>
           </div>
-          <p class="deutsch-hub-subtitle">${ui.hubSub}</p>
         </div>
         <div class="deutsch-hub-progress-box hub-progress-card">
           <div class="hub-progress-top">
@@ -350,14 +343,10 @@ function deUi() {
         <div id="deutschSavedWordsList"></div>
       </div>
 
-      <div class="telc-hub-hero hub-voice-banner">
-        <div class="hub-voice-copy">
-          <div class="hub-voice-badges">
-            <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>${ui.voiceBadge}</span>
-            <span class="deutsch-badge-green">Katja & Conrad</span>
-          </div>
+      <div class="telc-hub-hero hub-voice-banner hub-voice-compact">
+        <div class="hub-voice-copy hub-voice-inline">
+          <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>${ui.voiceBadge}</span>
           <h2 class="hub-voice-title">${ui.liveVoiceTitle}</h2>
-          <p class="deutsch-hub-subtitle">${ui.voiceSub}</p>
         </div>
         <div class="hub-voice-actions">
           <button onclick="openDeutschTelcStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
@@ -385,10 +374,9 @@ function deUi() {
           const stat = levelStats[lvl];
           const iconSvg = DEUTSCH_LEVEL_ICONS[lvl] || lData.icon;
           const cp = copyMap[lvl] || {};
-          const badgeTxt = cp.badge || lData.badge || lvl;
+          const badgeTxt = cp.badge || lvl;
           const titleTxt = cp.title || lData.title;
-          const scopeTxt = cp.scope || `CEFR ${lvl}`;
-          const descTxt = cp.desc || lData.desc || '';
+          const descTxt = cp.desc || '';
           return `
             <div class="deutsch-pro-lvl-card hub-level-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
               <div class="hub-card-top">
@@ -397,10 +385,7 @@ function deUi() {
               </div>
               <div class="hub-card-body">
                 <h3 class="hub-card-title">${escDe(titleTxt)}</h3>
-                <p class="hub-card-desc">${escDe(descTxt)}</p>
-                <div class="hub-card-chips">
-                  <span class="hub-card-scope">${escDe(scopeTxt)}</span>
-                </div>
+                <p class="hub-card-desc hub-card-desc-short">${escDe(descTxt)}</p>
               </div>
               <div class="hub-card-foot">
                 <div class="hub-card-meta">

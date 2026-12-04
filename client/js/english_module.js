@@ -48,22 +48,22 @@ const ENGLISH_LEVEL_ICONS = {
 
 const ENGLISH_LEVEL_COPY = {
   uz: {
-    A1: { title: "Boshlang‘ich daraja", scope: "Easy Chat", desc: "To be, oddiy zamonlar, artikllar va kundalik iboralar." },
-    A2: { title: "Kundalik ingliz tili", scope: "Everyday Flow", desc: "O‘tgan va kelajak zamonlar, modal fe’llar va muloqot." },
-    B1: { title: "Ravon nutq darajasi", scope: "Fluency Lab", desc: "Shart gaplar, majhul nisbat va bog‘langan jumlalar." },
-    B2: { title: "IELTS & Akademik", scope: "IELTS Band 7+", desc: "Akademik lug‘at, murakkab tuzilmalar va Speaking Part 1–3." }
+    A1: { title: "Boshlang‘ich daraja", desc: "To be • Oddiy zamonlar" },
+    A2: { title: "Kundalik ingliz tili", desc: "Modal fe’llar • Muloqot" },
+    B1: { title: "Ravon nutq", desc: "Shart gaplar • Passiv" },
+    B2: { title: "IELTS & Akademik", desc: "Band 7+ • Speaking Part 1–3" }
   },
   en: {
-    A1: { title: "Beginner Starter", scope: "Easy Chat", desc: "To be, present tenses, articles & everyday essentials." },
-    A2: { title: "Elementary Flow", scope: "Everyday Flow", desc: "Past & future tenses, modal verbs and practical speaking." },
-    B1: { title: "Intermediate Pro", scope: "Fluency Lab", desc: "Conditionals, passive voice & confident connected speech." },
-    B2: { title: "IELTS & Academic", scope: "IELTS Band 7+", desc: "Advanced vocabulary, complex structures & IELTS Part 1–3." }
+    A1: { title: "Foundation", desc: "To be • Present tenses" },
+    A2: { title: "Elementary", desc: "Modals • Everyday speech" },
+    B1: { title: "Intermediate", desc: "Conditionals • Passive" },
+    B2: { title: "IELTS Pro", desc: "Academic • Part 1–3" }
   },
   de: {
-    A1: { title: "Einstieg Englisch", scope: "Easy Chat", desc: "To be, Gegenwart, Artikel & wichtige Alltagssätze." },
-    A2: { title: "Alltags-Englisch", scope: "Everyday Flow", desc: "Vergangenheit, Zukunft, Modalverben & freie Gespräche." },
-    B1: { title: "Flüssig Sprechen", scope: "Fluency Lab", desc: "Konditionalsätze, Passiv & sicheres Argumentieren." },
-    B2: { title: "IELTS & Akademisch", scope: "IELTS Band 7+", desc: "Akademischer Wortschatz & gezieltes IELTS-Training." }
+    A1: { title: "Einstieg", desc: "To be • Gegenwart" },
+    A2: { title: "Alltags-Englisch", desc: "Modalverben • Dialog" },
+    B1: { title: "Mittelstufe", desc: "Konditional • Passiv" },
+    B2: { title: "IELTS Fokus", desc: "Akademisch • Part 1–3" }
   }
 };
 
@@ -84,25 +84,22 @@ function enUi() {
   const l = enLangCode();
   const dict = {
     uz: {
-      backCourses: '← Barcha Kurslar',
-      backLevels: '← Darajalar ro‘yxati',
+      backCourses: '← Kurslar',
+      backLevels: '← Darajalar',
       backTopics: '← Mavzular',
-      subtitle: 'CEFR A1–B2 grammatika, IELTS Speaking Part 1–3, jonli lug‘at va real ovozli suhbat.',
-      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
-      overall: 'Umumiy natija',
-      topicsWord: 'ta mavzu',
-      doneWord: 'Tugallangan',
-      donePill: '✓ Tugallandi',
-      openLevel: 'Mavzularni ochish',
+      badgeLessons: 'CEFR A1–B2',
+      overall: 'Natija',
+      topicsWord: 'dars',
+      doneWord: 'Tayyor',
+      donePill: '✓ Tayyor',
+      openLevel: 'Ochish',
       openBtn: 'Ochish →',
-      searchPlaceholder: 'Mavzuni qidirish...',
+      searchPlaceholder: 'Qidirish...',
       stageLabel: 'bosqich',
-      voiceBadge: 'REAL OVOZLI AI CHAT',
-      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
-      voiceTitle: 'Jonli Inglizcha AI Suhbatdosh & IELTS',
-      voiceDesc: 'Emma va Brian bilan haqiqiy odamdek jonli ovozda gaplashing: A1 oson suhbat, IELTS Speaking Part 1–3, xatolarni tushuntirish va real baholash!',
-      freeChat: 'Erkin Suhbat',
-      ieltsBtn: 'IELTS Part 1–3',
+      voiceBadge: 'JONLI AI',
+      voiceTitle: 'Inglizcha AI Suhbat',
+      freeChat: 'Erkin suhbat',
+      ieltsBtn: 'IELTS',
       s1: '1. Qoida & AI Doska',
       s2: '2. Lug‘at (Flashcard)',
       s3: '3. Mavzu Testi',
@@ -125,25 +122,22 @@ function enUi() {
       nextTopicBtn: 'Keyingi mavzu →'
     },
     en: {
-      backCourses: '← All Courses',
-      backLevels: '← Level Overview',
+      backCourses: '← Courses',
+      backLevels: '← Levels',
       backTopics: '← Topics',
-      subtitle: 'CEFR A1–B2 grammar, IELTS Speaking Part 1–3, interactive vocabulary & real-time voice conversation.',
-      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
-      overall: 'Overall Progress',
-      topicsWord: 'topics',
+      badgeLessons: 'CEFR A1–B2',
+      overall: 'Progress',
+      topicsWord: 'lessons',
       doneWord: 'Completed',
       donePill: '✓ Done',
-      openLevel: 'Explore topics',
+      openLevel: 'Open',
       openBtn: 'Open →',
-      searchPlaceholder: 'Search topics...',
+      searchPlaceholder: 'Search...',
       stageLabel: 'Level',
-      voiceBadge: 'REAL-TIME VOICE AI',
-      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
-      voiceTitle: 'Live English Voice Partner & IELTS Coach',
-      voiceDesc: 'Talk naturally with Emma & Brian like a real human coach: easy A1 chat, IELTS Part 1–3 practice, gentle grammar feedback & instant band evaluation!',
+      voiceBadge: 'LIVE AI',
+      voiceTitle: 'English Voice AI',
       freeChat: 'Free Talk',
-      ieltsBtn: 'IELTS Part 1–3',
+      ieltsBtn: 'IELTS',
       s1: '1. Rule & AI Board',
       s2: '2. Flashcards',
       s3: '3. Quick Quiz',
@@ -166,25 +160,22 @@ function enUi() {
       nextTopicBtn: 'Next Topic →'
     },
     de: {
-      backCourses: '← Alle Kurse',
-      backLevels: '← Stufenübersicht',
+      backCourses: '← Kurse',
+      backLevels: '← Stufen',
       backTopics: '← Themen',
-      subtitle: 'CEFR A1–B2 Grammatik, IELTS Speaking Teil 1–3, interaktiver Wortschatz & echte Sprach-KI.',
-      badgeLessons: 'CEFR A1–B2 • IELTS Speaking',
-      overall: 'Gesamtfortschritt',
-      topicsWord: 'Themen',
+      badgeLessons: 'GER A1–B2',
+      overall: 'Fortschritt',
+      topicsWord: 'Lektionen',
       doneWord: 'Abgeschlossen',
       donePill: '✓ Erledigt',
-      openLevel: 'Themen öffnen',
+      openLevel: 'Öffnen',
       openBtn: 'Öffnen →',
-      searchPlaceholder: 'Thema suchen...',
+      searchPlaceholder: 'Suchen...',
       stageLabel: 'Stufe',
-      voiceBadge: 'ECHTE SPRACH-KI',
-      voiceMeta: 'CEFR A1–B2 • IELTS Part 1/2/3',
-      voiceTitle: 'Live Englisch-Gesprächspartner & IELTS-Trainer',
-      voiceDesc: 'Sprich mit Emma & Brian wie mit echten Menschen: einfaches A1-Gespräch, IELTS Teil 1–3 Training, verständliche Korrekturen & Live-Bewertung!',
+      voiceBadge: 'LIVE-KI',
+      voiceTitle: 'Englisch KI-Chat',
       freeChat: 'Freies Gespräch',
-      ieltsBtn: 'IELTS Part 1–3',
+      ieltsBtn: 'IELTS',
       s1: '1. Regel & KI-Tafel',
       s2: '2. Lernkarten',
       s3: '3. Kurztest',
@@ -333,10 +324,10 @@ function renderEnglishHub(container) {
         </button>
       </div>
 
-      <div class="deutsch-pro-hub-head hub-head-de">
+      <div class="deutsch-pro-hub-head hub-head-de hub-head-compact">
         <div class="hub-accent-ribbon hub-ribbon-en"></div>
         <div class="hub-head-left">
-          <div class="hub-head-title-row">
+          <div class="hub-head-title-row" style="margin-bottom:0;">
             <span class="hub-lang-emblem hub-emblem-en" aria-hidden="true">
               <svg viewBox="0 0 28 28" width="22" height="22">
                 <rect x="2" y="4" width="24" height="20" rx="5" fill="#1e3a8a"/>
@@ -350,7 +341,6 @@ function renderEnglishHub(container) {
             <h1 class="deutsch-pro-hub-title">English AI Teacher</h1>
             <span class="deutsch-hub-pill">${ui.badgeLessons}</span>
           </div>
-          <p class="deutsch-hub-subtitle">${ui.subtitle}</p>
         </div>
         <div class="deutsch-hub-progress-box hub-progress-card">
           <div class="hub-progress-top">
@@ -363,24 +353,20 @@ function renderEnglishHub(container) {
         </div>
       </div>
 
-      <div class="deutsch-telc-banner hub-voice-banner">
-        <div class="hub-voice-copy">
-          <div class="hub-voice-badges">
-            <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>EN ${ui.voiceBadge}</span>
-            <span class="deutsch-badge-green">Emma & Brian • ${ui.voiceMeta}</span>
-          </div>
+      <div class="deutsch-telc-banner hub-voice-banner hub-voice-compact">
+        <div class="hub-voice-copy hub-voice-inline">
+          <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>${ui.voiceBadge}</span>
           <h2 class="hub-voice-title">${ui.voiceTitle}</h2>
-          <p class="deutsch-hub-subtitle">${ui.voiceDesc}</p>
         </div>
         <div class="hub-voice-actions">
           <button onclick="openEnglishVoiceStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
-            ${enWaveSvg}<span>A1 Easy Chat</span>
+            ${enWaveSvg}<span>A1</span>
           </button>
           <button onclick="openEnglishVoiceStudio('A2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#10b981;">
-            ${enWaveSvg}<span>A2 Everyday</span>
+            ${enWaveSvg}<span>A2</span>
           </button>
           <button onclick="openEnglishVoiceStudio('B1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#8b5cf6;">
-            ${enWaveSvg}<span>B1 Fluency</span>
+            ${enWaveSvg}<span>B1</span>
           </button>
           <button onclick="openEnglishVoiceStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
             ${enWaveSvg}<span>${ui.ieltsBtn}</span>
@@ -403,14 +389,11 @@ function renderEnglishHub(container) {
             <div class="deutsch-pro-lvl-card hub-level-card" style="--lvl-color:${info.color}" onclick="renderEnglishTopics('${lv}')">
               <div class="hub-card-top">
                 <div class="hub-card-icon-wrap">${ENGLISH_LEVEL_ICONS[lv]}</div>
-                <span class="hub-card-badge">${lv} • ${escEn(info.badge || '')}</span>
+                <span class="hub-card-badge">${lv}</span>
               </div>
               <div class="hub-card-body">
                 <h3 class="hub-card-title">${escEn(cp.title || info.title)}</h3>
-                <p class="hub-card-desc">${escEn(cp.desc || '')}</p>
-                <div class="hub-card-chips">
-                  <span class="hub-card-scope">${escEn(cp.scope || lv)}</span>
-                </div>
+                <p class="hub-card-desc hub-card-desc-short">${escEn(cp.desc || '')}</p>
               </div>
               <div class="hub-card-foot">
                 <div class="hub-card-meta">
