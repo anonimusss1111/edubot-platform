@@ -208,8 +208,8 @@ const courseCard = (c) => {
   const g2 = c.accent2 || '#0284c7';
   const isEnCourse = c.langKey === 'en' || c.id === 8;
   const vectorEmblem = isEnCourse
-    ? `<svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22" stroke="rgba(255,255,255,0.35)"/><path d="M18 26c0-4 3-7 7-7h14c4 0 7 3 7 7v9c0 4-3 7-7 7h-9l-7 6v-6h-1c-3 0-4-3-4-7z" fill="rgba(255,255,255,0.16)"/><path d="M26 30h12M26 35h8"/></svg>`
-    : `<svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22" stroke="rgba(255,255,255,0.35)"/><circle cx="32" cy="32" r="14" fill="rgba(255,255,255,0.14)"/><path d="M18 32h28M32 18a18 18 0 0 1 5 14 18 18 0 0 1-5 14 18 18 0 0 1-5-14 18 18 0 0 1 5-14z"/></svg>`;
+    ? `<svg viewBox="0 0 64 64" width="56" height="56" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.34)" stroke-width="1.6"/><path d="M16 25c0-4.2 3.3-7.5 7.5-7.5h17c4.2 0 7.5 3.3 7.5 7.5v10c0 4.2-3.3 7.5-7.5 7.5h-9.5l-7.5 6v-6h-0.5c-3.9 0-7-3.3-7-7.5V25z" fill="rgba(255,255,255,0.2)" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 27.5v5M29 24.5v11M34 26v8M39 27.5v5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`
+    : `<svg viewBox="0 0 64 64" width="56" height="56" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.34)" stroke-width="1.6"/><path d="M32 13l15 6.5v11c0 9.6-6.2 17.5-15 21-8.8-3.5-15-11.4-15-21v-11L32 13z" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/><path d="M25.5 31.5l4.2 4.2 8.8-9" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return `
     <div class="course-card glass-neon" onclick="openCourse(${c.id})" style="position:relative;animation:fadeIn .4s ease">
       <div style="position:relative;height:132px;overflow:hidden;background:linear-gradient(135deg,${g1},${g2});display:flex;align-items:center;justify-content:space-between;padding:18px 20px;">
@@ -223,9 +223,9 @@ const courseCard = (c) => {
         <h3 style="font-size:1.25rem;font-weight:900;margin-bottom:6px">${titleLabel}</h3>
         <p style="font-size:0.82rem;color:var(--text3);margin:0 0 12px;line-height:1.45">${descLabel}</p>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;color:var(--text3);font-size:.84rem">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.1"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>${teacherLabel}</span>
-          <span style="color:var(--yellow);font-weight:900;margin-left:auto">🏆 ${c.xpReward} XP</span>
+          <span style="color:var(--yellow);font-weight:900;margin-left:auto;display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M12 15v5M8 21h8"/></svg>${c.xpReward} XP</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;margin-bottom:8px;color:var(--text3);font-weight:700">
           <span>${doneCnt}/${totalCnt} ${t('lessonsUnit')}</span>
@@ -1779,14 +1779,14 @@ function renderDash() {
   const rankDisplay = window._edubotMyRank ? `#${window._edubotMyRank}` : `Lv.${lv}`;
 
   const sections = [
-    { id: 'dashboard', key: 'dashboard', bg: 'linear-gradient(135deg, #2563eb, #1d4ed8)', svg: '<path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-4.5a1 1 0 0 1-1-1v-4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v4a1 1 0 0 1-1 1H4.5A1.5 1.5 0 0 1 3 20v-9.5z"/>' },
-    { id: 'courses', key: 'courses', bg: 'linear-gradient(135deg, #0284c7, #2563eb)', svg: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/>' },
-    { id: 'mistakes', key: 'mistakes', bg: 'linear-gradient(135deg, #e11d48, #f43f5e)', svg: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/>' },
-    { id: 'battle', key: 'arena', bg: 'linear-gradient(135deg, #6366f1, #4f46e5)', svg: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6 2 2-6-4.5-4.5"/><path d="M9.5 6.5L6.5 9.5"/>' },
-    { id: 'chat', key: 'chat', bg: 'linear-gradient(135deg, #10b981, #059669)', svg: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>' },
-    { id: 'aiquiz', key: 'quiz', bg: 'linear-gradient(135deg, #f59e0b, #d97706)', svg: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/>' },
-    { id: 'badges', key: 'badges', bg: 'linear-gradient(135deg, #f97316, #ea580c)', svg: '<path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M10 18.5a4 4 0 0 1-2 3.5h8a4 4 0 0 1-2-3.5V15h-4v3.5z"/><line x1="8" y1="22" x2="16" y2="22"/>' },
-    { id: 'analytics', key: 'analytics', bg: 'linear-gradient(135deg, #06b6d4, #0284c7)', svg: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><path d="M3 20h18"/>' }
+    { id: 'dashboard', key: 'dashboard', bg: 'linear-gradient(135deg, #2563eb, #1d4ed8)', svg: '<path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z" fill="currentColor" fill-opacity="0.26"/><path d="M9.5 21.5V15a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6.5"/>' },
+    { id: 'courses', key: 'courses', bg: 'linear-gradient(135deg, #0284c7, #2563eb)', svg: '<path d="M4 5a2 2 0 0 1 2-2h14v17H6a2 2 0 0 0-2 2V5z" fill="currentColor" fill-opacity="0.26"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M9 7.5h7M9 11.5h5"/>' },
+    { id: 'mistakes', key: 'mistakes', bg: 'linear-gradient(135deg, #e11d48, #f43f5e)', svg: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.22"/><circle cx="12" cy="12" r="4.2" fill="currentColor" fill-opacity="0.45"/><path d="M12 1v3.5M12 19.5V23M1 12h3.5M19.5 12H23"/>' },
+    { id: 'battle', key: 'arena', bg: 'linear-gradient(135deg, #6366f1, #4f46e5)', svg: '<path d="M12 3l8 3.5v5.5c0 4.8-3.2 9-8 10.5-4.8-1.5-8-5.7-8-10.5V6.5L12 3z" fill="currentColor" fill-opacity="0.26"/><path d="M9 9l6 6M15 9l-6 6"/>' },
+    { id: 'chat', key: 'chat', bg: 'linear-gradient(135deg, #10b981, #059669)', svg: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" fill="currentColor" fill-opacity="0.26"/><circle cx="9.5" cy="12" r="1" fill="currentColor"/><circle cx="12.5" cy="12" r="1" fill="currentColor"/><circle cx="15.5" cy="12" r="1" fill="currentColor"/>' },
+    { id: 'aiquiz', key: 'quiz', bg: 'linear-gradient(135deg, #f59e0b, #d97706)', svg: '<path d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8L12 3z" fill="currentColor" fill-opacity="0.3"/><circle cx="12" cy="10.2" r="2" fill="currentColor"/><path d="M19 16l.8 2 .8.8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>' },
+    { id: 'badges', key: 'badges', bg: 'linear-gradient(135deg, #f97316, #ea580c)', svg: '<path d="M6 9a6 6 0 0 0 12 0V4H6v5z" fill="currentColor" fill-opacity="0.28"/><path d="M6 5H3a2 2 0 0 0 0 4h3M18 5h3a2 2 0 0 1 0 4h-3M12 15v5M8 21h8"/>' },
+    { id: 'analytics', key: 'analytics', bg: 'linear-gradient(135deg, #06b6d4, #0284c7)', svg: '<rect x="4" y="13" width="3.5" height="7" rx="1" fill="currentColor" fill-opacity="0.32"/><rect x="10.2" y="8" width="3.5" height="12" rx="1" fill="currentColor" fill-opacity="0.32"/><rect x="16.5" y="4" width="3.5" height="16" rx="1" fill="currentColor" fill-opacity="0.32"/><path d="M3 20h18"/>' }
   ];
 
   dashEl.innerHTML = `

@@ -4,21 +4,48 @@
 // ==========================================================================
 
 const DEUTSCH_LEVEL_ICONS = {
-  A1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
-    <path d="M14 3l3.1 6.4L24 10.4l-5 4.8 1.2 6.8L14 18.7 7.8 22 9 15.2 4 10.4l6.9-1L14 3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-    <circle cx="14" cy="13.5" r="2.4" fill="currentColor"/>
+  A1: `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="deProA1" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#2563eb"/>
+      </linearGradient>
+    </defs>
+    <circle cx="16" cy="16" r="12" fill="url(#deProA1)" fill-opacity="0.16" stroke="url(#deProA1)" stroke-width="1.6"/>
+    <path d="M16 6l2.9 6.6L26 13.6l-5.2 4.8 1.3 6.8L16 21.8l-6.1 3.4 1.3-6.8L6 13.6l7.1-1L16 6z" fill="url(#deProA1)" fill-opacity="0.34" stroke="url(#deProA1)" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="16" cy="15.5" r="2.6" fill="#e0f2fe"/>
   </svg>`,
-  A2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
-    <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h11A3.5 3.5 0 0 1 23 7.5v8A3.5 3.5 0 0 1 19.5 19H11l-4.5 4v-4A3.5 3.5 0 0 1 5 15.5v-8z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M9.5 10.5v2M14 8.5v6M18.5 10v3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  A2: `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="deProA2" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#34d399"/>
+        <stop offset="100%" stop-color="#059669"/>
+      </linearGradient>
+    </defs>
+    <path d="M5.5 9A4.5 4.5 0 0 1 10 4.5h12A4.5 4.5 0 0 1 26.5 9v9A4.5 4.5 0 0 1 22 22.5H12.5l-5 4.5v-4.5A4.5 4.5 0 0 1 5.5 18V9z" fill="url(#deProA2)" fill-opacity="0.28" stroke="url(#deProA2)" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M10.5 11.5v4M14 9v9M17.5 10.5v6M21 12v3" stroke="#d1fae5" stroke-width="2.2" stroke-linecap="round"/>
   </svg>`,
-  B1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
-    <path d="M14 3l8 3.6v6.2c0 5.4-3.4 9.9-8 11.7-4.6-1.8-8-6.3-8-11.7V6.6L14 3z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M10.2 13.8l2.5 2.5 5.2-5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  B1: `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="deProB1" x1="5" y1="3" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#a78bfa"/>
+        <stop offset="100%" stop-color="#6d28d9"/>
+      </linearGradient>
+    </defs>
+    <path d="M16 3.5l9.5 4.1v7c0 6.2-4 11.3-9.5 13.4-5.5-2.1-9.5-7.2-9.5-13.4v-7L16 3.5z" fill="url(#deProB1)" fill-opacity="0.28" stroke="url(#deProB1)" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M16 7.5l6.2 2.7v4.5c0 4.1-2.5 7.4-6.2 8.9-3.7-1.5-6.2-4.8-6.2-8.9v-4.5L16 7.5z" fill="url(#deProB1)" fill-opacity="0.24"/>
+    <path d="M12.2 15.6l2.6 2.6 5.4-5.6" stroke="#ede9fe" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
-  B2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
-    <path d="M7.5 5h13L24 10.5 14 23 4 10.5 7.5 5z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M4 10.5h20M10.5 5L14 23l3.5-18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  B2: `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="deProB2" x1="4" y1="5" x2="28" y2="27" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#fbbf24"/>
+        <stop offset="100%" stop-color="#ea580c"/>
+      </linearGradient>
+    </defs>
+    <path d="M8.5 5.5h15L28 11.8 16 26.5 4 11.8 8.5 5.5z" fill="url(#deProB2)" fill-opacity="0.3" stroke="url(#deProB2)" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M4 11.8h24M12 5.5L16 26.5l4-21" stroke="url(#deProB2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9.5 11.8L16 24l6.5-12.2H9.5z" fill="#fef3c7" fill-opacity="0.24"/>
   </svg>`
 };
 
