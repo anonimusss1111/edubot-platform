@@ -3,10 +3,43 @@
 // ==========================================================================
 
 const ENGLISH_LEVEL_ICONS = {
-  A1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
-  A2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-  B1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
-  B2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+  A1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M14 4L4 9l10 5 10-5-10-5z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M5 14l9 4.5 9-4.5M5 19l9 4.5 9-4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  A2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h11A3.5 3.5 0 0 1 23 7.5v8A3.5 3.5 0 0 1 19.5 19H11l-4.5 4v-4A3.5 3.5 0 0 1 5 15.5v-8z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M9.5 10.5v2M14 8.5v6M18.5 10v3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  </svg>`,
+  B1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <circle cx="14" cy="14" r="10" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9"/>
+    <path d="M4 14h20M14 4a14.5 14.5 0 0 1 3.8 10A14.5 14.5 0 0 1 14 24a14.5 14.5 0 0 1-3.8-10A14.5 14.5 0 0 1 14 4z" stroke="currentColor" stroke-width="1.7"/>
+  </svg>`,
+  B2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M14 3l3.1 6.4L24 10.4l-5 4.8 1.2 6.8L14 18.7 7.8 22 9 15.2 4 10.4l6.9-1L14 3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <circle cx="14" cy="13.5" r="2.4" fill="currentColor"/>
+  </svg>`
+};
+
+const ENGLISH_LEVEL_COPY = {
+  uz: {
+    A1: { title: "Boshlang‘ich daraja", scope: "Easy Chat", desc: "To be, oddiy zamonlar, artikllar va kundalik iboralar." },
+    A2: { title: "Kundalik ingliz tili", scope: "Everyday Flow", desc: "O‘tgan va kelajak zamonlar, modal fe’llar va muloqot." },
+    B1: { title: "Ravon nutq darajasi", scope: "Fluency Lab", desc: "Shart gaplar, majhul nisbat va bog‘langan jumlalar." },
+    B2: { title: "IELTS & Akademik", scope: "IELTS Band 7+", desc: "Akademik lug‘at, murakkab tuzilmalar va Speaking Part 1–3." }
+  },
+  en: {
+    A1: { title: "Beginner Starter", scope: "Easy Chat", desc: "To be, present tenses, articles & everyday essentials." },
+    A2: { title: "Elementary Flow", scope: "Everyday Flow", desc: "Past & future tenses, modal verbs and practical speaking." },
+    B1: { title: "Intermediate Pro", scope: "Fluency Lab", desc: "Conditionals, passive voice & confident connected speech." },
+    B2: { title: "IELTS & Academic", scope: "IELTS Band 7+", desc: "Advanced vocabulary, complex structures & IELTS Part 1–3." }
+  },
+  de: {
+    A1: { title: "Einstieg Englisch", scope: "Easy Chat", desc: "To be, Gegenwart, Artikel & wichtige Alltagssätze." },
+    A2: { title: "Alltags-Englisch", scope: "Everyday Flow", desc: "Vergangenheit, Zukunft, Modalverben & freie Gespräche." },
+    B1: { title: "Flüssig Sprechen", scope: "Fluency Lab", desc: "Konditionalsätze, Passiv & sicheres Argumentieren." },
+    B2: { title: "IELTS & Akademisch", scope: "IELTS Band 7+", desc: "Akademischer Wortschatz & gezieltes IELTS-Training." }
+  }
 };
 
 let curEnglishLevel = 'A1';
@@ -263,85 +296,108 @@ function renderEnglishHub(container) {
     });
   });
   const totalPct = totalTopics ? Math.round((totalDone / totalTopics) * 100) : 0;
+  const enCopy = ENGLISH_LEVEL_COPY[enLangCode()] || ENGLISH_LEVEL_COPY.uz;
+  const enWaveSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8.5 7v10M13 4v16M17.5 7v10M21 10v4"/></svg>`;
 
   det.innerHTML = `
     <div class="deutsch-hub-wrap" data-hub="english" style="animation:fadeIn .25s ease;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
+      <div class="hub-top-bar">
+        <button class="daxshat-back-btn hub-back-pill" onclick="backToCourses()">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          <span>${ui.backCourses.replace(/^←\s*/, '')}</span>
+        </button>
       </div>
 
-      <div class="deutsch-pro-hub-head">
-        <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:0.86rem;">EN</span>
-            <h2 style="margin:0;font-size:1.35rem;font-weight:900;">English AI Teacher</h2>
+      <div class="deutsch-pro-hub-head hub-head-de">
+        <div class="hub-accent-ribbon hub-ribbon-en"></div>
+        <div class="hub-head-left">
+          <div class="hub-head-title-row">
+            <span class="hub-lang-emblem hub-emblem-en" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="22" height="22">
+                <rect x="2" y="4" width="24" height="20" rx="5" fill="#1e3a8a"/>
+                <path d="M2 4l24 20M26 4L2 24" stroke="#ffffff" stroke-width="3.2" opacity="0.9"/>
+                <path d="M2 4l24 20M26 4L2 24" stroke="#ef4444" stroke-width="1.4"/>
+                <path d="M14 4v20M2 14h24" stroke="#ffffff" stroke-width="4.4"/>
+                <path d="M14 4v20M2 14h24" stroke="#ef4444" stroke-width="2.4"/>
+                <rect x="2" y="4" width="24" height="20" rx="5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+              </svg>
+            </span>
+            <h1 class="deutsch-pro-hub-title">English AI Teacher</h1>
             <span class="deutsch-hub-pill">${ui.badgeLessons}</span>
           </div>
           <p class="deutsch-hub-subtitle">${ui.subtitle}</p>
         </div>
-        <div class="deutsch-hub-progress-box">
-          <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
+        <div class="deutsch-hub-progress-box hub-progress-card">
+          <div class="hub-progress-top">
             <span>${ui.overall}</span>
-            <span style="color:var(--accent);">${totalDone} / ${totalTopics} (${totalPct}%)</span>
+            <strong class="hub-progress-pct">${totalDone} / ${totalTopics} (${totalPct}%)</strong>
           </div>
           <div class="deutsch-hub-track">
-            <div style="width:${totalPct}%;height:100%;background:linear-gradient(90deg,#0284c7,#10b981);border-radius:999px;"></div>
+            <div class="hub-progress-fill" style="width:${totalPct}%;"></div>
           </div>
         </div>
       </div>
 
-      <div class="deutsch-telc-banner">
-        <div style="min-width:250px;flex:1;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
-            <span class="deutsch-badge-blue">EN ${ui.voiceBadge}</span>
-            <span class="deutsch-badge-green">${ui.voiceMeta}</span>
+      <div class="deutsch-telc-banner hub-voice-banner">
+        <div class="hub-voice-copy">
+          <div class="hub-voice-badges">
+            <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>EN ${ui.voiceBadge}</span>
+            <span class="deutsch-badge-green">Emma & Brian • ${ui.voiceMeta}</span>
           </div>
-          <div style="font-weight:900;font-size:1.05rem;">${ui.voiceTitle}</div>
-          <div class="deutsch-hub-subtitle" style="margin-top:2px;">${ui.voiceDesc}</div>
+          <h2 class="hub-voice-title">${ui.voiceTitle}</h2>
+          <p class="deutsch-hub-subtitle">${ui.voiceDesc}</p>
         </div>
         <div class="hub-voice-actions">
           <button onclick="openEnglishVoiceStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1 Easy Chat
+            ${enWaveSvg}<span>A1 Easy Chat</span>
           </button>
           <button onclick="openEnglishVoiceStudio('A2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#10b981;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2 Everyday
+            ${enWaveSvg}<span>A2 Everyday</span>
           </button>
           <button onclick="openEnglishVoiceStudio('B1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#8b5cf6;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1 Fluency
+            ${enWaveSvg}<span>B1 Fluency</span>
           </button>
           <button onclick="openEnglishVoiceStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> ${ui.ieltsBtn}
+            ${enWaveSvg}<span>${ui.ieltsBtn}</span>
           </button>
           <button class="telc-free-pill" onclick="openEnglishVoiceStudio('B1','teil2')">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M19 16l.8 2 .8.8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/></svg>
+            <span>${ui.freeChat}</span>
           </button>
         </div>
       </div>
 
-      <div class="deutsch-lvl-grid">
-        ${levels.map((lv, idx) => {
+      <div class="deutsch-pro-lvl-grid">
+        ${levels.map((lv) => {
           const info = ENGLISH_LEVELS[lv];
           const tList = info.topics || [];
           const done = tList.filter((t) => dp[`${lv}_${t.id}`] && dp[`${lv}_${t.id}`].passed).length;
           const pct = tList.length ? Math.round((done / tList.length) * 100) : 0;
+          const cp = enCopy[lv] || {};
           return `
-            <div class="deutsch-lvl-card" style="border-top-color:${info.color};" onclick="renderEnglishTopics('${lv}')">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span class="deutsch-lvl-icon" style="color:${info.color};">${ENGLISH_LEVEL_ICONS[lv]}</span>
-                <span style="background:${info.color}18;color:${info.color};padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:800;">${lv} • ${info.badge || ''}</span>
+            <div class="deutsch-pro-lvl-card hub-level-card" style="--lvl-color:${info.color}" onclick="renderEnglishTopics('${lv}')">
+              <div class="hub-card-top">
+                <div class="hub-card-icon-wrap">${ENGLISH_LEVEL_ICONS[lv]}</div>
+                <span class="hub-card-badge">${lv} • ${escEn(info.badge || '')}</span>
               </div>
-              <h3 style="margin:0 0 6px;font-size:1.06rem;font-weight:900;">${escEn(info.title)}</h3>
-              <p style="margin:0 0 12px;font-size:0.82rem;line-height:1.45;opacity:0.82;">${tList.map(x => x.title).join(' • ')}</p>
-              <div style="margin-top:auto;">
-                <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;margin-bottom:5px;">
+              <div class="hub-card-body">
+                <h3 class="hub-card-title">${escEn(cp.title || info.title)}</h3>
+                <p class="hub-card-desc">${escEn(cp.desc || '')}</p>
+                <div class="hub-card-chips">
+                  <span class="hub-card-scope">${escEn(cp.scope || lv)}</span>
+                </div>
+              </div>
+              <div class="hub-card-foot">
+                <div class="hub-card-meta">
                   <span>${done} / ${tList.length} ${ui.topicsWord}</span>
-                  <span style="color:${info.color};">${pct}%</span>
+                  <strong class="hub-card-pct">${pct}%</strong>
                 </div>
-                <div class="deutsch-hub-track" style="margin-bottom:10px;">
-                  <div style="width:${pct}%;height:100%;background:${info.color};border-radius:999px;"></div>
+                <div class="deutsch-hub-track hub-card-track">
+                  <div class="hub-card-fill" style="width:${pct}%;"></div>
                 </div>
-                <button style="width:100%;padding:9px 12px;border:none;border-radius:10px;background:${info.color};color:#fff;font-weight:800;font-size:0.82rem;cursor:pointer;">
-                  ${ui.openLevel} (${tList.length}) →
+                <button class="hub-card-cta" onclick="event.stopPropagation();renderEnglishTopics('${lv}')">
+                  <span>${ui.openLevel} (${tList.length})</span>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </button>
               </div>
             </div>

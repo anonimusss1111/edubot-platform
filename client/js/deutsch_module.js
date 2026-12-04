@@ -4,10 +4,43 @@
 // ==========================================================================
 
 const DEUTSCH_LEVEL_ICONS = {
-  A1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>`,
-  A2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>`,
-  B1: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/><path d="m9 8 2 2 4-4"/></svg>`,
-  B2: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9l4-6z"/><path d="M11 3 8 9l4 12 4-12-3-6"/><path d="M2 9h20"/></svg>`
+  A1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M14 3l3.1 6.4L24 10.4l-5 4.8 1.2 6.8L14 18.7 7.8 22 9 15.2 4 10.4l6.9-1L14 3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <circle cx="14" cy="13.5" r="2.4" fill="currentColor"/>
+  </svg>`,
+  A2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h11A3.5 3.5 0 0 1 23 7.5v8A3.5 3.5 0 0 1 19.5 19H11l-4.5 4v-4A3.5 3.5 0 0 1 5 15.5v-8z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M9.5 10.5v2M14 8.5v6M18.5 10v3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  </svg>`,
+  B1: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M14 3l8 3.6v6.2c0 5.4-3.4 9.9-8 11.7-4.6-1.8-8-6.3-8-11.7V6.6L14 3z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M10.2 13.8l2.5 2.5 5.2-5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  B2: `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+    <path d="M7.5 5h13L24 10.5 14 23 4 10.5 7.5 5z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M4 10.5h20M10.5 5L14 23l3.5-18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`
+};
+
+const DEUTSCH_LEVEL_COPY = {
+  uz: {
+    A1: { title: "Boshlang‘ich daraja", badge: "1-bosqich • A1", scope: "S. Saidov §1", desc: "Gap tuzilishi, ega va kesim hamda V2 so‘z tartibi asoslari." },
+    A2: { title: "Asosiy grammatika", badge: "2-bosqich • A2", scope: "S. Saidov §2–24", desc: "Kelishiklar, artikllar, zamonlar va o‘zlik fe’llari tizimi." },
+    B1: { title: "O‘rta daraja", badge: "3-bosqich • B1", scope: "S. Saidov §25–48", desc: "Passiv, Konjunktiv I/II, Infinitiv va barcha ergash gaplar." },
+    B2: { title: "Yuqori akademik", badge: "4-bosqich • B2", scope: "S. Saidov §49–56", desc: "Akademik uslub, sifatdosh oborotlar va murakkab tuzilmalar." }
+  },
+  en: {
+    A1: { title: "Foundation Level", badge: "Stage 1 • A1", scope: "S. Saidov §1", desc: "Sentence structure, subject-predicate & core V2 word order." },
+    A2: { title: "Core Grammar", badge: "Stage 2 • A2", scope: "S. Saidov §2–24", desc: "Cases, articles, reflexive verbs, and key tense forms." },
+    B1: { title: "Intermediate Pro", badge: "Stage 3 • B1", scope: "S. Saidov §25–48", desc: "Passive voice, Konjunktiv I/II, Infinitiv & subordinate clauses." },
+    B2: { title: "Upper Academic", badge: "Stage 4 • B2", scope: "S. Saidov §49–56", desc: "Academic style, participial phrases & advanced syntax." }
+  },
+  de: {
+    A1: { title: "Grundstufe Start", badge: "Stufe 1 • A1", scope: "S. Saidov §1", desc: "Satzbau, Subjekt, Prädikat und die V2-Wortstellung." },
+    A2: { title: "Basisgrammatik", badge: "Stufe 2 • A2", scope: "S. Saidov §2–24", desc: "Kasus, Artikelgebrauch, Zeitformen und reflexive Verben." },
+    B1: { title: "Mittelstufe Pro", badge: "Stufe 3 • B1", scope: "S. Saidov §25–48", desc: "Passiv, Konjunktiv I/II, Infinitivkonstruktionen & Nebensätze." },
+    B2: { title: "Oberstufe Fokus", badge: "Stufe 4 • B2", scope: "S. Saidov §49–56", desc: "Akademischer Stil, Partizipialattribute & komplexe Syntax." }
+  }
 };
 
 let curDeutschLevel = 'A1';
@@ -235,13 +268,18 @@ function deUi() {
   const overallPct = totalTopicsAll ? Math.round((totalDoneAll / totalTopicsAll) * 100) : 0;
   const savedWords = getSavedDeutschWords();
   const ui = deUi();
+  const copyMap = DEUTSCH_LEVEL_COPY[deLangCode()] || DEUTSCH_LEVEL_COPY.uz;
+  const waveSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8.5 7v10M13 4v16M17.5 7v10M21 10v4"/></svg>`;
 
   container.innerHTML = `
     <div class="deutsch-hub-wrap" data-hub="deutsch" style="animation:fadeIn .25s ease;">
       <div class="hub-top-bar">
-        <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
+        <button class="daxshat-back-btn hub-back-pill" onclick="backToCourses()">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          <span>${ui.backCourses.replace(/^←\s*/, '')}</span>
+        </button>
         <button class="deutsch-pro-tab hub-saved-btn" onclick="toggleSavedWordsModal()">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L3 9.4l6.2-.9L12 2.8z"/></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           <span>${ui.savedWords} (${savedWords.length})</span>
         </button>
       </div>
@@ -250,7 +288,17 @@ function deUi() {
         <div class="hub-accent-ribbon hub-ribbon-de"></div>
         <div class="hub-head-left">
           <div class="hub-head-title-row">
-            <span class="hub-lang-emblem hub-emblem-de">DE</span>
+            <span class="hub-lang-emblem hub-emblem-de" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="22" height="22">
+                <clipPath id="deFlagClip"><rect x="2" y="4" width="24" height="20" rx="5"/></clipPath>
+                <g clip-path="url(#deFlagClip)">
+                  <rect x="2" y="4" width="24" height="6.8" fill="#1e293b"/>
+                  <rect x="2" y="10.8" width="24" height="6.6" fill="#ef4444"/>
+                  <rect x="2" y="17.4" width="24" height="6.6" fill="#f59e0b"/>
+                </g>
+                <rect x="2" y="4" width="24" height="20" rx="5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+              </svg>
+            </span>
             <h1 class="deutsch-pro-hub-title">Deutsch AI Lehrer</h1>
             <span class="deutsch-hub-pill">${ui.hubBadge}</span>
           </div>
@@ -278,7 +326,7 @@ function deUi() {
       <div class="telc-hub-hero hub-voice-banner">
         <div class="hub-voice-copy">
           <div class="hub-voice-badges">
-            <span class="deutsch-badge-blue">${ui.voiceBadge}</span>
+            <span class="deutsch-badge-blue"><span class="hub-live-dot"></span>${ui.voiceBadge}</span>
             <span class="deutsch-badge-green">Katja & Conrad</span>
           </div>
           <h2 class="hub-voice-title">${ui.liveVoiceTitle}</h2>
@@ -286,19 +334,20 @@ function deUi() {
         </div>
         <div class="hub-voice-actions">
           <button onclick="openDeutschTelcStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1
+            ${waveSvg}<span>A1</span>
           </button>
           <button onclick="openDeutschTelcStudio('A2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#10b981;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2
+            ${waveSvg}<span>A2</span>
           </button>
           <button onclick="openDeutschTelcStudio('B1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#8b5cf6;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1
+            ${waveSvg}<span>B1</span>
           </button>
           <button onclick="openDeutschTelcStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B2
+            ${waveSvg}<span>B2</span>
           </button>
           <button onclick="openDeutschTelcStudio('A2','free')" class="telc-free-pill">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M19 16l.8 2 .8.8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/></svg>
+            <span>${ui.freeChat}</span>
           </button>
         </div>
       </div>
@@ -308,8 +357,11 @@ function deUi() {
           const lData = DEUTSCH_LEVELS[lvl];
           const stat = levelStats[lvl];
           const iconSvg = DEUTSCH_LEVEL_ICONS[lvl] || lData.icon;
-          const badgeTxt = lData.badge || lvl;
-          const descTxt = lData.desc || '';
+          const cp = copyMap[lvl] || {};
+          const badgeTxt = cp.badge || lData.badge || lvl;
+          const titleTxt = cp.title || lData.title;
+          const scopeTxt = cp.scope || `CEFR ${lvl}`;
+          const descTxt = cp.desc || lData.desc || '';
           return `
             <div class="deutsch-pro-lvl-card hub-level-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
               <div class="hub-card-top">
@@ -317,8 +369,11 @@ function deUi() {
                 <span class="hub-card-badge">${escDe(badgeTxt)}</span>
               </div>
               <div class="hub-card-body">
-                <h3 class="hub-card-title">${escDe(lData.title)}</h3>
+                <h3 class="hub-card-title">${escDe(titleTxt)}</h3>
                 <p class="hub-card-desc">${escDe(descTxt)}</p>
+                <div class="hub-card-chips">
+                  <span class="hub-card-scope">${escDe(scopeTxt)}</span>
+                </div>
               </div>
               <div class="hub-card-foot">
                 <div class="hub-card-meta">
