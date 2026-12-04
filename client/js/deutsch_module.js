@@ -169,10 +169,14 @@ function deUi() {
       backCourses: '← Barcha Kurslar',
       backLevels: '← Darajalar ro‘yxati',
       savedWords: "Qiyin so'zlar",
-      result: 'Natija',
+      result: 'Umumiy natija',
+      hubBadge: 'CEFR A1–B2 • S. Saidov + telc AI',
+      hubSub: 'S. Saidov darsligi, interaktiv AI doska, grammatika jadvallari va jonli telc ovozli mashqlar.',
+      voiceBadge: 'REAL-TIME AI • TELC A1–B2',
+      voiceSub: 'Katja va Conrad bilan jonli talaffuz mashqi va xatolarni darhol tuzatish.',
       savedHeader: "Takrorlash uchun saqlangan so'zlar",
       noSaved: "Hali qiyin so'z saqlanmagan. «Jadval & Lug'at» bo'limida yulduzcha tugmasini bosing.",
-      liveVoiceTitle: 'Jonli Nemischa AI Suhbat (telc A1–B2)',
+      liveVoiceTitle: 'Jonli Nemischa AI Suhbat',
       freeChat: 'Erkin Suhbat',
       lessonsWord: 'dars',
       openTopics: 'Mavzularni ochish',
@@ -186,10 +190,14 @@ function deUi() {
       backCourses: '← All Courses',
       backLevels: '← Levels Overview',
       savedWords: 'Saved Words',
-      result: 'Progress',
+      result: 'Overall Progress',
+      hubBadge: 'CEFR A1–B2 • S. Saidov + telc AI',
+      hubSub: 'S. Saidov textbook, interactive AI whiteboard, grammar tables, and live telc voice coaching.',
+      voiceBadge: 'REAL-TIME AI • TELC A1–B2',
+      voiceSub: 'Practice live pronunciation and get instant feedback with Katja & Conrad.',
       savedHeader: 'Saved Words for Review',
       noSaved: 'No saved words yet. Tap Star inside any lesson vocabulary card.',
-      liveVoiceTitle: 'Live German AI Conversation (telc A1–B2)',
+      liveVoiceTitle: 'Live German AI Conversation',
       freeChat: 'Free Talk',
       lessonsWord: 'lessons',
       openTopics: 'Open Topics',
@@ -203,10 +211,14 @@ function deUi() {
       backCourses: '← Alle Kurse',
       backLevels: '← Stufenübersicht',
       savedWords: 'Merkliste',
-      result: 'Fortschritt',
+      result: 'Gesamtfortschritt',
+      hubBadge: 'GER A1–B2 • S. Saidov + telc KI',
+      hubSub: 'S. Saidov Lehrbuch, interaktive KI-Tafel, Grammatiktabellen & echtes telc-Sprachtraining.',
+      voiceBadge: 'ECHTZEIT-KI • TELC A1–B2',
+      voiceSub: 'Trainiere freie Aussprache und Grammatik im Live-Gespräch mit Katja & Conrad.',
       savedHeader: 'Gespeicherte Wörter zum Wiederholen',
       noSaved: 'Noch keine Wörter gespeichert. Tippe bei Vokabeln auf ★.',
-      liveVoiceTitle: 'Live Deutsch-Gespräch mit KI (telc A1–B2)',
+      liveVoiceTitle: 'Live Deutsch-Gespräch mit KI',
       freeChat: 'Freies Gespräch',
       lessonsWord: 'Lektionen',
       openTopics: 'Themen öffnen',
@@ -225,74 +237,106 @@ function deUi() {
   const ui = deUi();
 
   container.innerHTML = `
-    <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
-      <button class="deutsch-pro-tab" onclick="toggleSavedWordsModal()" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;display:inline-flex;align-items:center;gap:6px;">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L3 9.4l6.2-.9L12 2.8z"/></svg>
-        ${ui.savedWords} (${savedWords.length})
-      </button>
-    </div>
-
-    <div class="deutsch-pro-hub-head" style="padding:14px 18px;" data-hub="deutsch">
-      <h1 class="deutsch-pro-hub-title" style="margin:0;">Deutsch AI Lehrer</h1>
-      <div style="min-width:190px;">
-        <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;margin-bottom:4px;">
-          <span>${ui.result}</span>
-          <span style="color:#0284c7;">${totalDoneAll} / ${totalTopicsAll} (${overallPct}%)</span>
-        </div>
-        <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
-          <div style="width:${overallPct}%;height:100%;background:linear-gradient(90deg,#0284c7,#10b981);"></div>
-        </div>
+    <div class="deutsch-hub-wrap" data-hub="deutsch" style="animation:fadeIn .25s ease;">
+      <div class="hub-top-bar">
+        <button class="daxshat-back-btn" onclick="backToCourses()">${ui.backCourses}</button>
+        <button class="deutsch-pro-tab hub-saved-btn" onclick="toggleSavedWordsModal()">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L3 9.4l6.2-.9L12 2.8z"/></svg>
+          <span>${ui.savedWords} (${savedWords.length})</span>
+        </button>
       </div>
-    </div>
 
-    <div id="deutschSavedWordsBox" style="display:none;background:#ffffff;border:1.5px solid #fcd34d;border-radius:14px;padding:14px 16px;margin-bottom:16px;color:#0f172a;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="color:#b45309;">${ui.savedHeader}</strong>
-        <button onclick="document.getElementById('deutschSavedWordsBox').style.display='none'" style="background:none;border:none;font-weight:800;cursor:pointer;">✕</button>
-      </div>
-      <div id="deutschSavedWordsList"></div>
-    </div>
-
-    <div class="telc-hub-hero" style="padding:14px 18px;">
-      <h2 style="margin:0;font-size:1.05rem;font-weight:950;color:var(--de-text);">${ui.liveVoiceTitle}</h2>
-      <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
-        <button onclick="openDeutschTelcStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1</button>
-        <button onclick="openDeutschTelcStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2</button>
-        <button onclick="openDeutschTelcStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1</button>
-        <button onclick="openDeutschTelcStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B2</button>
-        <button onclick="openDeutschTelcStudio('A2','free')" class="deutsch-pro-tab" style="display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}</button>
-      </div>
-    </div>
-
-    <div class="deutsch-pro-lvl-grid">
-      ${levels.map((lvl) => {
-        const lData = DEUTSCH_LEVELS[lvl];
-        const stat = levelStats[lvl];
-        const iconSvg = DEUTSCH_LEVEL_ICONS[lvl] || lData.icon;
-        return `
-          <div class="deutsch-pro-lvl-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:40px;height:40px;border-radius:11px;background:${lData.color}22;color:${lData.color};display:flex;align-items:center;justify-content:center;border:1px solid ${lData.color}44;flex-shrink:0;">
-                ${iconSvg}
-              </div>
-              <h3 style="margin:0;font-size:1rem;font-weight:900;color:var(--de-text);">${escDe(lData.title)}</h3>
-            </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:5px;color:var(--de-muted);">
-                <span>${stat.done} / ${stat.total} ${ui.lessonsWord}</span>
-                <span style="color:${lData.color};font-weight:900;">${stat.pct}%</span>
-              </div>
-              <div style="height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:10px;">
-                <div style="width:${stat.pct}%;height:100%;background:${lData.color};"></div>
-              </div>
-              <button style="width:100%;padding:9px;border:none;border-radius:10px;background:${lData.color};color:#fff;font-weight:800;font-size:0.84rem;cursor:pointer;" onclick="event.stopPropagation();renderDeutschTopics('${lvl}')">
-                ${ui.openTopics} (${stat.total}) →
-              </button>
-            </div>
+      <div class="deutsch-pro-hub-head hub-head-de">
+        <div class="hub-accent-ribbon hub-ribbon-de"></div>
+        <div class="hub-head-left">
+          <div class="hub-head-title-row">
+            <span class="hub-lang-emblem hub-emblem-de">DE</span>
+            <h1 class="deutsch-pro-hub-title">Deutsch AI Lehrer</h1>
+            <span class="deutsch-hub-pill">${ui.hubBadge}</span>
           </div>
-        `;
-      }).join('')}
+          <p class="deutsch-hub-subtitle">${ui.hubSub}</p>
+        </div>
+        <div class="deutsch-hub-progress-box hub-progress-card">
+          <div class="hub-progress-top">
+            <span>${ui.result}</span>
+            <strong class="hub-progress-pct">${totalDoneAll} / ${totalTopicsAll} (${overallPct}%)</strong>
+          </div>
+          <div class="deutsch-hub-track">
+            <div class="hub-progress-fill" style="width:${overallPct}%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="deutschSavedWordsBox" class="hub-saved-drawer" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#f59e0b;">${ui.savedHeader}</strong>
+          <button onclick="document.getElementById('deutschSavedWordsBox').style.display='none'" style="background:none;border:none;color:var(--de-muted);font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div id="deutschSavedWordsList"></div>
+      </div>
+
+      <div class="telc-hub-hero hub-voice-banner">
+        <div class="hub-voice-copy">
+          <div class="hub-voice-badges">
+            <span class="deutsch-badge-blue">${ui.voiceBadge}</span>
+            <span class="deutsch-badge-green">Katja & Conrad</span>
+          </div>
+          <h2 class="hub-voice-title">${ui.liveVoiceTitle}</h2>
+          <p class="deutsch-hub-subtitle">${ui.voiceSub}</p>
+        </div>
+        <div class="hub-voice-actions">
+          <button onclick="openDeutschTelcStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1
+          </button>
+          <button onclick="openDeutschTelcStudio('A2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#10b981;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2
+          </button>
+          <button onclick="openDeutschTelcStudio('B1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#8b5cf6;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1
+          </button>
+          <button onclick="openDeutschTelcStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B2
+          </button>
+          <button onclick="openDeutschTelcStudio('A2','free')" class="telc-free-pill">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}
+          </button>
+        </div>
+      </div>
+
+      <div class="deutsch-pro-lvl-grid">
+        ${levels.map((lvl) => {
+          const lData = DEUTSCH_LEVELS[lvl];
+          const stat = levelStats[lvl];
+          const iconSvg = DEUTSCH_LEVEL_ICONS[lvl] || lData.icon;
+          const badgeTxt = lData.badge || lvl;
+          const descTxt = lData.desc || '';
+          return `
+            <div class="deutsch-pro-lvl-card hub-level-card" style="--lvl-color:${lData.color}" onclick="renderDeutschTopics('${lvl}')">
+              <div class="hub-card-top">
+                <div class="hub-card-icon-wrap">${iconSvg}</div>
+                <span class="hub-card-badge">${escDe(badgeTxt)}</span>
+              </div>
+              <div class="hub-card-body">
+                <h3 class="hub-card-title">${escDe(lData.title)}</h3>
+                <p class="hub-card-desc">${escDe(descTxt)}</p>
+              </div>
+              <div class="hub-card-foot">
+                <div class="hub-card-meta">
+                  <span>${stat.done} / ${stat.total} ${ui.lessonsWord}</span>
+                  <strong class="hub-card-pct">${stat.pct}%</strong>
+                </div>
+                <div class="deutsch-hub-track hub-card-track">
+                  <div class="hub-card-fill" style="width:${stat.pct}%;"></div>
+                </div>
+                <button class="hub-card-cta" onclick="event.stopPropagation();renderDeutschTopics('${lvl}')">
+                  <span>${ui.openTopics} (${stat.total})</span>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
     </div>
   `;
 }
@@ -358,44 +402,44 @@ function renderDeutschTopics(level) {
   const doneCnt = topics.filter((t) => dp[`${curDeutschLevel}_${t.id}`] && dp[`${curDeutschLevel}_${t.id}`].passed).length;
 
   det.innerHTML = `
-    <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div class="hub-top-bar">
       <button class="daxshat-back-btn" onclick="renderDeutschHub(document.getElementById('courseDetail'))">${ui.backLevels}</button>
-      <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" style="padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;box-shadow:0 4px 12px rgba(2,132,199,0.22);">
-        🎙️ ${curDeutschLevel} ${ui.liveTopicBtn}
+      <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" class="telc-free-pill">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg>
+        <span>${curDeutschLevel} ${ui.liveTopicBtn}</span>
       </button>
     </div>
 
-    <div class="deutsch-pro-hub-head" style="padding:14px 18px;">
+    <div class="deutsch-pro-hub-head hub-head-de" style="padding:16px 20px;">
+      <div class="hub-accent-ribbon hub-ribbon-de"></div>
       <div>
-        <h2 style="margin:0 0 3px;font-size:1.2rem;font-weight:900;color:#0f172a;">${escDe(lData.title)}</h2>
-        <div style="font-size:0.82rem;color:#475569;font-weight:600;">${topics.length} ${ui.topicsDone} <strong style="color:${lData.color};">${doneCnt}</strong></div>
+        <h2 style="margin:0 0 4px;font-size:1.2rem;font-weight:900;color:var(--de-text);">${escDe(lData.title)}</h2>
+        <div style="font-size:0.82rem;color:var(--de-muted);font-weight:600;">${topics.length} ${ui.topicsDone} <strong style="color:${lData.color};">${doneCnt}</strong></div>
       </div>
-      <input type="text" id="deutschTopicSearch" placeholder="${ui.searchTopic}"
-             oninput="filterDeutschTopics(this.value)"
-             style="min-width:220px;flex:1;max-width:320px;padding:9px 13px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:0.84rem;outline:none;" />
+      <input type="text" id="deutschTopicSearch" class="hub-topic-search" placeholder="${ui.searchTopic}"
+             oninput="filterDeutschTopics(this.value)" />
     </div>
 
-    <div id="deutschTopicListWrap" style="display:grid;grid-template-columns:1fr;gap:9px;">
+    <div id="deutschTopicListWrap" style="display:grid;grid-template-columns:1fr;gap:10px;">
       ${topics.map((t) => {
         const isDone = dp[`${curDeutschLevel}_${t.id}`] && dp[`${curDeutschLevel}_${t.id}`].passed;
         const secLabel = (t.saidovRef && t.saidovRef.section) ? t.saidovRef.section.split('.')[0] : `§${t.id}`;
         return `
-          <div class="deutsch-topic-row" data-title="${escDe((t.title + ' ' + t.titleUz).toLowerCase())}"
-               onclick="openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)"
-               style="background:#ffffff;border:1.5px solid ${isDone ? '#10b981' : '#cbd5e1'};border-radius:13px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;color:#0f172a;box-shadow:0 3px 10px rgba(15,23,42,0.04);">
+          <div class="deutsch-topic-row hub-topic-row ${isDone ? 'is-done' : ''}" data-title="${escDe((t.title + ' ' + t.titleUz).toLowerCase())}"
+               onclick="openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">
             <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
-              <span style="min-width:38px;height:34px;border-radius:9px;background:${t.color}18;color:${t.color};font-weight:900;font-size:0.82rem;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;">${escDe(secLabel)}</span>
+              <span style="min-width:40px;height:36px;border-radius:10px;background:${t.color}20;border:1px solid ${t.color}38;color:${t.color};font-weight:900;font-size:0.82rem;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;">${escDe(secLabel)}</span>
               <div style="min-width:0;">
-                <div style="font-weight:900;font-size:0.94rem;color:#0f172a;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div style="font-weight:900;font-size:0.95rem;color:var(--de-text);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span>${t.id}. ${escDe(t.title)}</span>
-                  ${isDone ? `<span style="font-size:0.7rem;background:#dcfce7;color:#047857;padding:2px 7px;border-radius:999px;font-weight:800;">${ui.donePill}</span>` : ''}
+                  ${isDone ? `<span class="hub-done-pill">${ui.donePill}</span>` : ''}
                 </div>
-                <div style="font-size:0.8rem;color:#475569;margin-top:2px;">${escDe(t.titleUz)}</div>
+                <div style="font-size:0.8rem;color:var(--de-muted);margin-top:2px;">${escDe(t.titleUz)}</div>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-              <span style="font-size:0.74rem;font-weight:800;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:8px;">+${t.xp} XP</span>
-              <button style="padding:7px 12px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">${ui.openBtn}</button>
+              <span class="hub-xp-pill">+${t.xp} XP</span>
+              <button style="padding:7px 13px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">${ui.openBtn}</button>
             </div>
           </div>
         `;

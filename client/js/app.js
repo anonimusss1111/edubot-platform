@@ -6226,15 +6226,23 @@ function playCourseSound() {
 function showCourseNotif(cid) {
   const c = COURSES.find(x => x.id === cid);
   if (!c) return;
-  const t = document.createElement('div');
-  t.style.cssText = 'position:fixed;top:75px;right:20px;background:rgba(10,10,25,.98);border:2px solid rgba(0,255,136,.4);border-radius:18px;padding:14px 20px;display:flex;align-items:center;gap:12px;z-index:999;animation:fadeIn .3s ease;box-shadow:0 8px 30px rgba(0,255,136,.25);max-width:320px';
-  t.innerHTML = `<img src="${c.img}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0">
-    <div>
-      <div style="color:#00ff88;font-weight:700;font-size:.88rem">📖 Kurs ochildi</div>
-      <div style="color:#fff;font-size:.82rem;margin-top:2px">${c.title}</div>
+  const g1 = c.accent || '#6366f1';
+  const g2 = c.accent2 || '#0284c7';
+  const codeBadge = (c.langKey === 'de' || c.id === 7) ? 'DE' : ((c.langKey === 'en' || c.id === 8) ? 'EN' : 'AI');
+  const titleLabel = c.titleKey ? t(c.titleKey) : c.title;
+  const tEl = document.createElement('div');
+  tEl.className = 'course-opened-toast';
+  tEl.style.cssText = 'position:fixed;top:74px;right:18px;background:rgba(15,23,42,.95);backdrop-filter:blur(16px);border:1.5px solid rgba(16,185,129,.42);border-radius:16px;padding:11px 16px;display:flex;align-items:center;gap:12px;z-index:999;animation:fadeIn .25s ease;box-shadow:0 12px 32px rgba(2,6,23,.48);max-width:300px';
+  tEl.innerHTML = `<div style="width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,${g1},${g2});display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:.86rem;letter-spacing:.04em;flex-shrink:0;box-shadow:0 4px 12px rgba(2,132,199,.3);">${codeBadge}</div>
+    <div style="min-width:0;">
+      <div style="color:#34d399;font-weight:800;font-size:.82rem;display:flex;align-items:center;gap:5px;">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Kurs ochildi</span>
+      </div>
+      <div style="color:#f8fafc;font-size:.84rem;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(titleLabel)}</div>
     </div>`;
-  document.body.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .5s'; setTimeout(() => t.remove(), 500); }, 3000);
+  document.body.appendChild(tEl);
+  setTimeout(() => { tEl.style.opacity = '0'; tEl.style.transition = 'opacity .4s'; setTimeout(() => tEl.remove(), 420); }, 2400);
 }
 
 // Level up sound

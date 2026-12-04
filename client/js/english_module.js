@@ -299,12 +299,22 @@ function renderEnglishHub(container) {
           <div style="font-weight:900;font-size:1.05rem;">${ui.voiceTitle}</div>
           <div class="deutsch-hub-subtitle" style="margin-top:2px;">${ui.voiceDesc}</div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:7px;">
-          <button onclick="openEnglishVoiceStudio('A1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">A1 Easy Chat</button>
-          <button onclick="openEnglishVoiceStudio('A2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">A2 Everyday</button>
-          <button onclick="openEnglishVoiceStudio('B1','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">B1 Fluency</button>
-          <button onclick="openEnglishVoiceStudio('B2','teil1')" style="padding:8px 13px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;">${ui.ieltsBtn}</button>
-          <button class="deutsch-free-btn" onclick="openEnglishVoiceStudio('B1','teil2')">${ui.freeChat}</button>
+        <div class="hub-voice-actions">
+          <button onclick="openEnglishVoiceStudio('A1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#0284c7;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A1 Easy Chat
+          </button>
+          <button onclick="openEnglishVoiceStudio('A2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#10b981;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> A2 Everyday
+          </button>
+          <button onclick="openEnglishVoiceStudio('B1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#8b5cf6;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> B1 Fluency
+          </button>
+          <button onclick="openEnglishVoiceStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg> ${ui.ieltsBtn}
+          </button>
+          <button class="telc-free-pill" onclick="openEnglishVoiceStudio('B1','teil2')">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${ui.freeChat}
+          </button>
         </div>
       </div>
 
