@@ -1614,48 +1614,13 @@ const mathWorker = createJsonLineWorker(path.join(__dirname, '../services/math_v
 const ttsWorkerClient = createJsonLineWorker(path.join(__dirname, '../services/tts.py'), 'Python TTS Worker', 15000);
 
 async function callMathWorker(payload, vercelCtx = null) {
-  if (process.env.VERCEL) {
-    const reqObj = vercelCtx && vercelCtx.req;
-    const rawHost = (reqObj && (reqObj.headers['x-forwarded-host'] || reqObj.headers.host)) || process.env.VERCEL_URL || '';
-    const hostname = String(rawHost).split(',')[0].trim();
-    if (!hostname) return payload.action === 'analyze' ? { matched: false } : { ok: false };
-    return new Promise((resolve) => {
-      const body = JSON.stringify(payload);
-      const headers = {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(body)
-      };
-      if (reqObj && reqObj.headers && reqObj.headers.cookie) {
-        headers.Cookie = reqObj.headers.cookie;
-      }
-      const r = https.request({
-        hostname,
-        path: '/api/ai/math',
-        method: 'POST',
-        agent: keepAliveAgent,
-        headers
-      }, (resp) => {
-        let data = '';
-        resp.on('data', c => data += c);
-        resp.on('end', () => {
-          try {
-            const parsed = JSON.parse(data);
-            if (!parsed || !parsed.ok) return resolve(payload.action === 'analyze' ? { matched: false } : { ok: false });
-            resolve(payload.action === 'analyze' ? (parsed.result || { matched: false }) : parsed);
-          } catch (_) {
-            resolve(payload.action === 'analyze' ? { matched: false } : { ok: false });
-          }
-        });
-      });
-      r.setTimeout(3500, () => r.destroy());
-      r.on('error', () => resolve(payload.action === 'analyze' ? { matched: false } : { ok: false }));
-      r.write(body);
-      r.end();
-    });
+  // Public Python /api/ai/math olib tashlandi (auth bypass). Local/worker yoki soft-fail.
+  try {
+    const resp = await mathWorker.call(payload, 4000);
+    return payload.action === 'analyze' ? (resp.result || { matched: false }) : resp;
+  } catch (_) {
+    return payload.action === 'analyze' ? { matched: false } : { ok: false };
   }
-
-  const resp = await mathWorker.call(payload, 4000);
-  return payload.action === 'analyze' ? (resp.result || { matched: false }) : resp;
 }
 
 async function callTTSWorker(text, voice, rate = '+0%', pitch = '+0Hz') {

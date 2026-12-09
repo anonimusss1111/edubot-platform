@@ -25,13 +25,23 @@ app.use(cors({
   origin: (origin, cb) => {
     // No origin (curl/mobile/server-side) - allow
     if (!origin) return cb(null, true);
-    // Vercel preview/production/temporary URLs - always allow
-    if (
-      origin.includes('.vercel.app') ||
-      origin.includes('.tmp.now') ||
-      origin.includes('localhost') ||
-      allowedOrigins.includes(origin)
-    ) {
+    let host = '';
+    try { host = new URL(origin).hostname; } catch (_) {
+      return cb(new Error('CORS: ruxsat berilmagan manba: ' + origin));
+    }
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const isAllowed = allowedOrigins.includes(origin);
+    const isCursorHost =
+      host.endsWith('.cursor.app') ||
+      host.endsWith('.cursor.com') ||
+      host === 'cursor.app' ||
+      host === 'cursor.com';
+    // Faqat aniq ruxsat etilgan preview domenlar (wildcard *.vercel.app emas)
+    const isTrustedPreview =
+      host.endsWith('.tmp.now') ||
+      /^[a-z0-9-]+-edubot(-[a-z0-9]+)?\.vercel\.app$/i.test(host) ||
+      host === 'edubot-uz.vercel.app';
+    if (isLocal || isAllowed || isCursorHost || isTrustedPreview) {
       return cb(null, true);
     }
     cb(new Error('CORS: ruxsat berilmagan manba: ' + origin));

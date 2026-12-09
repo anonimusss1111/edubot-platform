@@ -1,20 +1,7 @@
 {
   "version": 2,
   "framework": null,
-  "functions": {
-    "api/*.py": {
-      "includeFiles": "server/services/**"
-    }
-  },
   "rewrites": [
-    {
-      "source": "/api/ai/tts",
-      "destination": "/api/py_tts"
-    },
-    {
-      "source": "/api/ai/math",
-      "destination": "/api/py_math"
-    },
     {
       "source": "/api/(.*)",
       "destination": "/api/index.js"
