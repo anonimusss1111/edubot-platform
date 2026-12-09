@@ -3817,7 +3817,7 @@ function filterFallbackAdminUsers() {
   const users = fallbackAdminUsers.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(query));
   const list = document.getElementById('fallbackAdminUserList');
   if (!list) return;
-  list.innerHTML = users.length ? users.map(user => `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)"><strong style="color:#fff">${user.name}</strong><div style="font-size:.75rem;color:#666">${user.email} · ${user.xp || 0} Ball</div></div>`).join('') : 'Foydalanuvchi topilmadi.';
+  list.innerHTML = users.length ? users.map(user => `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)"><strong style="color:#fff">${esc(user.name || '')}</strong><div style="font-size:.75rem;color:#666">${esc(user.email || '')} · ${Number(user.xp) || 0} Ball</div></div>`).join('') : 'Foydalanuvchi topilmadi.';
 }
 
 function adminFallbackLogin(event) {
@@ -3860,10 +3860,10 @@ async function sendMsg() {
   try {
     const r = await fetch(`${API}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ message: txt, history: chatHistory.slice(-11, -1), targetLang, level, exam }) });
     const d = await r.json(); document.getElementById(tid)?.remove();
-    if (!r.ok) { msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ ${d.message || 'Xato'}</div></div>`; }
+    if (!r.ok) { msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ ${esc(d.message || 'Xato')}</div></div>`; }
     else {
       chatHistory.push({ role: 'assistant', content: d.reply });
-      const safeTopic = String(txt).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      const safeTopic = esc(txt).replace(/'/g, '&#39;');
       msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble">${cleanAIText(d.reply)}<div style="margin-top:10px"><button class="ai-draw-board-btn" onclick="openWhiteboardWithTopic('${safeTopic}')"><span>🎨 Ushbu mavzuni doskada ko'rish</span></button></div></div></div>`;
     }
   } catch (e) { document.getElementById(tid)?.remove(); msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ Server bilan ulanib bolmadi</div></div>`; }
@@ -3874,6 +3874,7 @@ function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 function cleanAIText(text) {
   if (!text) return '';
+  // Avval HTML escape, keyin faqat xavfsiz matn formatlash
   const cleaned = String(text)
     .replace(/```[\s\S]*?```/g, match => match.replace(/```(?:text|markdown)?/gi, '').replace(/```/g, '').trim())
     .replace(/^\s*#{1,6}\s*/gm, '')
@@ -3883,7 +3884,9 @@ function cleanAIText(text) {
     .replace(/_([^_]+)_/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*/g, '')
-    .replace(/^\s*[-*+]\s+/gm, '• ');
+    .replace(/^\s*[-*+]\s+/gm, '• ')
+    .replace(/javascript:/gi, '')
+    .replace(/on\w+\s*=/gi, '');
   return esc(cleaned);
 }
 
@@ -3917,7 +3920,7 @@ async function generateAIQuiz() {
 
   const btn = document.getElementById('aiqGenBtn');
   btn.disabled = true; btn.textContent = '🤖 Yaratilmoqda...';
-  document.getElementById('aiqResult').innerHTML = `<div style="text-align:center;padding:40px;color:#00ff88"><div style="font-size:2.5rem;margin-bottom:10px">🤖</div><div>AI "${topic}" uchun test yaratmoqda...</div></div>`;
+  document.getElementById('aiqResult').innerHTML = `<div style="text-align:center;padding:40px;color:#00ff88"><div style="font-size:2.5rem;margin-bottom:10px">🤖</div><div>AI "${esc(topic)}" uchun test yaratmoqda...</div></div>`;
 
   try {
     const r = await fetch(`${API}/ai/generate-quiz`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ topic, difficulty: diff, count, targetLang, level }) });
@@ -3926,7 +3929,7 @@ async function generateAIQuiz() {
     aiqQuestions = d.questions; aiqCurrent = 0; aiqScore = 0;
     renderAIQuiz();
   } catch (e) {
-    document.getElementById('aiqResult').innerHTML = `<div style="padding:20px;color:#ff6666;background:rgba(255,0,0,.1);border-radius:15px">❌ ${e.message}</div>`;
+    document.getElementById('aiqResult').innerHTML = `<div style="padding:20px;color:#ff6666;background:rgba(255,0,0,.1);border-radius:15px">❌ ${esc(e.message || 'Xato')}</div>`;
   } finally { btn.disabled = false; btn.textContent = '🚀 Quiz Yaratish'; }
 }
 
@@ -4007,7 +4010,7 @@ async function explainTopic() {
     const d = await r.json();
     if (!r.ok) throw new Error(d.message);
     panel.innerHTML = cleanAIText(d.reply || d.explanation || 'AI javob qaytarmadi.');
-  } catch (e) { panel.innerHTML = `<span style="color:#ff6666">❌ ${e.message}</span>`; }
+  } catch (e) { panel.innerHTML = `<span style="color:#ff6666">❌ ${esc(e.message || 'Xato')}</span>`; }
 }
 
 // ===== GOALS =====

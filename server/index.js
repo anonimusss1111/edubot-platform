@@ -13,7 +13,23 @@ app.set('trust proxy', 1);
 
 mongoose.set('bufferCommands', false);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      "default-src": ["'self'"],
+      "script-src": ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://unpkg.com"],
+      "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
+      "img-src": ["'self'", "data:", "blob:", "https:"],
+      "connect-src": ["'self'", "https:", "wss:"],
+      "media-src": ["'self'", "blob:", "data:", "https:"],
+      "frame-src": ["'self'", "https://www.youtube.com", "https://youtube.com"],
+      "object-src": ["'none'"],
+      "base-uri": ["'self'"]
+    }
+  }
+}));
 
 // CORS - Vercel domenlarini avtomatik qabul qiladi
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
@@ -124,17 +140,9 @@ app.use('/api/mistakes', require('./routes/mistakes'));
 app.use('/api/battle',   require('./routes/battle'));
 app.use('/api/quests',   require('./routes/quests'));
 
-// Health check
+// Health check — minimal (recon ma'lumot bermaydi)
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'OK',
-    message: '🚀 EduBot server ishlayapti!',
-    time: new Date().toLocaleString(),
-    uptime: Math.floor(process.uptime()),
-    mongodb: mongoose.connection.readyState === 1 ? '✅ Ulangan' : '⚡ Fallback rejim',
-    nodeVersion: process.version,
-    env: process.env.NODE_ENV || 'development'
-  });
+  res.json({ status: 'OK' });
 });
 
 // SPA fallback - barcha boshqa so'rovlar uchun

@@ -37,17 +37,24 @@ router.post('/', auth, async (req, res) => {
 
 router.put('/:id', auth, async (req, res) => {
   try {
+    const patch = {};
+    if (typeof req.body.title === 'string') patch.title = req.body.title.slice(0, 200);
+    if (typeof req.body.content === 'string') patch.content = req.body.content.slice(0, 20000);
+    if (typeof req.body.subject === 'string') patch.subject = req.body.subject.slice(0, 80);
+    if (Array.isArray(req.body.tags)) patch.tags = req.body.tags.slice(0, 20).map(t => String(t).slice(0, 40));
+    patch.updatedAt = new Date();
+
     if (mongoose.connection.readyState === 1 && req.user._id && String(req.user._id).length === 24) {
       try {
         const note = await Note.findOneAndUpdate(
           { _id: req.params.id, user: req.user._id },
-          { ...req.body, updatedAt: new Date() },
+          { $set: patch },
           { new: true }
         );
         if (note) return res.json({ note });
       } catch (e) {}
     }
-    const note = fallbackStore.updateNote(req.params.id, req.user._id || req.user.id, req.body);
+    const note = fallbackStore.updateNote(req.params.id, req.user._id || req.user.id, patch);
     if (!note) return res.status(404).json({ message: 'Eslatma topilmadi' });
     res.json({ note });
   } catch (err) { res.status(500).json({ message: err.message }); }

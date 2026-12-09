@@ -81,24 +81,12 @@ module.exports = async (req, res, next) => {
       }
     }
 
-    // Fallback store — token ichidagi role'ga ishonilmaydi (admin escalate blok)
+    // Faqat haqiqiy saqlangan hisob — ghost JWT rad etiladi
     const stored = findUserById(decoded.id);
-    if (stored) {
-      req.user = stored;
-      return next();
+    if (!stored) {
+      return res.status(401).json({ message: 'Hisob topilmadi. Qayta kiring.' });
     }
-
-    req.user = {
-      _id: decoded.id,
-      id: decoded.id,
-      name: decoded.name || "O'quvchi",
-      email: decoded.email || '',
-      role: 'student',
-      xp: 0,
-      streak: 0,
-      subscription: { plan: 'FREE' },
-      xpHistory: []
-    };
+    req.user = stored;
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

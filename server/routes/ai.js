@@ -43,25 +43,56 @@ function getDateKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-async function consumeAIUsage(userId, kind) {
+// Mongo bo'lmasa ham per-user kunlik limit (xotirada)
+const memoryAIUsage = new Map();
+
+function bumpMemoryUsage(userId, kind) {
+  const dateKey = getDateKey();
+  const key = String(userId || 'anon');
+  let row = memoryAIUsage.get(key);
+  if (!row || row.dateKey !== dateKey) {
+    row = { dateKey, chatCount: 0, quizCount: 0, ttsCount: 0, sttCount: 0, tokenCount: 0 };
+  }
+  const field =
+    kind === 'quiz' ? 'quizCount' :
+    kind === 'tts' ? 'ttsCount' :
+    kind === 'stt' ? 'sttCount' :
+    kind === 'token' ? 'tokenCount' :
+    'chatCount';
+  const limits = { chatCount: 40, quizCount: 10, ttsCount: 40, sttCount: 30, tokenCount: 10 };
+  if (row[field] >= limits[field]) {
+    throw new Error(`Kunlik AI limiti tugadi (${field}: ${limits[field]}). Keyinroq urinib ko'ring.`);
+  }
+  row[field] += 1;
+  memoryAIUsage.set(key, row);
+}
+
+async function consumeAIUsage(userId, kind = 'chat') {
+  const uid = userId || 'anon';
+  const usageKind = ['quiz', 'tts', 'stt', 'token', 'chat'].includes(kind) ? kind : 'chat';
+  // Har doim memory limit — DB yo'q bo'lsa ham
+  bumpMemoryUsage(uid, usageKind);
+
   if (require('mongoose').connection.readyState !== 1) return;
   try {
-    const user = await require('../models/User').findById(userId);
+    const user = await require('../models/User').findById(uid);
     if (!user) return;
     const activePlan = user.subscription?.expiresAt && user.subscription.expiresAt > new Date() ? user.subscription.plan : 'FREE';
     const dateKey = getDateKey();
     if (user.aiUsage?.dateKey !== dateKey) {
       user.aiUsage = { dateKey, chatCount: 0, quizCount: 0 };
     }
-    const field = kind === 'quiz' ? 'quizCount' : 'chatCount';
-    const limit = kind === 'quiz' ? 20 : 100;
-    if (activePlan === 'FREE' && user.aiUsage[field] >= limit) {
-      throw new Error(`Bepul reja limiti tugadi: kuniga ${limit} ta ${kind === 'quiz' ? 'AI Quiz' : 'AI Chat'}.`);
+    const field = usageKind === 'quiz' ? 'quizCount' : 'chatCount';
+    const limit = usageKind === 'quiz' ? 20 : 100;
+    if (activePlan === 'FREE' && (usageKind === 'quiz' || usageKind === 'chat') && user.aiUsage[field] >= limit) {
+      throw new Error(`Bepul reja limiti tugadi: kuniga ${limit} ta ${usageKind === 'quiz' ? 'AI Quiz' : 'AI Chat'}.`);
     }
-    user.aiUsage[field] += 1;
-    await user.save({ validateBeforeSave: false });
+    if (usageKind === 'quiz' || usageKind === 'chat') {
+      user.aiUsage[field] += 1;
+      await user.save({ validateBeforeSave: false });
+    }
   } catch (e) {
-    if (e.message && e.message.includes('Bepul reja limiti')) throw e;
+    if (e.message && (e.message.includes('Bepul reja limiti') || e.message.includes('Kunlik AI limiti'))) throw e;
   }
 }
 
@@ -275,6 +306,7 @@ QOIDALAR:
 // ===== REAL INTERACTIVE GERMAN VOICE CHAT & TELC (A1–B2) SPRECHEN EXAMINER =====
 router.post('/deutsch-sprechen', auth, async (req, res) => {
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'chat');
     const {
       targetLang = 'de',
       uiLang = 'uz',
@@ -763,6 +795,7 @@ async function transcribeAudioBuffer(audioBuf, contentType, sttLang = 'auto', li
 
 router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), auth, async (req, res) => {
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'stt');
     const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
     if (!audioBuf || audioBuf.length < 400) {
       return res.json({ success: true, text: '' });
@@ -787,6 +820,7 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
 // ===== GEMINI LIVE REAL-TIME SPEECH-TO-SPEECH EPHEMERAL TOKEN (DEUTSCH + ENGLISH) =====
 router.post('/gemini-live-token', auth, async (req, res) => {
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'token');
     const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) {
       return res.json({ available: false, reason: 'GEMINI_API_KEY sozlanmagan' });
@@ -1231,6 +1265,7 @@ async function buildVerifiedWhiteboardResponse(groqMessages, topic, expectedCorr
 
 router.post('/whiteboard', auth, async (req, res) => {
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'chat');
     const { topic } = req.body;
     if (!topic || !topic.trim()) return res.status(400).json({ message: 'Mavzu yoki savol kiritilmadi' });
     const cleanTopic = topic.trim();
@@ -1724,11 +1759,15 @@ router.get('/tts', auth, async (req, res) => {
   if (!text) return res.status(400).send('Matn kiritilmadi');
 
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'tts');
     const audioBuf = await generateTTSBuffer(text, voice, rate, pitch);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.send(audioBuf);
   } catch (err) {
+    if (err.message && err.message.includes('limiti')) {
+      return res.status(429).json({ error: err.message });
+    }
     const isNetworkErr = /getaddrinfo|Cannot connect|ETIMEDOUT|ENOTFOUND/i.test(err.message);
     if (isNetworkErr) {
       console.warn('[TTS Route Notice] Ovoz vaqtincha yuklanmadi (Internet/DNS uzilishi):', err.message);
@@ -1747,11 +1786,15 @@ router.post('/tts', auth, async (req, res) => {
   if (!text) return res.status(400).json({ message: 'Matn kiritilmadi' });
 
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'tts');
     const audioBuf = await generateTTSBuffer(text, voice, rate, pitch);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.send(audioBuf);
   } catch (err) {
+    if (err.message && err.message.includes('limiti')) {
+      return res.status(429).json({ message: err.message });
+    }
     res.status(500).json({ message: err.message });
   }
 });
@@ -1848,6 +1891,7 @@ router.post('/voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, as
 // ===== NEMISCHA OVZLI SUHBAT: DEUTSCH STT -> TO'GIRILAISH -> AI JAVOB -> DEUTSCH TTS =====
 router.post('/deutsch-voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, async (req, res) => {
   try {
+    await consumeAIUsage(req.user._id || req.user.id, 'chat');
     const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
     if (!audioBuf || audioBuf.length < 400) {
       return res.status(400).json({ message: 'Audio yuborilmadi yoki juda qisqa.' });
