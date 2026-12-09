@@ -25,9 +25,10 @@ app.use(cors({
   origin: (origin, cb) => {
     // No origin (curl/mobile/server-side) - allow
     if (!origin) return cb(null, true);
-    // Vercel preview/production URLs - always allow
+    // Vercel preview/production/temporary URLs - always allow
     if (
       origin.includes('.vercel.app') ||
+      origin.includes('.tmp.now') ||
       origin.includes('localhost') ||
       allowedOrigins.includes(origin)
     ) {
