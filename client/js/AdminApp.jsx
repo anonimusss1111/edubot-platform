@@ -22,7 +22,6 @@ const SUBJECTS = [
 // --- MAIN ADMIN APP ---
 const AdminApp = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
-    const [passwordInput, setPasswordInput] = useState('');
     const [stats, setStats] = useState(null);
     const [health, setHealth] = useState(null);
     const [users, setUsers] = useState([]);
@@ -32,8 +31,14 @@ const AdminApp = () => {
     const [qData, setQData] = useState({ q: '', opts: ['', '', ''], correct: 0 });
 
     useEffect(() => {
-        const auth = localStorage.getItem('edubot_admin_auth');
-        if (auth === 'true') setIsAuthenticated(true);
+        // Faqat serverdagi admin role — client parol/localStorage bypass yo'q
+        let user = null;
+        try {
+            user = JSON.parse(localStorage.getItem('edubot_user') || 'null');
+        } catch (e) {}
+        const role = (user && user.role) || (window.currentUser && window.currentUser.role) || '';
+        setIsAuthenticated(role === 'admin');
+        localStorage.removeItem('edubot_admin_auth');
     }, []);
 
     useEffect(() => {
@@ -41,9 +46,16 @@ const AdminApp = () => {
             const token = window.getAuthToken ? window.getAuthToken() : sessionStorage.getItem('edubot_token');
             const fetchData = async () => {
                 try {
-                    const s = await fetch(`${API}/admin/stats`, { headers: { Authorization: `Bearer ${token}` }}).then(r => r.json());
-                    const h = await fetch(`${API}/admin/health`, { headers: { Authorization: `Bearer ${token}` }}).then(r => r.json());
-                    const u = await fetch(`${API}/admin/users`, { headers: { Authorization: `Bearer ${token}` }}).then(r => r.json());
+                    const sRes = await fetch(`${API}/admin/stats`, { headers: { Authorization: `Bearer ${token}` }});
+                    const hRes = await fetch(`${API}/admin/health`, { headers: { Authorization: `Bearer ${token}` }});
+                    const uRes = await fetch(`${API}/admin/users`, { headers: { Authorization: `Bearer ${token}` }});
+                    if (sRes.status === 401 || sRes.status === 403) {
+                        setIsAuthenticated(false);
+                        return;
+                    }
+                    const s = await sRes.json();
+                    const h = await hRes.json();
+                    const u = await uRes.json();
                     setStats(s); setHealth(h); setUsers(u.users || []);
                 } catch (e) { console.error('Data fetch error:', e); }
             };
@@ -68,28 +80,13 @@ const AdminApp = () => {
         }
     }, [step]);
 
-    const handleLogin = (e) => {
-        e.preventDefault();
-        if (['admin', 'admin123', '2008'].includes(passwordInput)) {
-            localStorage.setItem('edubot_admin_auth', 'true');
-            setIsAuthenticated(true);
-        } else {
-            alert('Xato parol!');
-            setPasswordInput('');
-        }
-    };
-
     if (!isAuthenticated) {
         return (
             <div className="fade-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-                <div className="glass-neon" style={{ padding: '40px', width: '100%', maxWidth: '400px', textAlign: 'center' }}>
+                <div className="glass-neon" style={{ padding: '40px', width: '100%', maxWidth: '420px', textAlign: 'center' }}>
                     <div style={{ fontSize: '4rem', marginBottom: '20px' }}>🛡️</div>
-                    <h2 className="neon-text" style={{ fontSize: '1.8rem', marginBottom: '30px' }}>COMMAND LOGIN</h2>
-                    <form onSubmit={handleLogin}>
-                        <input type="password" value={passwordInput} onChange={e=>setPasswordInput(e.target.value)} placeholder="Maxfiy kod"
-                            style={{ width: '100%', padding: '15px', background: 'rgba(0,0,0,0.4)', border: '1px solid #333', borderRadius: '12px', color: '#fff', marginBottom: '20px', textAlign: 'center', fontSize: '1.2rem' }} />
-                        <button className="daxshat-btn" style={{ width: '100%', justifyContent: 'center' }}>ACCESS GRANTED</button>
-                    </form>
+                    <h2 className="neon-text" style={{ fontSize: '1.6rem', marginBottom: '16px' }}>ADMIN PANEL</h2>
+                    <p style={{ color: '#888', lineHeight: 1.5 }}>Faqat serverdagi admin hisobi bilan kirish mumkin. Maxfiy kodlar olib tashlangan.</p>
                 </div>
             </div>
         );

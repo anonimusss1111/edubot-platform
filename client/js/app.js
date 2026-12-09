@@ -3774,8 +3774,10 @@ async function loadAdmin() {
 function renderAdminFallback(message = '') {
   const root = document.getElementById('react-admin-root');
   if (!root) return;
-  if (localStorage.getItem('edubot_admin_auth') !== 'true') {
-    root.innerHTML = `<div style="min-height:70vh;display:flex;align-items:center;justify-content:center;padding:30px"><form onsubmit="adminFallbackLogin(event)" class="glass-neon" style="padding:40px;width:100%;max-width:400px;text-align:center"><div style="font-size:4rem;margin-bottom:20px">🛡️</div><h2 class="neon-text" style="font-size:1.8rem;margin-bottom:25px">ADMIN PANEL</h2><input id="adminFallbackPassword" type="password" placeholder="Maxfiy kod" style="width:100%;padding:15px;background:rgba(0,0,0,.4);border:1px solid #333;border-radius:12px;color:#fff;margin-bottom:15px;text-align:center;font-size:1.1rem"><button class="daxshat-btn" style="width:100%;justify-content:center">KIRISH</button><div style="color:#ff6666;margin-top:15px">${message}</div></form></div>`;
+  localStorage.removeItem('edubot_admin_auth');
+  const role = (currentUser && currentUser.role) || '';
+  if (role !== 'admin') {
+    root.innerHTML = `<div style="min-height:70vh;display:flex;align-items:center;justify-content:center;padding:30px"><div class="glass-neon" style="padding:40px;width:100%;max-width:420px;text-align:center"><div style="font-size:4rem;margin-bottom:20px">🛡️</div><h2 class="neon-text" style="font-size:1.6rem;margin-bottom:16px">ADMIN PANEL</h2><p style="color:#888;line-height:1.5">Faqat serverdagi admin hisobi bilan kirish mumkin.</p><div style="color:#ff6666;margin-top:15px">${message || ''}</div></div></div>`;
     return;
   }
   const subjects = ['Nemis tili', 'Ingliz tili'];
@@ -3820,13 +3822,7 @@ function filterFallbackAdminUsers() {
 
 function adminFallbackLogin(event) {
   event.preventDefault();
-  const password = document.getElementById('adminFallbackPassword')?.value;
-  if (['admin', 'admin123', '2008'].includes(password)) {
-    localStorage.setItem('edubot_admin_auth', 'true');
-    renderAdminFallback();
-  } else {
-    renderAdminFallback('Xato parol!');
-  }
+  renderAdminFallback('Maxfiy kodlar olib tashlangan. Admin hisobi kerak.');
 }
 
 function adminFallbackLogout() {

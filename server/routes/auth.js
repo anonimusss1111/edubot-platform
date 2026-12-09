@@ -115,16 +115,15 @@ function formatUserResponse(user) {
 function registerWithFallback(name, cleanEmail, password) {
   const existingFallback = fallbackStore.findUserByEmail(cleanEmail);
   if (existingFallback && existingFallback.passwordHash) {
+    // Email allaqachon bor — parol mos kelsa login, aks holda rad (overwrite yo'q)
     const samePassword = bcrypt.compareSync(password, existingFallback.passwordHash);
-    if (!samePassword && existingFallback.role !== 'student') {
-      const error = new Error("Bu email allaqachon ro'yxatdan o'tgan");
-      error.status = 400;
-      throw error;
-    }
     if (samePassword) {
       const token = createToken(existingFallback);
       return { token, user: formatUserResponse(existingFallback), status: 200 };
     }
+    const error = new Error("Bu email allaqachon ro'yxatdan o'tgan");
+    error.status = 400;
+    throw error;
   }
 
   const newUser = fallbackStore.saveUser({

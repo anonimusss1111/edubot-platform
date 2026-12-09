@@ -21,13 +21,16 @@ router.get('/leaderboard', auth, async (req, res) => {
 router.put('/xp', auth, async (req, res) => {
   try {
     const { xp, source, label } = req.body;
-    const amount = Math.max(0, parseInt(xp, 10) || 0);
+    // Client tomonidan cheksiz XP berib bo'lmasin
+    const amount = Math.min(50, Math.max(0, parseInt(xp, 10) || 0));
+    const allowedSources = new Set(['course', 'math', 'quest', 'test', 'battle', 'other']);
+    const safeSource = allowedSources.has(source) ? source : 'other';
 
     // Seed/boshlang'ich mock ma'lumotlarni tozalab faqat real yechilgan ballarni saqlash
     const cleanExistingHistory = (req.user.xpHistory || []).filter(h => h && h.source !== 'seed' && h.label !== "Boshlang'ich XP" && h.label !== "Admin XP" && Number(h.amount) > 0);
     const baseXP = cleanExistingHistory.reduce((s, h) => s + (Number(h.amount) || 0), 0);
     const newXP = baseXP + amount;
-    const newHistory = [...cleanExistingHistory, { amount, source: source || 'other', label: label || '', createdAt: new Date() }].slice(-100);
+    const newHistory = [...cleanExistingHistory, { amount, source: safeSource, label: String(label || '').slice(0, 80), createdAt: new Date() }].slice(-100);
 
     if (mongoose.connection.readyState === 1 && req.user._id && String(req.user._id).length === 24) {
       try {
@@ -80,29 +83,10 @@ router.get('/progress', auth, async (req, res) => {
 });
 
 router.post('/subscription', auth, async (req, res) => {
-  try {
-    const plan = String(req.body.plan || '').toUpperCase();
-    if (!['PRO', 'VIP'].includes(plan)) return res.status(400).json({ message: 'Noto\'g\'ri reja' });
-    const expiresAt = new Date();
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-    if (mongoose.connection.readyState === 1 && req.user._id && String(req.user._id).length === 24) {
-      try {
-        const user = await User.findByIdAndUpdate(
-          req.user._id,
-          { subscription: { plan, expiresAt, badgeGranted: true } },
-          { new: true }
-        ).select('-password');
-        if (user) return res.json({ message: `${plan} rejasi 1 oyga faollashtirildi`, user });
-      } catch (e) {}
-    }
-
-    const updated = fallbackStore.saveUser({
-      ...req.user,
-      subscription: { plan, expiresAt, badgeGranted: true }
-    });
-    res.json({ message: `${plan} rejasi 1 oyga faollashtirildi`, user: updated });
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  // O'zini PRO/VIP qilish taqiqlanadi — to'lov yoki admin orqali
+  return res.status(403).json({
+    message: "Obuna o'zingizga berib bo'lmaydi. To'lov yoki admin orqali faollashtiriladi."
+  });
 });
 
 router.put('/profile', auth, async (req, res) => {
