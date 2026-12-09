@@ -78,6 +78,7 @@ let curPuzzleChecked = false;
 let curGapAnswered = false;
 let curTrainerState = {};
 let curInlineQuizState = {};
+let curWritingAwarded = false;
 let curFlashIndex = 0;
 let curFlashFlipped = false;
 let curDialogHistory = [];
@@ -159,7 +160,7 @@ function speakGermanWord(word, isSlow = false) {
   }
   const clean = String(word).replace(/[«»"'`#*]/g, '').trim();
   if (!clean) return;
-  const r = isSlow ? '-25%' : '-8%';
+  const r = isSlow ? '-25%' : '+0%';
   const voice = /\[\[DE\]\]/i.test(clean) ? 'uz-UZ-MadinaNeural' : 'de-DE-KatjaNeural';
   fetch('/api/ai/tts?v=5', {
     method: 'POST',
@@ -187,7 +188,47 @@ function speakGermanWord(word, isSlow = false) {
     });
 }
 
-// ===== 1. HUB (A1–B2 + SAQLANGAN SO'ZLAR) =====
+function deLangCode() {
+  const l = (typeof currentLang !== 'undefined' ? currentLang : localStorage.getItem('edubot_lang')) || 'uz';
+  return ['uz', 'en', 'de'].includes(l) ? l : 'uz';
+}
+
+function deUi() {
+  const l = deLangCode();
+  const dict = {
+    uz: {
+      backCourses: '← Kurslar', backLevels: '← Darajalar', savedWords: "Saqlangan",
+      result: 'Natija', hubBadge: 'CEFR A1–C1', voiceBadge: 'JONLI AI',
+      savedHeader: "Saqlangan so'zlar", noSaved: "Hali saqlangan so'z yo'q.",
+      liveVoiceTitle: 'Nemischa AI Suhbat', freeChat: 'Erkin suhbat',
+      lessonsWord: 'dars', openTopics: 'Ochish', liveTopicBtn: 'Sprechen →',
+      topicsDone: 'mavzu •', searchTopic: 'Qidirish...', donePill: '✓ Tayyor',
+      openBtn: 'Ochish →'
+    },
+    en: {
+      backCourses: '← Courses', backLevels: '← Levels', savedWords: 'Saved',
+      result: 'Progress', hubBadge: 'CEFR A1–C1', voiceBadge: 'LIVE AI',
+      savedHeader: 'Saved Words', noSaved: 'No saved words yet.',
+      liveVoiceTitle: 'German Voice AI', freeChat: 'Free Talk',
+      lessonsWord: 'lessons', openTopics: 'Open', liveTopicBtn: 'Speaking →',
+      topicsDone: 'topics •', searchTopic: 'Search...', donePill: '✓ Done',
+      openBtn: 'Open →'
+    },
+    de: {
+      backCourses: '← Kurse', backLevels: '← Stufen', savedWords: 'Merkliste',
+      result: 'Fortschritt', hubBadge: 'GER A1–C1', voiceBadge: 'LIVE-KI',
+      savedHeader: 'Gespeicherte Wörter', noSaved: 'Noch keine Wörter gespeichert.',
+      liveVoiceTitle: 'Deutsch KI-Chat', freeChat: 'Freies Gespräch',
+      lessonsWord: 'Lektionen', openTopics: 'Themen öffnen',
+      liveTopicBtn: 'telc Sprechen & Live-Chat →',
+      topicsDone: 'Themen • Abgeschlossen:', searchTopic: 'Thema suchen...',
+      donePill: '✓ Erledigt', openBtn: 'Öffnen →'
+    }
+  };
+  return dict[l] || dict.uz;
+}
+
+// ===== 1. HUB (A1–C1 + SAQLANGAN SO'ZLAR) =====
 function renderDeutschHub(container) {
   if (!container) container = document.getElementById('courseDetail');
   if (!container) return;
@@ -199,7 +240,7 @@ function renderDeutschHub(container) {
   if (typeof scrollToWorkspaceTop === 'function') scrollToWorkspaceTop();
 
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
-  const levels = ['A1', 'A2', 'B1', 'B2'];
+  const levels = ['A1', 'A2', 'B1', 'B2', 'C1'];
   let totalDoneAll = 0;
   let totalTopicsAll = 0;
   const levelStats = {};
@@ -216,75 +257,6 @@ function renderDeutschHub(container) {
       pct: topics.length ? Math.round((done / topics.length) * 100) : 0
     };
   });
-
-function deLangCode() {
-  const l = (typeof currentLang !== 'undefined' ? currentLang : localStorage.getItem('edubot_lang')) || 'uz';
-  return ['uz', 'en', 'de'].includes(l) ? l : 'uz';
-}
-
-function deUi() {
-  const l = deLangCode();
-  const dict = {
-    uz: {
-      backCourses: '← Kurslar',
-      backLevels: '← Darajalar',
-      savedWords: "Saqlangan",
-      result: 'Natija',
-      hubBadge: 'CEFR A1–B2',
-      voiceBadge: 'JONLI AI',
-      savedHeader: "Saqlangan so'zlar",
-      noSaved: "Hali saqlangan so'z yo'q.",
-      liveVoiceTitle: 'Nemischa AI Suhbat',
-      freeChat: 'Erkin suhbat',
-      lessonsWord: 'dars',
-      openTopics: 'Ochish',
-      liveTopicBtn: 'Sprechen →',
-      topicsDone: 'mavzu •',
-      searchTopic: 'Qidirish...',
-      donePill: '✓ Tayyor',
-      openBtn: 'Ochish →'
-    },
-    en: {
-      backCourses: '← Courses',
-      backLevels: '← Levels',
-      savedWords: 'Saved',
-      result: 'Progress',
-      hubBadge: 'CEFR A1–B2',
-      voiceBadge: 'LIVE AI',
-      savedHeader: 'Saved Words',
-      noSaved: 'No saved words yet.',
-      liveVoiceTitle: 'German Voice AI',
-      freeChat: 'Free Talk',
-      lessonsWord: 'lessons',
-      openTopics: 'Open',
-      liveTopicBtn: 'Speaking →',
-      topicsDone: 'topics •',
-      searchTopic: 'Search...',
-      donePill: '✓ Done',
-      openBtn: 'Open →'
-    },
-    de: {
-      backCourses: '← Kurse',
-      backLevels: '← Stufen',
-      savedWords: 'Merkliste',
-      result: 'Fortschritt',
-      hubBadge: 'GER A1–B2',
-      voiceBadge: 'LIVE-KI',
-      savedHeader: 'Gespeicherte Wörter',
-      noSaved: 'Noch keine Wörter gespeichert.',
-      liveVoiceTitle: 'Deutsch KI-Chat',
-      freeChat: 'Freies Gespräch',
-      lessonsWord: 'Lektionen',
-      openTopics: 'Themen öffnen',
-      liveTopicBtn: 'telc Sprechen & Live-Chat →',
-      topicsDone: 'Themen • Abgeschlossen:',
-      searchTopic: 'Thema suchen...',
-      donePill: '✓ Erledigt',
-      openBtn: 'Öffnen →'
-    }
-  };
-  return dict[l] || dict.uz;
-}
 
   const overallPct = totalTopicsAll ? Math.round((totalDoneAll / totalTopicsAll) * 100) : 0;
   const savedWords = getSavedDeutschWords();
@@ -360,6 +332,9 @@ function deUi() {
           </button>
           <button onclick="openDeutschTelcStudio('B2','teil1')" class="telc-lvl-pill" style="--lvl-tint:#ef4444;">
             ${waveSvg}<span>B2</span>
+          </button>
+          <button onclick="openDeutschTelcStudio('C1','teil1')" class="telc-lvl-pill" style="--lvl-tint:#d97706;">
+            ${waveSvg}<span>C1</span>
           </button>
           <button onclick="openDeutschTelcStudio('A2','free')" class="telc-free-pill">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M19 16l.8 2 .8.8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/></svg>
@@ -505,7 +480,7 @@ function renderDeutschTopics(level) {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-              <span class="hub-xp-pill">+${t.xp} XP</span>
+              <span class="hub-xp-pill">+${t.xp} Ball</span>
               <button style="padding:7px 13px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openDeutschTopic('${curDeutschLevel}', ${t.id}, 1)">${ui.openBtn}</button>
             </div>
           </div>
@@ -561,6 +536,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
   curGapAnswered = false;
   curTrainerState = {};
   curInlineQuizState = {};
+  curWritingAwarded = false;
   curFlashIndex = 0;
   curFlashFlipped = false;
 
@@ -575,6 +551,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
   const b = topic.boardData || {};
   const ex = topic.exercises || {};
   const vocab = topic.vocabulary || [];
+  if (typeof saveLessonVocabulary === 'function') saveLessonVocabulary('de', vocab, topic.title);
   const dialog = ex.dialog || {
     titleUz: `${topic.title} bo'yicha suhbat`,
     speakerDe: (b.ruleSections && b.ruleSections[0] && b.ruleSections[0].examples && b.ruleSections[0].examples[0])
@@ -605,9 +582,10 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
         <button id="stageBtn_3" class="deutsch-pro-tab ${curDeutschStage === 3 ? 'active' : ''}" onclick="switchDeutschStage(3)">✍️ Mashqlar</button>
         <button id="stageBtn_4" class="deutsch-pro-tab ${curDeutschStage === 4 ? 'active' : ''}" onclick="switchDeutschStage(4)">🗣️ Dialog</button>
       </div>
+      <button class="deutsch-pro-tab" type="button" onclick="openMyVocabulary()">📚 Mening lug‘atim</button>
 
       <span id="deutschLessonStatusBadge" style="font-size:0.74rem;font-weight:800;padding:5px 9px;border-radius:9px;background:${isDone ? '#dcfce7' : '#fef3c7'};color:${isDone ? '#047857' : '#b45309'};">
-        ${isDone ? '✓ +' + topic.xp + ' XP' : '🏆 +' + topic.xp + ' XP'}
+        ${isDone ? '✓ +' + topic.xp + ' Ball' : '🏆 +' + topic.xp + ' Ball'}
       </span>
     </div>
 
@@ -655,6 +633,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
             <div style="display:flex;gap:6px;">
               <button class="deutsch-tts-mini" onclick="speakCurrentFlash(false)">🔊 1.0x</button>
               <button class="deutsch-tts-mini slow" onclick="speakCurrentFlash(true)">🐢 0.75x</button>
+              <button class="deutsch-tts-mini" onclick="checkCurrentDeutschFlashPronunciation()">🎙️ Talaffuz</button>
               <button class="deutsch-tts-mini" style="background:#fffbeb;border-color:#fcd34d;color:#b45309;" onclick="saveCurrentFlashWord()">⭐ Saqlash</button>
             </div>
           </div>
@@ -730,9 +709,18 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
       ` : ''}
 
       ${topic.questions && topic.questions.length ? `
+        <button class="lesson-test-launch" type="button" onclick="openLessonQuizModal('deutschTopicQuizModal')">
+          🎯 Mikro-testni boshlash
+          <small>${topic.questions.length} ta savol • har to‘g‘ri javobga 1 Ball</small>
+        </button>
+        <div id="deutschTopicQuizModal" class="lesson-quiz-overlay" onclick="if(event.target===this)closeLessonQuizModal('deutschTopicQuizModal')">
+          <section class="lesson-quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="deutschTopicQuizTitle" onclick="event.stopPropagation()">
+            <button type="button" class="lesson-quiz-close" onclick="closeLessonQuizModal('deutschTopicQuizModal')" aria-label="Testni yopish">×</button>
+            <h2 id="deutschTopicQuizTitle">Mavzu bo‘yicha mikro-test</h2>
+            <p class="lesson-quiz-subtitle">Har bir to‘g‘ri javob uchun 1 Ball. Kamida 60% to‘g‘ri javob bilan darsni yakunlang.</p>
         <div class="deutsch-paper-ex-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-            <h3 style="margin:0;font-size:0.98rem;font-weight:900;">🎯 Mavzu Testi (${topic.questions.length} ta savol)</h3>
+            <h3 style="margin:0;font-size:0.98rem;font-weight:900;">Mavzu Testi (${topic.questions.length} ta savol)</h3>
             <span id="deutschQuizScoreBadge" style="font-size:0.78rem;font-weight:800;background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;">0 / ${topic.questions.length}</span>
           </div>
           ${topic.questions.map((q, qIdx) => `
@@ -752,7 +740,7 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
 
           <div style="text-align:center;margin-top:14px;">
             <button onclick="completeDeutschLesson(${topic.id}, ${topic.xp})" style="padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);color:#fff;font-weight:900;font-size:0.9rem;cursor:pointer;">
-              🏆 Mavzuni Yakunlash va +${topic.xp} XP Olish
+              Mavzuni yakunlash va +${topic.xp} Ball olish
             </button>
             <div id="deutschCompleteSuccessBanner" style="display:none;margin-top:10px;color:#047857;font-weight:800;">
               ✅ «${escDe(topic.title)}» tugatildi!
@@ -760,23 +748,28 @@ function openDeutschTopic(level, topicId, initialStage = 1) {
             </div>
           </div>
         </div>
+          </section>
+        </div>
       ` : ''}
     </div>
 
     <!-- 4-OYNA: HAYOTIY DIALOG -->
     <div id="deutschStage_4" style="display:${curDeutschStage === 4 ? 'block' : 'none'}">
       <div class="deutsch-paper-ex-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <div>
-            <h3 style="margin:0;font-size:1rem;font-weight:900;">🗣️ Jonli Dialog: ${escDe(dialog.titleUz)}</h3>
-            <div style="font-size:0.8rem;color:#475569;">${escDe(dialog.taskUz)}</div>
+        <div class="deutsch-ai-coach-head">
+          <div class="deutsch-ai-coach-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v3M9 5h6"/><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M8 13h.01M16 13h.01M9 16c1.7 1.3 4.3 1.3 6 0"/></svg>
+            <span></span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <div class="deutsch-ai-coach-copy">
+            <div class="deutsch-ai-coach-kicker"><span></span> JONLI AI USTOZ · ${curDeutschLevel}</div>
+            <h3>Frau Katja bilan gaplashing</h3>
+            <p>${escDe(dialog.taskUz || topic.titleUz)}</p>
+          </div>
+          <div class="deutsch-ai-coach-actions">
             <button class="deutsch-tts-mini" onclick="speakCurrentDialogLast(false)">🔊 1.0x</button>
             <button class="deutsch-tts-mini slow" onclick="speakCurrentDialogLast(true)">🐢 0.75x</button>
-            <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" style="padding:5px 11px;border:none;border-radius:8px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;">
-              🏆 ${curDeutschLevel} telc Sprechen Studio →
-            </button>
+            <button onclick="openDeutschTelcStudio('${curDeutschLevel}','teil1')" class="deutsch-ai-coach-telc">telc Studio →</button>
           </div>
         </div>
 
@@ -854,6 +847,14 @@ function speakCurrentFlash(isSlow) {
   if (v) speakGermanWord((v.article ? v.article + ' ' : '') + v.word, isSlow);
 }
 
+function checkCurrentDeutschFlashPronunciation() {
+  const topic = getCurrentDeutschTopic();
+  const word = topic?.vocabulary?.[curFlashIndex];
+  if (word && typeof checkLessonWordPronunciation === 'function') {
+    checkLessonWordPronunciation('de', word.word, word.article || '');
+  }
+}
+
 function saveCurrentFlashWord() {
   const topic = getCurrentDeutschTopic();
   if (!topic || !topic.vocabulary) return;
@@ -884,6 +885,7 @@ function selectTrainerOpt(tIdx, oIdx, ansIdx) {
     fb.style.color = isOk ? '#047857' : '#b91c1c';
     fb.textContent = `${isOk ? "✅ To'g'ri!" : "❌ Noto'g'ri."} ${(tr && tr.explain) || ''}`;
   }
+  if (isOk && typeof recordServerXP === 'function') recordServerXP(1, 'exercise', 'Deutsch: mashq');
 }
 
 function handlePuzzleWordClick(word, wIdx) {
@@ -935,9 +937,9 @@ function checkPuzzleAnswer() {
   curPuzzleChecked = true;
   if (userStr === normTarget) {
     fb.style.color = '#047857';
-    fb.textContent = `🎉 To'g'ri! ${p.explanation || ''} (+10 XP)`;
+    fb.textContent = `🎉 To'g'ri! ${p.explanation || ''} (+1 Ball)`;
     speakGermanWord(p.target, false);
-    if (typeof recordServerXP === 'function') recordServerXP(10, 'exercise', 'Deutsch Puzzle');
+    if (typeof recordServerXP === 'function') recordServerXP(1, 'exercise', 'Deutsch gap tuzish');
   } else {
     fb.style.color = '#b91c1c';
     fb.textContent = `❌ Noto'g'ri! «${p.explanation || p.target}» — Tozalash ↺ tugmasini bosing.`;
@@ -971,6 +973,7 @@ function handleGapOptionClick(selectedIdx, correctIdx) {
     fb.style.color = isOk ? '#047857' : '#b91c1c';
     fb.textContent = `${isOk ? "✅ To'g'ri!" : "❌ Noto'g'ri (to'g'risi: «" + gf.options[correctIdx] + "»)."} ${gf.explanation || ''}`;
   }
+  if (isOk && typeof recordServerXP === 'function') recordServerXP(1, 'exercise', 'Deutsch: bo‘sh joy');
 }
 
 function showWritingSample() {
@@ -1021,6 +1024,10 @@ async function checkDeutschWriting() {
       htmlParts.push(`<strong>🛠️ To'g'ri shakli:</strong> «${escDe(c.correctedDe)}» <button class="deutsch-tts-mini" onclick="speakGermanWord('${escDe(c.correctedDe).replace(/'/g, "\\'")}', false)">🔊</button>`);
     } else {
       htmlParts.push(`<strong>✅ Ajoyib!</strong> <button class="deutsch-tts-mini" onclick="speakGermanWord('${escDe(txt).replace(/'/g, "\\'")}', false)">🔊</button>`);
+      if (!curWritingAwarded && typeof recordServerXP === 'function') {
+        curWritingAwarded = true;
+        recordServerXP(1, 'exercise', 'Deutsch: yozma mashq');
+      }
     }
     if (c.explanationUz) htmlParts.push(`<div>${escDe(c.explanationUz)}</div>`);
     if (c.ruleTipUz) htmlParts.push(`<div style="opacity:0.85;">💡 ${escDe(c.ruleTipUz)}</div>`);
@@ -1054,6 +1061,7 @@ function selectInlineQuizAnswer(qIdx, selectedOpt, correctAns) {
     const okCnt = topic.questions.filter((q, i) => curInlineQuizState[i] === q.ans).length;
     badge.textContent = `${okCnt} / ${topic.questions.length}`;
   }
+  if (isOk && typeof recordServerXP === 'function') recordServerXP(1, 'quiz', 'Deutsch: mikro-test');
 }
 
 function renderDeutschDialogLog() {
@@ -1061,6 +1069,9 @@ function renderDeutschDialogLog() {
   if (!logEl) return;
   logEl.innerHTML = curDialogHistory.map((m, idx) => {
     const safe = escDe(m.text).replace(/'/g, "\\'");
+    if (m.role === 'error') {
+      return `<div class="deutsch-dialog-bubble error" role="alert">${escDe(m.text)}</div>`;
+    }
     if (m.role === 'ai') {
       return `
         <div class="deutsch-dialog-bubble ai">
@@ -1137,6 +1148,23 @@ async function sendDeutschDialogReply() {
 
   try {
     const dialog = (topic.exercises && topic.exercises.dialog) || {};
+    const rulePoints = (topic.boardData && topic.boardData.ruleSections || [])
+      .slice(0, 3)
+      .flatMap((section) => [
+        section.title,
+        section.formula,
+        section.explanation,
+        ...(section.examples || []).slice(0, 2).map((example) => `${example.de} — ${example.uz}`)
+      ]);
+    const vocabularyPoints = (topic.vocabulary || []).slice(0, 4)
+      .map((word) => `${word.article || ''} ${word.word}: ${word.uz}; ${word.example || ''}`.trim());
+    const grammarFocus = [
+      topic.title,
+      topic.titleUz,
+      topic.saidovRef && topic.saidovRef.summary,
+      ...rulePoints,
+      ...vocabularyPoints
+    ].filter(Boolean).slice(0, 14);
     const res = await fetch('/api/ai/deutsch-sprechen', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1147,7 +1175,7 @@ async function sendDeutschDialogReply() {
         scenario: {
           title: topic.title,
           situationDe: dialog.taskUz || `Üben Sie das Thema «${topic.title}».`,
-          points: [topic.title, topic.titleUz]
+          points: grammarFocus
         },
         voiceName: 'Katja',
         history: curDialogHistory.slice(-8).map((m) => ({
@@ -1161,27 +1189,49 @@ async function sendDeutschDialogReply() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Server xatosi');
     userObj.correction = data.correction || null;
+    if (!userObj.correction?.hasError && typeof recordServerXP === 'function') {
+      recordServerXP(1, 'speaking', 'Deutsch: gapirish mashqi');
+    }
     const deLine = data.replyDe || 'Sehr gut! Kannst du noch einen Satz sagen?';
     const uzLine = data.replyUz || '';
     curDialogHistory.push({ role: 'ai', text: deLine, uz: uzLine });
     renderDeutschDialogLog();
     speakGermanWord(deLine, false);
   } catch (e) {
-    curDialogHistory.push({ role: 'ai', text: 'Sehr gut! Kannst du noch ein Beispiel sagen?', uz: "Serverga ulanib bo'lmadi." });
+    console.error('[Deutsch topic dialog]', e);
+    curDialogHistory.push({
+      role: 'error',
+      text: "AI ustozga ulanib bo'lmadi. Internetni tekshirib, javobingizni qayta yuboring."
+    });
     renderDeutschDialogLog();
   }
 }
 
 function completeDeutschLesson(topicId, xpReward) {
   const dp = typeof getDeutschProgress === 'function' ? getDeutschProgress() : {};
-  dp[`${curDeutschLevel}_${topicId}`] = { passed: true, score: 5, total: 5, at: new Date().toISOString() };
+  const topic = getCurrentDeutschTopic();
+  const questions = topic?.questions || [];
+  const answered = questions.filter((_, index) => curInlineQuizState[index] !== undefined).length;
+  const correct = questions.filter((question, index) => curInlineQuizState[index] === question.ans).length;
+  if (questions.length && (answered !== questions.length || correct < Math.ceil(questions.length * 0.6))) {
+    alert('Darsni yakunlash uchun mikro-testning barcha savollariga javob bering va kamida 60% to‘g‘ri ishlang.');
+    return;
+  }
+  const key = `${curDeutschLevel}_${topicId}`;
+  const wasDone = Boolean(dp[key]?.passed);
+  if (wasDone) {
+    const banner = document.getElementById('deutschCompleteSuccessBanner');
+    if (banner) banner.style.display = 'block';
+    return;
+  }
+  dp[key] = { passed: true, score: correct, total: questions.length, at: new Date().toISOString() };
   if (typeof saveDeutschProgress === 'function') saveDeutschProgress(dp);
   if (typeof recordServerXP === 'function') {
     recordServerXP(xpReward || 50, 'course', `Deutsch S. Saidov: ${curDeutschLevel} #${topicId}`);
   }
   const badge = document.getElementById('deutschLessonStatusBadge');
   if (badge) {
-    badge.textContent = `✓ +${xpReward || 50} XP`;
+    badge.textContent = `✓ +${xpReward || 50} Ball`;
     badge.style.background = '#dcfce7';
     badge.style.color = '#047857';
   }

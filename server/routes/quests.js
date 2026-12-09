@@ -21,8 +21,8 @@ function getWeekKey(date = new Date()) {
 
 const defaultWeeklyQuests = [
   { _id: 'q1', id: 'q1', title: '1 ta darsni o\'rganing', description: 'Istalgan kurs darsini ochib bilimlaringizni oshiring.', rewardXP: 30, icon: '📚', category: 'Dars', actionPage: 'courses', isCompleted: false },
-  { _id: 'q2', id: 'q2', title: 'Matematika testini yeching', description: '5-sinf matematika bo\'limidan 1 ta raundni yakunlang.', rewardXP: 50, icon: '📐', category: 'Matematika', actionPage: 'courses', isCompleted: false },
-  { _id: 'q3', id: 'q3', title: 'AI yordamchidan savol so\'rang', description: 'Sun\'iy intellekt chatida fanga oid istalgan savol bering.', rewardXP: 25, icon: '🧠', category: 'AI', actionPage: 'chat', isCompleted: false },
+  { _id: 'q2', id: 'q2', title: 'Til bo‘yicha test ishlang', description: 'Nemis yoki ingliz tili mavzusidan AI test yeching.', rewardXP: 50, icon: '🗣️', category: 'Til', actionPage: 'aiquiz', isCompleted: false },
+  { _id: 'q3', id: 'q3', title: 'AI til ustozidan so‘rang', description: 'Nemis yoki ingliz tili bo‘yicha savol bering.', rewardXP: 25, icon: '🧠', category: 'Til', actionPage: 'chat', isCompleted: false },
   { _id: 'q4', id: 'q4', title: '1v1 bilimlar jangida qatnashing', description: '1v1 arenasida boshqa o\'quvchi yoki bot bilan bellashing.', rewardXP: 40, icon: '⚔️', category: 'Arena', actionPage: 'battle', isCompleted: false }
 ];
 
@@ -30,7 +30,20 @@ async function ensureWeeklyQuests(dateKey) {
   if (mongoose.connection.readyState !== 1) return;
   try {
     const existingCount = await Quest.countDocuments({ dateKey });
-    if (existingCount > 0) return;
+    if (existingCount > 0) {
+      await Quest.updateMany(
+        { dateKey, $or: [{ 'requirement.type': 'math' }, { title: /Matematika/i }] },
+        {
+          $set: {
+            title: 'Til bo‘yicha test ishlang',
+            description: 'Nemis yoki ingliz tili mavzusidan AI test yeching.',
+            'requirement.type': 'test',
+            'requirement.count': 1
+          }
+        }
+      );
+      return;
+    }
 
     await Quest.insertMany([
       {
@@ -44,18 +57,18 @@ async function ensureWeeklyQuests(dateKey) {
         dateKey
       },
       {
-        title: 'Matematika testini yeching',
-        description: '5-sinf matematika bo\'limidan 1 ta raundni yakunlang.',
+        title: 'Til bo‘yicha test ishlang',
+        description: 'Nemis yoki ingliz tili mavzusidan AI test yeching.',
         rewardXP: 50,
-        icon: '📐',
-        category: 'Matematika',
-        actionPage: 'courses',
-        requirement: { type: 'math', count: 1 },
+        icon: '🗣️',
+        category: 'Til',
+        actionPage: 'aiquiz',
+        requirement: { type: 'test', count: 1 },
         dateKey
       },
       {
         title: 'AI yordamchidan savol so\'rang',
-        description: 'Sun\'iy intellekt chatida fanga oid istalgan savol bering.',
+        description: 'Nemis yoki ingliz tili bo‘yicha AI ustozdan savol so‘rang.',
         rewardXP: 25,
         icon: '🧠',
         category: 'AI',

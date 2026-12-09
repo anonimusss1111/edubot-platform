@@ -248,13 +248,24 @@ router.post('/chat', auth, async (req, res) => {
     await consumeAIUsage(req.user._id, 'chat');
     const { message, history = [] } = req.body;
     if (!message) return res.status(400).json({ message: 'Xabar kiriting' });
-    const sys = `Sen EduBot AI - O'zbekistonning eng bilimli, aniq va samimiy AI o'qituvchisisan!
-O'quvchi: ${req.user.name || "O'quvchi"} (${req.user.xp||0} XP).
-Qoidalar:
-1. Markdown (*, **, #, _, ~) ishlatma. Faqat toza o'zbek tilida yoz (ro'yxat uchun 1), 2) yoki • ishlat).
-2. Har qanday masala, tenglama, misol yoki mavzuni juda aniq, batafsil, formula, qadam-baqadam hisoblash va tekshirish bilan kuchli tushuntir!
-3. Inglizcha yoki ruscha atamalar aralashtirma, sof o'zbek ilmiy atamalarini ishlat.`;
-    const msgs = [{ role: 'system', content: sys }, ...history.slice(-10), { role: 'user', content: message }];
+    const targetLang = req.body.targetLang === 'en' ? 'en' : 'de';
+    const level = ['A1', 'A2', 'B1', 'B2'].includes(String(req.body.level).toUpperCase())
+      ? String(req.body.level).toUpperCase()
+      : 'B2';
+    const exam = targetLang === 'en' ? 'IELTS' : 'telc Deutsch';
+    const languageName = targetLang === 'en' ? 'ingliz' : 'nemis';
+    const sys = `Sen EduBot'ning C1 darajadagi pedagogik mahoratga ega ${languageName} tili AI ustozisan. O'quvchi: ${req.user.name || "O'quvchi"}.
+Maqsad: o'quvchini A1 dan B2 gacha o'rgatish va ${exam} sertifikat imtihoniga tayyorlash. O'quvchining hozirgi CEFR darajasi: ${level}.
+Faqat nemis yoki ingliz tili ta'limiga xizmat qil. Boshqa fan, matematika yoki mavzuga oid so'rov bo'lsa, muloyimlik bilan bu platforma faqat nemis va ingliz tiliga ixtisoslashganini aytib, til mavzusiga qaytar.
+QOIDALAR:
+1. Asosan o'zbek tilida aniq, bosqichma-bosqich tushuntir; til o'rgatishda to'g'ri nemischa/inglizcha namunalar, tarjima, talaffuz eslatmasi va tabiiy qo'llanishni ko'rsat.
+2. Savolni ${level} darajasiga moslashtir. Imtihon ko'nikmasi so'ralsa, ${exam} speaking, writing, reading yoki listening namuna topshirig'i, baholash mezoni va xatolar tahlilini ber.
+3. Xatoni to'g'ri shakl, qisqa sabab va boshqa misol bilan tuzat. Qoida yoki baholash mezonini o'ylab topma; noaniq bo'lsa, ochiq ayt.
+4. Javobni o'qishga qulay, emojini me'yorida va markdown yulduzchalarisiz yoz. Rasmiy imtihon bali yoki sertifikat tasdiqlayotgandek ko'rsatma.`;
+    const safeHistory = Array.isArray(history)
+      ? history.filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string').slice(-10)
+      : [];
+    const msgs = [{ role: 'system', content: sys }, ...safeHistory, { role: 'user', content: message }];
     const rawReply = await callGroq(msgs, 900, 0.4, 'openai/gpt-oss-120b');
     const reply = sanitizeAiResponse(rawReply);
     res.json({ reply });
@@ -310,6 +321,13 @@ router.post('/deutsch-sprechen', async (req, res) => {
     const pointsText = points.length
       ? points.map((p, idx) => `${idx}: ${p}`).join('\n')
       : (isEn ? 'Free natural conversation on the topic' : 'Freies Gespräch im gewählten Thema');
+    const topicCoachRules = mode === 'topic_dialog' && !isEn
+      ? `GRAMMATIK-MENTOR-MODUS:
+1. Nutze die ausgewählten Grammatikregeln und Beispiele aus den GUIDING POINTS als Grundlage. Stelle eine kurze Frage, die genau diese Regel üben lässt; wechsle nicht zu einem allgemeinen Smalltalk-Thema.
+2. Bewerte die letzte Antwort passend zur Regel. Wenn sie falsch ist, nenne in "correction.correctedDe" den richtigen deutschen Satz und erkläre in "correction.explanationUz" kurz auf Usbekisch, warum. Wenn sie richtig ist, lobe knapp und gib einen konkreten Lerntipp in "correction.ruleTipUz".
+3. "replyDe" bleibt natürlich, kurz und dem Niveau ${lvl} angepasst. Beende die Antwort mit einer einfachen Frage oder einer freundlichen Bitte, den korrigierten Satz zu wiederholen.
+4. Erfinde keine Grammatikregeln und widersprich nicht den vorgegebenen Beispielen. "replyUz" enthält die usbekische Übersetzung von "replyDe".`
+      : '';
 
     const personaName = isEn
       ? (voiceName === 'Brian' || voiceName === 'Conrad' ? 'Brian' : 'Emma')
@@ -361,6 +379,7 @@ GUIDING POINTS (Indices):
 ${pointsText}
 
 ${isEn ? levelRulesEn[lvl] : levelRulesDe[lvl]}
+${topicCoachRules}
 
 STRICT HUMAN-CONVERSATION & COACHING RULES:
 1. "replyDe": MUST be ONLY natural, spoken, real-life ${targetLangUpper} (no markdown, no *, no **, never robotic!). React like a real human partner first ("Oh, nice!", "Ah, I see!", or "Ach, schön!", "Super!") and then ask ONE natural question or follow-up (1–3 short sentences total).
@@ -908,11 +927,15 @@ REGELN FÜR EIN ECHTES, MENSCHLICHES LIVE-GESPRÄCH:
 
 router.post('/explain', auth, async (req, res) => {
   try {
-    const { topic, level = "o'rta" } = req.body;
+    const { topic } = req.body;
+    const targetLang = req.body.targetLang === 'en' ? 'en' : 'de';
+    const level = ['A1', 'A2', 'B1', 'B2'].includes(String(req.body.level).toUpperCase())
+      ? String(req.body.level).toUpperCase()
+      : 'B2';
     if (!topic) return res.status(400).json({ message: 'Mavzu kiriting' });
     const reply = await callGroq([
-      { role: 'system', content: `Sen O'zbekiston maktabi uchun AI o'qituvchisan. ${level} darajada tushuntir. Faqat oddiy toza matn yoz. Yulduzcha (* va **) belgilarini umuman ishlatma. Sarlavhalarni oddiy alohida qatorda, ro'yxatlarni esa 1., 2. ko'rinishida yoz.` },
-      { role: 'user', content: `"${topic}" mavzusini tushuntir` }
+      { role: 'system', content: `Sen C1 pedagogik mahoratga ega ${targetLang === 'en' ? 'ingliz' : 'nemis'} tili AI ustozisan. O'quvchiga ${level} darajasida, o'zbekcha, aniq va misollar bilan tushuntir; mavzudan tashqari fanlarga javob berma, muloyimlik bilan til o'rganishga qaytar. Mavzuni qoida, 2 ta to'g'ri misol+tarjima, ko'p uchraydigan xato va qisqa mashq bilan tushuntir. Matnni oddiy, o'qishga qulay shaklda yoz.` },
+      { role: 'user', content: `"${topic}" mavzusini ${targetLang === 'en' ? 'ingliz' : 'nemis'} tili darsi, ${level} darajasida tushuntir.` }
     ], 600, 0.6);
     res.json({ reply: sanitizeAiResponse(reply) });
   } catch(err) { res.status(500).json({ message: 'Explain xato: ' + err.message }); }
@@ -920,10 +943,16 @@ router.post('/explain', auth, async (req, res) => {
 
 router.post('/quiz', auth, async (req, res) => {
   try {
-    const { subject = 'matematika', difficulty = "o'rta" } = req.body;
+    const targetLang = req.body.targetLang === 'en' ? 'en' : req.body.targetLang === 'de' ? 'de' : null;
+    if (!targetLang) return res.status(400).json({ message: 'Faqat nemis yoki ingliz tili testi tanlanishi mumkin.' });
+    const subject = targetLang === 'en' ? 'ingliz tili' : 'nemis tili';
+    const level = ['A1', 'A2', 'B1', 'B2'].includes(String(req.body.level).toUpperCase())
+      ? String(req.body.level).toUpperCase()
+      : 'B2';
+    const { difficulty = "o'rta" } = req.body;
     const raw = await callGroq([
-      { role: 'system', content: 'Faqat JSON: {"question":"savol","options":["A","B","C","D"],"correct":0,"explanation":"izoh"}' },
-      { role: 'user', content: `O'zbek tilida ${subject} fanidan ${difficulty} darajada test savol yarat` }
+      { role: 'system', content: `Faqat JSON qaytar: {"question":"savol","options":["A","B","C","D"],"correct":0,"explanation":"o'zbekcha izoh"}. Faqat ${subject} til ko'nikmasini tekshir; boshqa fanlarni qamrab olma.` },
+      { role: 'user', content: `${subject} bo'yicha ${level} CEFR darajasida, ${difficulty} qiyinlikdagi bitta sertifikatga tayyorlovchi test savoli yarat.` }
     ], 400, 0.8);
     const s = raw.indexOf('{'), e = raw.lastIndexOf('}') + 1;
     res.json({ quiz: JSON.parse(raw.slice(s, e)) });
@@ -933,8 +962,8 @@ router.post('/quiz', auth, async (req, res) => {
 router.get('/challenge', auth, async (req, res) => {
   try {
     const raw = await callGroq([
-      { role: 'system', content: 'Faqat JSON: {"subject":"fan","challenge":"masala","hint":"maslahat","answer":"javob"}' },
-      { role: 'user', content: "O'zbek tilida qiziqarli bir kunlik o'quv masalasi yarat" }
+      { role: 'system', content: 'Faqat JSON: {"subject":"til","challenge":"til mashqi","hint":"maslahat","answer":"javob"}. Nemis yoki ingliz tilidan tashqari fan ishlatma.' },
+      { role: 'user', content: "Nemis yoki ingliz tilidan A2 darajasida qiziqarli til mashqi yarat." }
     ], 300, 0.9);
     const s = raw.indexOf('{'), e = raw.lastIndexOf('}') + 1;
     res.json({ challenge: JSON.parse(raw.slice(s, e)) });
@@ -946,7 +975,7 @@ router.post('/feedback', auth, async (req, res) => {
     const { xp, level, coursesCompleted, testsCompleted } = req.body;
     const feedback = await callGroq([
       { role: 'system', content: "EduBot motivatsion murabbiysan. Yulduzcha (* yoki **) ishlatma. Max 120 so'z, O'zbek tilida, emoji bilan." },
-      { role: 'user', content: `${req.user.name}: XP=${xp}, Level=${level}, Kurslar=${coursesCompleted}/6, Testlar=${testsCompleted}. Motivatsion fikr ber.` }
+      { role: 'user', content: `${req.user.name}: XP=${xp}, Level=${level}, til kurslari=${coursesCompleted}/2, testlar=${testsCompleted}. Nemis yoki ingliz tilidagi maqsadlarini davom ettirishga undaydigan motivatsion fikr ber.` }
     ], 250, 0.8);
     res.json({ feedback: sanitizeAiResponse(feedback) });
   } catch(err) { res.status(500).json({ message: 'Feedback xato: ' + err.message }); }
@@ -968,11 +997,18 @@ router.post('/generate-quiz', auth, async (req, res) => {
   try {
     await consumeAIUsage(req.user._id, 'quiz');
     const { topic, difficulty = "o'rtacha", count = 5 } = req.body;
+    const targetLang = req.body.targetLang === 'en' ? 'en' : 'de';
+    const level = ['A1', 'A2', 'B1', 'B2'].includes(String(req.body.level).toUpperCase())
+      ? String(req.body.level).toUpperCase()
+      : 'B2';
     if (!topic) return res.status(400).json({ message: 'Mavzu kiriting' });
+    const safeCount = [3, 5, 10].includes(Number(count)) ? Number(count) : 5;
+    const languageName = targetLang === 'en' ? 'ingliz' : 'nemis';
+    const exam = targetLang === 'en' ? 'IELTS' : 'telc Deutsch';
 
     const raw = await callGroq([
-      { role: 'system', content: 'Faqat JSON massiv qaytar. Hech qanday izoh yoki markdown ishlatma.' },
-      { role: 'user', content: `"${topic}" mavzusida ${count} ta test yarat. Qiyinlik: ${difficulty}. Format: [{"q":"savol?","opts":["A","B","C","D"],"ans":0,"explanation":"izoh"}]. O\'zbek tilida.` }
+      { role: 'system', content: `Faqat JSON massiv qaytar. ${languageName} tili bo'yicha test yarat va matematika yoki boshqa fanlarning mazmunini umuman ishlatma. Taqdim etilgan mavzu til o'rganishga aloqasiz bo'lsa, uning o'rniga shu tildan ${level} darajasidagi umumiy savol tuz. Hech qanday izoh yoki markdown tashqarida bo'lmasin. Sertifikat maqsadi: ${exam}.` },
+      { role: 'user', content: `"${topic}" mavzusida ${safeCount} ta test yarat. Qiyinlik: ${difficulty}. ${languageName} tili darajasi ${level} bo'lsin; grammar, vocabulary yoki ${exam} uslubidagi til topshirig'idan foydalan va izohni o'zbek tilida ber. Format: [{"q":"savol?","opts":["A","B","C","D"],"ans":0,"explanation":"izoh"}].` }
     ], 1500, 0.4);
 
     const jsonText = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
@@ -1008,7 +1044,13 @@ function normalizeWhiteboardPlan(plan, topic) {
   };
 
   const rawSteps = Array.isArray(plan.steps) ? plan.steps : [];
-  const stripDeTags = (val) => String(val ?? '').replace(/\[\[\/?DE\]\]/g, '').trim();
+  const stripDeTags = (val) => String(val ?? '').replace(/\[\[\/?(?:DE|EN)\]\]/gi, '').trim();
+  const normalizeGermanSpeechTags = (val) => String(val ?? '').replace(
+    /\[\[DE\]\]([\s\S]*?)\[\[\/DE\]\]/gi,
+    (tagged, phrase) => /\b(?:men|sen|biz|siz|ular|bugun|mana|bu|shu|nemis|tili|tilida|tuslangan|kesim|ega|har|doim|birinchi|ikkinchi|uchinchi|qoidasi|qoidaga|gap|jumla|degan|bo'ladi|bo‘lish|uchun|bilan|agar|demak|masalan|tarjimasi|o[’']?rinda|to[’']g[’']ri|noto[’']g[’']ri)\b/i.test(phrase)
+      ? phrase
+      : tagged
+  );
   norm.steps = rawSteps.map((st, i) => {
     let lines = [];
     if (Array.isArray(st.lines)) {
@@ -1040,7 +1082,7 @@ function normalizeWhiteboardPlan(plan, topic) {
     }
 
     const isPlaceholder = (v) => !v || /^(?:qisqa izoh|davomi|natija|o'zbek tilida.*|\.{2,})$/i.test(String(v).trim());
-    const cleanSpeech = isPlaceholder(st.speech) ? '' : String(st.speech).trim();
+    const cleanSpeech = isPlaceholder(st.speech) ? '' : normalizeGermanSpeechTags(st.speech).trim();
     const cleanSub = isPlaceholder(st.subtitle) ? '' : stripDeTags(st.subtitle);
     const linesSummary = lines.map(l => `${l.label || ''} ${l.text || ''}`.trim()).filter(Boolean).join(' | ');
     let resolvedResultBox = st.resultBox ? stripDeTags(st.resultBox) : '';
@@ -1192,12 +1234,86 @@ router.post('/whiteboard', async (req, res) => {
     const { topic } = req.body;
     if (!topic || !topic.trim()) return res.status(400).json({ message: 'Mavzu yoki savol kiritilmadi' });
     const cleanTopic = topic.trim();
+    const targetLang = req.body.targetLang === 'en' ? 'en' : req.body.targetLang === 'de' || !req.body.targetLang ? 'de' : null;
+    if (!targetLang) return res.status(400).json({ message: 'Faqat nemis yoki ingliz tili darsi tanlanishi mumkin.' });
+    const level = ['A1', 'A2', 'B1', 'B2'].includes(String(req.body.level).toUpperCase())
+      ? String(req.body.level).toUpperCase()
+      : 'B2';
+    const pythonAnalysis = { matched: false };
+    const verifiedBlock = '';
 
-    const vercelCtx = { req };
-    const pythonAnalysis = await callMathWorker({ action: 'analyze', question: cleanTopic }, vercelCtx).catch(() => ({ matched: false }));
-    const verifiedBlock = pythonAnalysis.matched && pythonAnalysis.prompt_facts
-      ? `\n\n${pythonAnalysis.prompt_facts}\nYuqoridagi Python hisob natijalari va o'xshash misollar 100% aniq — ulardan ZINHOR chetga chiqma!\n`
-      : '';
+    const germanSystemPrompt = `Sen EduBot'ning sabrli, aniq va jonli nemis tili ustozisan.
+O'quvchi savoli yoki dars mavzusi: "${cleanTopic}". Hozirgi daraja: ${level}. C1 pedagogik mahorat bilan o'rgat, lekin mazmunni o'quvchining CEFR darajasiga mosla.
+
+VAZIFANG: Nemis tili mavzusini boshlang'ich o'quvchiga o'zbek tilida aniq, qiziqarli va bosqichma-bosqich o'rgat. Avval qoida, keyin to'g'ri va noto'g'ri misolning sababini ko'rsat, so'ng o'quvchiga tekshirib ko'rish uchun sodda savol ber. Mavzudan chetga chiqma va berilgan darslik faktlariga zid qoida to'qima.
+
+FAQAT quyidagi shakldagi toza JSON qaytar:
+{
+  "title": "<mavzu nomi>",
+  "subject": "Nemis tili",
+  "boardType": "concept",
+  "steps": [
+    {
+      "step": 1,
+      "stepTitle": "1-qadam: <asosiy qoida>",
+      "speech": "<3-5 ta sodda, samimiy o'zbekcha gap. Nemischa har bir so'z, ibora va butun misol jumlani [[DE]]...[[/DE]] bilan o'ra; qolgan izohni sof o'zbekcha ayt.>",
+      "subtitle": "<qisqa o'zbekcha xulosa>",
+      "boardType": "concept",
+      "conceptCards": [{"title":"🎯 Qoida","text":"<qoida va qisqa izoh>"},{"title":"🇩🇪 Misol","text":"<nemischa misol va o'zbekcha tarjima>"}]
+    },
+    {
+      "step": 2,
+      "stepTitle": "2-qadam: <misollar tahlili>",
+      "speech": "<3-5 ta sodda gap: misolni bo'laklarga ajratib tushuntir, nemischa jumlalarni [[DE]]...[[/DE]] bilan o'ra.>",
+      "subtitle": "<eslab qolish uchun qoida>",
+      "boardType": "concept",
+      "conceptCards": [{"title":"✅ To'g'ri shakl","text":"<nemischa misol + qisqa o'zbekcha izoh>"},{"title":"⚠️ Ko'p uchraydigan xato","text":"<xato va nima uchun xato ekani>"}]
+    },
+    {
+      "step": 3,
+      "stepTitle": "3-qadam: <mustahkamlash>",
+      "speech": "<3-5 ta sodda gap: bitta yangi misol bilan qoidani mustahkamla, o'quvchini javob yozishga unda; nemischa iboralarni [[DE]]...[[/DE]] bilan o'ra.>",
+      "subtitle": "<qisqa yakun>",
+      "boardType": "concept",
+      "conceptCards": [{"title":"🧠 Yodda tuting","text":"<bitta aniq qoida>"},{"title":"✍️ Sizga savol","text":"<o'quvchiga bitta sodda mashq>"}]
+    }
+  ],
+  "textbook": {
+    "title": "<darslik yoki mavzu>",
+    "definition": "<aniq va qisqa ta'rif>",
+    "theorem": "<mavzuga oid grammatik qoida>",
+    "diagramNodes": [{"label":"Qoida","value":"<qisqa qoida>"},{"label":"Misol","value":"<nemischa qisqa misol>"}],
+    "diagramHint": "<o'zbekcha bir jumla>"
+  },
+  "practice": [
+    {"level":"oson","levelLabel":"Oson","question":"<qoidaga oid savol, javobi son bilan ifodalansin>","answer":"<son>"},
+    {"level":"ortacha","levelLabel":"O'rtacha","question":"<qoidaga oid savol, javobi son bilan ifodalansin>","answer":"<son>"},
+    {"level":"qiyin","levelLabel":"Sal qiyinroq","question":"<qoidaga oid savol, javobi son bilan ifodalansin>","answer":"<son>"}
+  ]
+}
+
+QAT'IY QOIDALAR:
+1. Har qadamda o'zbekcha ovozli izoh 3-5 ta to'liq, qisqa gap bo'lsin; samimiy gapir, keraksiz maqtov yoki sun'iy kirishlarni takrorlama.
+2. [[DE]] tegi ichida FAQAT haqiqiy nemischa so'z yoki jumla bo'lsin, o'zbekcha tarjima yoki grammatik izohni hech qachon teg ichiga yozma. To'g'ri namuna: "Kesim ikkinchi o'rinda turadi: [[DE]]Heute lernt Maria Deutsch.[[/DE]]. Bu "Bugun Mariya nemis tilini o'rganadi" degani." "2-o'rinda" kabi o'zbekcha ibora, son yoki tarjimani hech qachon tegga o'rama. Nemischa misol esingga kelmasa, tegsiz o'zbekcha izoh ber.
+3. "conceptCards" matnida nemischa misol va o'zbekcha tarjima birga ko'rinsin; formulani yoki grammatik qoidani vizual ajrat.
+4. Qoidaga to'g'ri kelmaydigan tarjima va mashq yaratma. "practice" javoblari qisqa, aniq son bo'lsin.`;
+
+    const englishSystemPrompt = `Sen EduBot'ning C1 pedagogik mahoratga ega, sabrli ingliz tili ustozisan.
+O'quvchi mavzusi: "${cleanTopic}". Hozirgi CEFR darajasi: ${level}. Maqsad: A1 dan B2 gacha o'rgatish va IELTS imtihoniga tayyorlash.
+Mavzuni o'zbek tilida aniq, qiziqarli, bosqichma-bosqich tushuntir. Grammar mavzusida qoida, gap tuzilishi, to'g'ri/noto'g'ri misol va sababini ko'rsat; vocabulary mavzusida tabiiy kontekst va tarjima ber. Speech ichidagi inglizcha so'z, ibora va jumlalarni [[EN]]...[[/EN]] tegi bilan belgila, izohni o'zbek tilida ber. IELTS mezonlari yoki rasmiy sertifikat/ballni uydirma.
+Faqat toza JSON qaytar:
+{
+  "title": "<mavzu nomi>",
+  "subject": "Ingliz tili",
+  "boardType": "concept",
+  "steps": [
+    {"step":1,"stepTitle":"1-qadam: Asosiy qoida","speech":"<3-5 sodda o'zbekcha gap, inglizcha namunalar [[EN]]...[[/EN]] tegi ichida>","subtitle":"<qisqa qoida>","boardType":"concept","conceptCards":[{"title":"🎯 Qoida","text":"<izoh>"},{"title":"🇬🇧 Misol","text":"<inglizcha misol va o'zbekcha tarjima>"}]},
+    {"step":2,"stepTitle":"2-qadam: Misollar va xatolar","speech":"<3-5 sodda o'zbekcha gap, inglizcha namunalar [[EN]] tegida>","subtitle":"<muhim farq>","boardType":"concept","conceptCards":[{"title":"✅ To'g'ri","text":"<misol va sabab>"},{"title":"⚠️ Ko'p uchraydigan xato","text":"<xato va tuzatish>"}]},
+    {"step":3,"stepTitle":"3-qadam: Mustahkamlash","speech":"<o'quvchiga bitta til mashqi ber; inglizcha matn [[EN]] tegida>","subtitle":"<yakuniy eslatma>","boardType":"concept","conceptCards":[{"title":"🧠 Yodda tuting","text":"<asosiy xulosa>"},{"title":"✍️ Sizga savol","text":"<ingliz tili bo'yicha savol>"}]}
+  ],
+  "textbook":{"title":"<mavzu>","definition":"<aniq ta'rif>","theorem":"<til qoidasi>","diagramNodes":[{"label":"Qoida","value":"<qisqa qoida>"},{"label":"Misol","value":"<misol>"}],"diagramHint":"<o'zbekcha izoh>"}
+}
+Qoidalar: mavzu tanlangan darajaga mos bo'lsin; mashq til o'rganish formatida bo'lsin; boshqa fan so'ralsa, yechim bermay, o'quvchini ingliz tili mavzusiga qaytar.`;
 
     const systemPrompt = `Sen O'zbekistonning eng bilimli, aniq va tushunarli ustozisan (EduBot Doska Ustoz).
 O'quvchi savoli: "${cleanTopic}".${verifiedBlock}
@@ -1278,10 +1394,15 @@ QAT'IY QOIDALAR:
 7. "textbook" bo'limida O'zbekiston maktab darsliklaridagi (Algebra, Geometriya, Matematika) haqiqiy va aniq ta'rif hamda teorema/qoidani yoz!
 8. AGAR savol NEMIS TILI (Deutsch, S. Saidov grammatikasi, artikl, fe'l, kelishik, zamon, gap tuzilishi) haqida bo'lsa: "boardType": "concept" va "conceptCards" ishlat; "speech" ichidagi HAR BIR nemischa so'z, ibora yoki misol gapni [[DE]]...[[/DE]] tegi bilan o'ra (masalan: "Misol: [[DE]]Der Schüler lernt fleißig.[[/DE]] — bu yerda kesim 2-o'rinda"), shunda nemis diktori sof nemischa talaffuzda o'qiydi! "lines", "subtitle" va "conceptCards" ga [[DE]] qo'yma.`;
 
+    const activeSystemPrompt = targetLang === 'de' ? germanSystemPrompt : englishSystemPrompt;
+    const userPrompt = targetLang === 'de'
+      ? `"${cleanTopic}" nemis tili mavzusini yuqoridagi JSON shaklida o'rgatuvchi, uch bosqichli jonli dars qilib tuz.`
+      : `"${cleanTopic}" mavzusini ${level} darajasidagi ingliz tili o'quvchisiga mos uch bosqichli dars qilib tuz.`;
+
     const plan = await buildVerifiedWhiteboardResponse([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: `"${cleanTopic}" mavzusini avval selfCheck da tekshirib, keyin 3 qadamda juda aniq hisob, ko'rgazmali yechim, 2 ta to'g'ri o'xshash misol va batafsil ovozli tushuntirish bilan JSON tuz.` }
-    ], cleanTopic, '', pythonAnalysis, vercelCtx);
+      { role: 'system', content: activeSystemPrompt },
+      { role: 'user', content: userPrompt }
+    ], cleanTopic, '', pythonAnalysis, null);
 
     res.json({ success: true, plan });
   } catch (err) {
@@ -1571,7 +1692,7 @@ function spawnOneshotTTS(text, voice, rate = '+0%', pitch = '+0Hz') {
 
 function resolveTtsRate(voice, rate) {
   if (rate && /^[+-]\d{1,2}%$/.test(rate)) return rate;
-  return String(voice || '').toLowerCase().startsWith('uz-') ? '-10%' : '+0%';
+  return String(voice || '').toLowerCase().startsWith('uz-') ? '+30%' : '+0%';
 }
 
 function generateTTSBuffer(text, voice = 'uz-UZ-MadinaNeural', rate = '', pitch = '+0Hz') {

@@ -38,7 +38,7 @@ const AdminApp = () => {
 
     useEffect(() => {
         if (isAuthenticated) {
-            const token = localStorage.getItem('edubot_token');
+            const token = window.getAuthToken ? window.getAuthToken() : sessionStorage.getItem('edubot_token');
             const fetchData = async () => {
                 try {
                     const s = await fetch(`${API}/admin/stats`, { headers: { Authorization: `Bearer ${token}` }}).then(r => r.json());

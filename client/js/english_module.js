@@ -117,8 +117,8 @@ function enUi() {
       quizTitle: 'Mavzu bo‘yicha qisqa test',
       quizCorrect: 'To‘g‘ri!',
       quizWrong: 'Noto‘g‘ri — maslahatga qarang:',
-      completeBtn: 'Darsni yakunlash (+XP)',
-      completedMsg: 'Ajoyib! Mavzu muvaffaqiyatli yakunlandi va XP qo‘shildi!',
+      completeBtn: 'Darsni yakunlash (+Ball)',
+      completedMsg: 'Ajoyib! Mavzu muvaffaqiyatli yakunlandi va Ball qo‘shildi!',
       nextTopicBtn: 'Keyingi mavzu →'
     },
     en: {
@@ -155,8 +155,8 @@ function enUi() {
       quizTitle: 'Topic Check Quiz',
       quizCorrect: 'Correct!',
       quizWrong: 'Not quite — check the hint:',
-      completeBtn: 'Complete Lesson (+XP)',
-      completedMsg: 'Awesome! Lesson completed and XP awarded!',
+      completeBtn: 'Complete Lesson (+Balls)',
+      completedMsg: 'Awesome! Lesson completed and points awarded!',
       nextTopicBtn: 'Next Topic →'
     },
     de: {
@@ -193,8 +193,8 @@ function enUi() {
       quizTitle: 'Kurzer Thementest',
       quizCorrect: 'Richtig!',
       quizWrong: 'Nicht ganz — siehe Tipp:',
-      completeBtn: 'Lektion abschließen (+XP)',
-      completedMsg: 'Super! Lektion abgeschlossen und XP gutgeschrieben!',
+      completeBtn: 'Lektion abschließen (+Ball)',
+      completedMsg: 'Super! Lektion abgeschlossen und Ball gutgeschrieben!',
       nextTopicBtn: 'Nächstes Thema →'
     }
   };
@@ -469,7 +469,7 @@ function renderEnglishTopics(level) {
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                <span style="font-size:0.74rem;font-weight:800;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:8px;">+${t.xp} XP</span>
+                <span style="font-size:0.74rem;font-weight:800;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:3px 8px;border-radius:8px;">+${t.xp} Ball</span>
                 <button style="padding:7px 12px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="event.stopPropagation();openEnglishTopic('${curEnglishLevel}', ${t.id}, 1)">${ui.openBtn}</button>
               </div>
             </div>
@@ -506,6 +506,9 @@ function openEnglishTopic(level, topicId, stage = 1) {
   const ui = enUi();
   const dp = getEnglishProgress();
   const isDone = dp[`${curEnglishLevel}_${topic.id}`] && dp[`${curEnglishLevel}_${topic.id}`].passed;
+  if (typeof saveLessonVocabulary === 'function') {
+    saveLessonVocabulary('en', topic.vocabulary || [], topic.title);
+  }
 
   det.innerHTML = `
     <div style="animation:fadeIn .22s ease;">
@@ -513,7 +516,7 @@ function openEnglishTopic(level, topicId, stage = 1) {
         <button class="daxshat-back-btn" onclick="renderEnglishTopics('${curEnglishLevel}')">${ui.backTopics} (${curEnglishLevel})</button>
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="padding:5px 10px;border-radius:8px;background:${isDone ? '#dcfce7' : 'rgba(2,132,199,0.12)'};color:${isDone ? '#047857' : '#0284c7'};font-weight:800;font-size:0.78rem;">
-            ${isDone ? ui.donePill : `+${topic.xp} XP`}
+            ${isDone ? ui.donePill : `+${topic.xp} Ball`}
           </span>
         </div>
       </div>
@@ -528,6 +531,7 @@ function openEnglishTopic(level, topicId, stage = 1) {
           <button onclick="openEnglishVoiceStudio('${curEnglishLevel}','teil1')" style="padding:9px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:0.82rem;cursor:pointer;">
             🎙️ ${ui.s4}
           </button>
+          <button class="deutsch-stage-tab" type="button" onclick="openMyVocabulary()">📚 Mening lug‘atim</button>
         </div>
 
         <div class="deutsch-stage-tabs">
@@ -647,6 +651,7 @@ function renderEnglishStageBody() {
         <div style="display:flex;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
           <button onclick="speakEnglishWord('${escEn(card.example || card.word).replace(/'/g, "\\'")}', false)" style="padding:8px 14px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">🔊 ${ui.listen}</button>
           <button onclick="speakEnglishWord('${escEn(card.example || card.word).replace(/'/g, "\\'")}', true)" style="padding:8px 14px;border:1px solid #f59e0b;border-radius:10px;background:#fef3c7;color:#b45309;font-weight:800;cursor:pointer;">🐢 ${ui.slow}</button>
+          <button class="deutsch-tts-mini" onclick="checkCurrentEnglishFlashPronunciation()">🎙️ Talaffuzni tekshirish</button>
         </div>
 
         <div style="display:flex;justify-content:space-between;margin-top:16px;">
@@ -661,9 +666,18 @@ function renderEnglishStageBody() {
 
   // Stage 3: Quiz & Completion
   const qs = topic.questions || [];
+  const quizWasOpen = Boolean(document.getElementById('englishTopicQuizModal')?.classList.contains('open'));
   body.innerHTML = `
+    <button class="lesson-test-launch" type="button" onclick="openLessonQuizModal('englishTopicQuizModal')">
+      ${ui.quizTitle}
+      <small>${qs.length} ta savol • har to‘g‘ri javobga 1 Ball</small>
+    </button>
+    <div id="englishTopicQuizModal" class="lesson-quiz-overlay" onclick="if(event.target===this)closeLessonQuizModal('englishTopicQuizModal')">
+      <section class="lesson-quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="englishTopicQuizTitle" onclick="event.stopPropagation()">
+        <button type="button" class="lesson-quiz-close" onclick="closeLessonQuizModal('englishTopicQuizModal')" aria-label="Testni yopish">×</button>
+        <h2 id="englishTopicQuizTitle">${ui.quizTitle}</h2>
+        <p class="lesson-quiz-subtitle">Har bir to‘g‘ri javob uchun 1 Ball. Darsni yakunlash uchun kamida 60% to‘g‘ri javob bering.</p>
     <div style="display:grid;gap:12px;">
-      <h3 style="margin:0;font-size:1rem;font-weight:900;">${ui.quizTitle}</h3>
       ${qs.map((item, qIdx) => {
         const chosen = curEnQuizState[qIdx];
         const answered = chosen !== undefined;
@@ -702,18 +716,49 @@ function renderEnglishStageBody() {
         🎉 ${ui.completedMsg}
       </div>
     </div>
+      </section>
+    </div>
   `;
+  if (quizWasOpen) openLessonQuizModal('englishTopicQuizModal');
+}
+
+function checkCurrentEnglishFlashPronunciation() {
+  const topic = getCurrentEnglishTopic();
+  const vocab = topic?.vocabulary || [];
+  const word = vocab[curEnFlashIdx % Math.max(vocab.length, 1)];
+  if (word && typeof checkLessonWordPronunciation === 'function') {
+    checkLessonWordPronunciation('en', word.word);
+  }
 }
 
 function answerEnglishQuiz(qIdx, oIdx) {
   if (curEnQuizState[qIdx] !== undefined) return;
   curEnQuizState[qIdx] = oIdx;
+  const topic = getCurrentEnglishTopic();
+  if (topic?.questions?.[qIdx]?.ans === oIdx && typeof recordServerXP === 'function') {
+    recordServerXP(1, 'quiz', 'English: mikro-test');
+  }
   renderEnglishStageBody();
 }
 
 function completeEnglishLesson(topicId, xpReward) {
   const dp = getEnglishProgress();
-  dp[`${curEnglishLevel}_${topicId}`] = { passed: true, at: new Date().toISOString() };
+  const topic = getCurrentEnglishTopic();
+  const questions = topic?.questions || [];
+  const answered = questions.filter((_, index) => curEnQuizState[index] !== undefined).length;
+  const correct = questions.filter((question, index) => curEnQuizState[index] === question.ans).length;
+  if (questions.length && (answered !== questions.length || correct < Math.ceil(questions.length * 0.6))) {
+    alert('Darsni yakunlash uchun mikro-testning barcha savollariga javob bering va kamida 60% to‘g‘ri ishlang.');
+    return;
+  }
+  const key = `${curEnglishLevel}_${topicId}`;
+  const wasDone = Boolean(dp[key]?.passed);
+  if (wasDone) {
+    const existingBanner = document.getElementById('englishCompleteBanner');
+    if (existingBanner) existingBanner.style.display = 'block';
+    return;
+  }
+  dp[key] = { passed: true, score: correct, total: questions.length, at: new Date().toISOString() };
   saveEnglishProgress(dp);
 
   // Sync with main COURSES progress bar (Course #8)

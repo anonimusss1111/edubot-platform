@@ -441,14 +441,39 @@
   // ===== DYNAMIC GERMAN TOPIC LESSON BUILDER (100% TEXTBOOK STRICT) =====
   function tagGermanInlineSpeech(uzText) {
     const deLeadRe = /^(der|die|das|den|dem|des|ein|eine|einen|einem|eines|kein|keine|ich|du|er|sie|es|wir|ihr|man|sich|mit|für|ohne|um|wenn|als|ob|weil|dass|da|damit|deshalb|trotz|wegen|während|statt|wird|wurde|worden|hätte|wäre|würde|hat|ist|sind|war|hatte|kann|muss|darf|soll|nicht|auf|an|in|vor|über|unter|neben|hinter|zwischen|heute|morgen|gestern|alle|zwei|drei|viel|immer|beinahe|fast|etwas|nichts|schon|bald|hier|dort|mein|dein|sein|unser|nominativ|akkusativ|dativ|genitiv|präteritum|perfekt|plusquamperfekt|futur|passiv|konjunktiv|infinitiv|partizip|nebensatz|subjekt|prädikat)\b/i;
-    return String(uzText || '').replace(/«([^»]+)»/g, (full, inner) => {
+    const germanTerms = [
+      'der einfache Satz', 'Reflexive Verben', 'Das Alphabet', 'Buchstabe', 'Umlaut', 'Eszett',
+      'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer',
+      'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'man', 'sich', 'nicht', 'und', 'oder',
+      'Nominativ', 'Akkusativ', 'Dativ', 'Genitiv', 'Präteritum', 'Perfekt', 'Plusquamperfekt',
+      'Futur', 'Passiv', 'Konjunktiv', 'Infinitiv', 'Partizip', 'Nebensatz', 'Hauptsatz',
+      'Subjekt', 'Prädikat', 'Modalverb', 'Modalverben', 'Nullartikel', 'Indefinitpronomen',
+      'Nominalisierung', 'Doppelkonnektoren', 'Verb', 'Verben', 'Nomen', 'Adjektiv', 'Adjektive',
+      'Präposition', 'Präpositionen', 'Artikel', 'Satz', 'Sätze', 'Student', 'Schüler', 'Wasser',
+      'Vater', 'Jahr', 'Zeit'
+    ];
+    const tagGermanPhrase = (inner) => {
       const trimmed = inner.trim();
-      if (!trimmed || /\[\[DE\]\]/i.test(trimmed)) return full;
+      if (!trimmed || /\[\[DE\]\]/i.test(trimmed)) return inner;
       const cleanDeCheck = trimmed.replace(/[….,!?;:()]/g, '').trim();
       const isDe = /[äöüßÄÖÜ]/.test(cleanDeCheck)
         || deLeadRe.test(cleanDeCheck)
         || /^[A-Z][a-z]+\s+[a-zäöüß]+/.test(cleanDeCheck);
-      return isDe ? `[[DE]]${trimmed}[[/DE]]` : full;
+      return isDe ? `[[DE]]${trimmed}[[/DE]]` : inner;
+    };
+
+    return String(uzText || '').replace(/«([^»]+)»/g, (full, inner) => {
+      const tagged = tagGermanPhrase(inner);
+      return tagged === inner ? full : tagged;
+    }).replace(/(\[\[DE\]\][\s\S]*?\[\[\/DE\]\])|([^[]+)/gi, (part, existingTag, plainText) => {
+      if (existingTag) return existingTag;
+      let output = plainText;
+      for (const term of germanTerms) {
+        const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        output = output.replace(new RegExp(`(^|[^A-Za-zÄÖÜäöüß])(${escaped})(?=$|[^A-Za-zÄÖÜäöüß])`, 'gi'),
+          (match, before, found) => `${before}[[DE]]${found}[[/DE]]`);
+      }
+      return output;
     });
   }
 
@@ -471,7 +496,7 @@
     let matched = null;
     let matchedLvl = 'A1';
 
-    const exactMatch = cleanQ.match(/^DEUTSCH::(A1|A2|B1|B2)::(\d+)$/i);
+    const exactMatch = cleanQ.match(/^DEUTSCH::(A1|A2|B1|B2|C1)::(\d+)$/i);
     if (exactMatch) {
       matchedLvl = exactMatch[1].toUpperCase();
       const targetId = parseInt(exactMatch[2], 10);
@@ -479,7 +504,7 @@
     }
 
     if (!matched) {
-      for (const lvl of ['A1', 'A2', 'B1', 'B2']) {
+      for (const lvl of ['A1', 'A2', 'B1', 'B2', 'C1']) {
         if (!levels[lvl] || !levels[lvl].topics) continue;
         for (const t of levels[lvl].topics) {
           const tTitle = (t.title || '').toLowerCase();
@@ -509,16 +534,25 @@
     const steps = [];
 
     // 1-QADAM: Mavzu mohiyati va Oltin Formula
+    const summaryText = sr.summary || matched.titleUz;
     const s1Cards = [
-      { title: `🎯 Mavzu mohiyati (${sr.section || matchedLvl}):`, text: sr.summary || matched.titleUz }
+      { title: `🎯 Mavzu mohiyati (${sr.section || matchedLvl}):`, text: summaryText }
     ];
-    if (r0.formula) s1Cards.push({ title: '🔑 Oltin Formula:', text: r0.formula });
+    if (r0.formula) {
+      const cardTitle = r0.title === "Darsni o'rganish tartibi" ? "📚 O'rganish tartibi:" : "🔑 Oltin Formula:";
+      s1Cards.push({ title: cardTitle, text: r0.formula });
+    }
     if (ex0) s1Cards.push({ title: '🇩🇪 Asosiy namuna:', text: `«${ex0.de}» → ${ex0.uz}` });
 
-    let s1Speech = `Assalomu alaykum! Bugun siz bilan Sano Saidov darsligidan [[DE]]${matched.title}[[/DE]], ya'ni «${matched.titleUz}» mavzusini juda sodda va umrbod esda qoladigan qilib o'rganamiz. ` +
-      `Avvalo asosiy qoidani tushunib olaylik: ${tagGermanInlineSpeech(sr.summary || matched.titleUz)}. `;
+    const topicVoiceScript = String(b.voiceScriptUz || '').trim();
+    const hasSpecificVoiceScript = topicVoiceScript && !/mavzusini boshlaymiz\.$/i.test(topicVoiceScript);
+    const topicName = matched.titleUz || matched.title;
+    let s1Speech = hasSpecificVoiceScript
+      ? `${tagGermanInlineSpeech(topicVoiceScript)} `
+      : `Assalomu alaykum! Bugun ${topicName} mavzusini o'rganamiz. ${tagGermanInlineSpeech(sr.summary || 'Asosiy qoidani misollar orqali ko‘rib chiqamiz.')}. `;
     if (ex0) {
-      s1Speech += `Keling, darhol bitta jonli misolni nemis tilida eshitamiz: [[DE]]${ex0.de}[[/DE]]. Bu o'zbek tilida «${ex0.uz}» deganidir.`;
+      const exampleMeaning = String(ex0.uz || '').trim().replace(/[.!?]+$/, '');
+      s1Speech += `Keling, bitta misolni eshitamiz: [[DE]]${ex0.de}[[/DE]]. Ma'nosi: ${exampleMeaning}.`;
     }
     steps.push({
       step: 1,
@@ -604,20 +638,27 @@
 
     // 4-QADAM: S. Saidov Jadvali va Yakuniy Xulosa
     if (rows.length > 0) {
-      const tableCards = rows.slice(0, 3).map((row, idx) => ({
-        title: `${idx + 1}. ${row[0] || 'Qoida'}:`,
-        text: row.slice(1).filter(Boolean).join('  →  ')
-      }));
-      tableCards.push({ title: '💎 Yakuniy xulosa:', text: sr.summary || matched.titleUz });
+      const tableCards = Array.isArray(b.reviewCards)
+        ? b.reviewCards
+        : rows.slice(0, 3).map((row, idx) => ({
+          title: `${idx + 1}. ${row[0] || 'Qoida'}:`,
+          text: row.slice(1).filter(Boolean).join('  →  ')
+        }));
+      if (!Array.isArray(b.reviewCards)) {
+        tableCards.push({ title: '💎 Yakuniy xulosa:', text: summaryText });
+      }
 
-      const spokenRows = rows.slice(0, 2).map((row) => {
+      const spokenRows = rows.slice(0, 5).map((row) => {
         const deBits = row.slice(1).map(extractGermanCellText).filter(Boolean);
         const deSample = deBits[0] ? `[[DE]]${deBits[0]}[[/DE]]` : '';
         return `${row[0]}: ${deSample}`.trim();
       }).filter(Boolean).join('. ');
 
-      const s4Speech = `Endi Sano Saidov jadvalidagi shakllarni mustahkamlaymiz. ${spokenRows ? spokenRows + '. ' : ''}` +
-        `Yodda tuting: ${tagGermanInlineSpeech(sr.summary || matched.titleUz)}. Endi o'zingizni sinab ko'rish uchun savollarga o'tamiz!`;
+      const reviewScript = String(b.reviewVoiceScriptUz || '').trim();
+      const s4Speech = reviewScript
+        ? tagGermanInlineSpeech(reviewScript)
+        : `Endi Sano Saidov jadvalidagi shakllarni mustahkamlaymiz. ${spokenRows ? spokenRows + '. ' : ''}` +
+          `Yodda tuting: ${tagGermanInlineSpeech(summaryText)}. Endi o'zingizni sinab ko'rish uchun savollarga o'tamiz!`;
 
       steps.push({
         step: steps.length + 1,
@@ -779,6 +820,38 @@
       .trim();
   }
 
+  function getSpeechSegments(text, defaultVoice) {
+    const raw = String(text || '');
+    const segments = [];
+    const languageTag = /\[\[(DE|EN)\]\]([\s\S]*?)\[\[\/\1\]\]/gi;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = languageTag.exec(raw))) {
+      const before = cleanSpeechText(raw.slice(lastIndex, match.index));
+      const sample = cleanSpeechText(match[2]);
+      if (before) segments.push({ text: before, voice: defaultVoice });
+      if (sample) {
+        segments.push({
+          text: sample,
+          voice: match[1].toUpperCase() === 'DE' ? 'de-DE-KatjaNeural' : 'en-US-AriaNeural'
+        });
+      }
+      lastIndex = languageTag.lastIndex;
+    }
+
+    const after = cleanSpeechText(raw.slice(lastIndex).replace(/\[\[\/?(?:DE|EN)\]\]/gi, ''));
+    if (after) segments.push({ text: after, voice: defaultVoice });
+    return segments;
+  }
+
+  function getPlaybackSegments(text, defaultVoice) {
+    const raw = String(text || '');
+    if (/\[\[EN\]\]/i.test(raw)) return getSpeechSegments(raw, defaultVoice);
+    const clean = cleanSpeechText(tagGermanInlineSpeech(raw));
+    return clean ? [{ text: clean, voice: defaultVoice }] : [];
+  }
+
   function fetchTTSAudioBytes(cleanText, voice) {
     const encoded = encodeURIComponent(cleanText);
     if (encoded.length <= 1000 && !cleanText.includes('[[DE]]')) {
@@ -832,9 +905,8 @@
   }
 
   function preloadStepAudio(text, voice) {
-    const cleanText = cleanSpeechText(text);
-    if (!cleanText) return;
-    getOrDecodeAudioBuffer(cleanText, voice).catch(() => {});
+    getPlaybackSegments(text, voice || state.selectedVoice || 'uz-UZ-MadinaNeural')
+      .forEach((segment) => getOrDecodeAudioBuffer(segment.text, segment.voice).catch(() => {}));
   }
 
   function playDecodedBuffer(actx, buf, onEnd, mySession) {
@@ -880,8 +952,9 @@
       return;
     }
 
-    const cleanText = cleanSpeechText(text);
-    if (!cleanText) {
+    const voice = state.selectedVoice || 'uz-UZ-MadinaNeural';
+    const segments = getPlaybackSegments(text, voice);
+    if (!segments.length) {
       if (onEnd) {
         fallbackAdvanceTimer = setTimeout(() => {
           if (mySession === speechSessionId) onEnd();
@@ -890,59 +963,76 @@
       return;
     }
 
-    const voice = state.selectedVoice || 'uz-UZ-MadinaNeural';
     const actx = getAudioCtx();
     if (actx && actx.state === 'suspended') {
       actx.resume().catch(() => {});
     }
 
-    if (actx) {
-      getOrDecodeAudioBuffer(cleanText, voice)
-        .then(buf => {
-          if (!buf) throw new Error('Empty audio buffer');
-          playDecodedBuffer(actx, buf, onEnd, mySession);
+    function playSegment(index) {
+      if (mySession !== speechSessionId || !state.isPlaying || state.isMuted) return;
+      if (index >= segments.length) {
+        state.mascot.isSpeaking = false;
+        if (onEnd) onEnd();
+        return;
+      }
+
+      const segment = segments[index];
+      const advance = () => playSegment(index + 1);
+      if (actx) {
+        getOrDecodeAudioBuffer(segment.text, segment.voice)
+          .then(buf => {
+            if (!buf) throw new Error('Empty audio buffer');
+            playDecodedBuffer(actx, buf, advance, mySession);
+          })
+          .catch(err => {
+            if (mySession !== speechSessionId) return;
+            console.warn('Neural TTS notice:', err.message);
+            state.mascot.isSpeaking = false;
+            const estimatedDuration = Math.max(1500, segment.text.length * 60);
+            fallbackAdvanceTimer = setTimeout(advance, estimatedDuration);
+          });
+        return;
+      }
+
+      fetchTTSAudioBytes(segment.text, segment.voice)
+        .then(arr => {
+          if (mySession !== speechSessionId || !state.isPlaying || state.isMuted) return;
+          const blobUrl = URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
+          const audio = new Audio(blobUrl);
+          let settled = false;
+          currentAudioEl = audio;
+          audio.onplay = () => { state.mascot.isSpeaking = true; };
+          audio.onended = () => {
+            if (settled) return;
+            settled = true;
+            URL.revokeObjectURL(blobUrl);
+            state.mascot.isSpeaking = false;
+            if (currentAudioEl === audio) currentAudioEl = null;
+            if (mySession === speechSessionId) advance();
+          };
+          const handleAudioError = () => {
+            if (settled) return;
+            settled = true;
+            URL.revokeObjectURL(blobUrl);
+            state.mascot.isSpeaking = false;
+            if (currentAudioEl === audio) currentAudioEl = null;
+            if (mySession === speechSessionId) {
+              console.warn('Neural TTS notice: audio playback failed');
+              fallbackAdvanceTimer = setTimeout(advance, Math.max(1500, segment.text.length * 60));
+            }
+          };
+          audio.onerror = handleAudioError;
+          return audio.play().catch(handleAudioError);
         })
         .catch(err => {
           if (mySession !== speechSessionId) return;
           console.warn('Neural TTS notice:', err.message);
           state.mascot.isSpeaking = false;
-          const estimatedDuration = Math.max(2500, cleanText.length * 60);
-          if (onEnd) {
-            fallbackAdvanceTimer = setTimeout(() => {
-              if (mySession === speechSessionId) onEnd();
-            }, estimatedDuration);
-          }
+          fallbackAdvanceTimer = setTimeout(advance, Math.max(1500, segment.text.length * 60));
         });
-      return;
     }
 
-    // HTML5 Audio fallback when Web Audio API is unavailable
-    fetchTTSAudioBytes(cleanText, voice)
-      .then(arr => {
-        if (mySession !== speechSessionId || !state.isPlaying || state.isMuted) return;
-        const blobUrl = URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
-        const audio = new Audio(blobUrl);
-        currentAudioEl = audio;
-        audio.onplay = () => { state.mascot.isSpeaking = true; };
-        audio.onended = () => {
-          URL.revokeObjectURL(blobUrl);
-          state.mascot.isSpeaking = false;
-          if (currentAudioEl === audio) currentAudioEl = null;
-          if (mySession === speechSessionId && onEnd) onEnd();
-        };
-        return audio.play();
-      })
-      .catch(err => {
-        if (mySession !== speechSessionId) return;
-        console.warn('Neural TTS notice:', err.message);
-        state.mascot.isSpeaking = false;
-        const estimatedDuration = Math.max(2500, cleanText.length * 60);
-        if (onEnd) {
-          fallbackAdvanceTimer = setTimeout(() => {
-            if (mySession === speechSessionId) onEnd();
-          }, estimatedDuration);
-        }
-      });
+    playSegment(0);
   }
 
   // ===== DRAWING ENGINE =====
@@ -2395,10 +2485,10 @@
     const maxCardTextW = cardW - (isMobile ? 22 : 30);
 
     // Choose body font & gap so all cards always fit cleanly inside canvas height
-    let bodyFont = isMobile ? 12 : 14.5;
-    let titleFont = isMobile ? 12 : 14;
-    let cardGap = isMobile ? 7 : 10;
-    let headPad = isMobile ? 30 : 38;
+    let bodyFont = isMobile ? 10.5 : 13.5;
+    let titleFont = isMobile ? 10.5 : 13;
+    let cardGap = isMobile ? 6 : 8;
+    let headPad = isMobile ? 28 : 34;
     let layouts = [];
 
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -3382,7 +3472,9 @@
       } else {
         setTimeout(() => {
           if (state.activeLesson === lesson && state.currentStepIndex === stepIdx) {
-            openEndPracticePanel(true);
+            if (lesson.boardType !== 'concept' && !/deutsch|english|nemis|ingliz/i.test(lesson.subject || '')) {
+              openEndPracticePanel(true);
+            }
           }
         }, 900);
       }
@@ -3417,11 +3509,11 @@
     const playPauseBtn = document.getElementById('wbPlayPauseBtn');
 
     if (titleEl) {
-      titleEl.innerText = String(lesson.title || lesson.topic || '').replace(/\[\[\/?DE\]\]/g, '');
+      titleEl.innerText = String(lesson.title || lesson.topic || '').replace(/\[\[\/?(?:DE|EN)\]\]/gi, '');
       titleEl.style.color = '#ffffff';
     }
     if (stepCountEl) stepCountEl.innerText = `${step.step}-qadam / ${step.totalSteps || lesson.steps.length}`;
-    if (subTextEl) subTextEl.innerText = String(step.speech || step.subtitle || '').replace(/\[\[\/?DE\]\]/g, '');
+    if (subTextEl) subTextEl.innerText = String(step.speech || step.subtitle || '').replace(/\[\[\/?(?:DE|EN)\]\]/gi, '');
     if (playPauseBtn) playPauseBtn.innerHTML = '⏸';
 
     // Play sounds
@@ -3446,6 +3538,11 @@
     state.isPlaying = true;
 
     resetPracticeStateForLesson(lesson);
+    const languageLesson = lesson.boardType === 'concept' || /deutsch|english|nemis|ingliz/i.test(lesson.subject || '');
+    const practiceButton = document.getElementById('wbOpenPracticeBtn');
+    const practicePanel = document.getElementById('wbEndPracticePanel');
+    if (practiceButton) practiceButton.style.display = languageLesson ? 'none' : '';
+    if (practicePanel) practicePanel.style.display = languageLesson ? 'none' : '';
 
     // Reset mascot position
     if (state.canvas) {
@@ -4664,7 +4761,7 @@
     if (backBtn) backBtn.style.display = '';
     const askInp = document.getElementById('whiteboardAskInput');
     if (askInp) {
-      askInp.placeholder = "Istalgan savol yoki misolni yozing (masalan: 1+1, 2x+5=15, Pifagor, Fotosintez)...";
+      askInp.placeholder = "Nemis yoki ingliz tili mavzusini yozing...";
     }
     wbMountedHost = null;
   };
@@ -4680,7 +4777,7 @@
     const backBtn = document.getElementById('whiteboardBackBtn');
     if (backBtn) backBtn.style.display = 'none';
     const askInp = document.getElementById('whiteboardAskInput');
-    if (askInp) askInp.placeholder = "Shu mavzu bo'yicha istalgan savol yozing...";
+    if (askInp) askInp.placeholder = "Shu til mavzusi bo'yicha savol yozing...";
 
     setTimeout(resizeCanvas, 30);
     setTimeout(resizeCanvas, 180);
@@ -4688,6 +4785,8 @@
     const germanLesson = getGermanTopicLesson(topicQuery);
     if (germanLesson) {
       loadLesson(germanLesson);
+    } else if (topicQuery) {
+      window.openWhiteboardWithTopic(topicQuery);
     }
   };
 
@@ -4709,28 +4808,18 @@
       window.setChatMode('whiteboard', true);
     }
 
-    // 2. Check if we can solve it locally immediately (0ms instant response)
-    const localSolution = solveMathLocally(cleanTopic);
-    if (localSolution) {
-      loadLesson(localSolution);
-      return;
-    }
+    const targetLang = document.getElementById('chatLanguage')?.value === 'en' ? 'en' : 'de';
+    const levelValue = document.getElementById('chatLevel')?.value || 'B2';
+    const targetLevel = ['A1', 'A2', 'B1', 'B2', 'C1'].includes(levelValue) ? levelValue : 'B2';
 
-    // 2.5 Check if this is a German topic (100% textbook strict)
+    // Use verified local German lessons when available.
     const germanLesson = getGermanTopicLesson(cleanTopic);
-    if (germanLesson) {
+    if (targetLang === 'de' && germanLesson) {
       loadLesson(germanLesson);
       return;
     }
 
-    // 3. Check if we have a direct visual simulation preset
-    const preset = findPreset(cleanTopic);
-    if (preset) {
-      loadLesson(preset);
-      return;
-    }
-
-    // 4. Query AI backend — keep strictly on current German topic if inside Deutsch
+    // Query the language-learning tutor; math and unrelated subject presets are not used here.
     const aiTopicPrompt = (activeEmbedded && state.activeLesson && state.activeLesson.topic)
       ? `${state.activeLesson.topic} (Nemis tili — S. Saidov darsligi): ${cleanTopic}`
       : cleanTopic;
@@ -4756,19 +4845,18 @@
       subTextEl.innerText = `AI «${cleanTopic}» bo'yicha dars tayyorlamoqda...`;
     }
 
-    // Allow enough time for Python-verified 3-step AI solution before fallback
+    // Keep the board language-focused if AI generation is delayed.
     let resolved = false;
     const fallbackTimer = setTimeout(() => {
       if (!resolved && state.isLoading) {
         resolved = true;
-        state.isLoading = false;
-        loadLesson(generateDynamicFallback(cleanTopic));
+        showWhiteboardError('AI javobi kechikyapti. Internetni tekshirib, yana urinib ko‘ring.');
       }
     }, 11500);
 
     // Fire AI request in parallel
     try {
-      const token = localStorage.getItem('edubot_token') || '';
+      const token = (window.getAuthToken ? window.getAuthToken() : sessionStorage.getItem('edubot_token')) || '';
       const controller = new AbortController();
       const aiTimeout = setTimeout(() => controller.abort(), 22000);
 
@@ -4778,18 +4866,17 @@
           'Content-Type': 'application/json',
           'Authorization': token ? `Bearer ${token}` : ''
         },
-        body: JSON.stringify({ topic: aiTopicPrompt }),
+        body: JSON.stringify({ topic: aiTopicPrompt, targetLang, level: targetLevel }),
         signal: controller.signal
       });
 
       clearTimeout(aiTimeout);
 
       if (!resolved) {
-        // AI responded before fallback timer — use AI result directly
         clearTimeout(fallbackTimer);
         resolved = true;
-        state.isLoading = false;
         const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'AI darsni yaratolmadi.');
         if (data && data.success && data.plan) {
           if (data.plan.steps) {
             data.plan.steps.forEach(st => {
@@ -4804,10 +4891,9 @@
           }
           loadLesson(data.plan);
         } else {
-          loadLesson(generateDynamicFallback(cleanTopic));
+          showWhiteboardError(data.message || 'AI dars rejasini qaytarmadi.');
         }
       } else {
-        // Fallback already shown — upgrade lesson if AI gave good result
         try {
           const data = await res.json();
           if (data && data.success && data.plan && data.plan.steps && data.plan.steps.length) {
@@ -4825,15 +4911,15 @@
             // Silently upgrade to AI lesson
             window.upgradeWhiteboardLesson(data.plan);
           }
-        } catch (e) {}
+        } catch (e) {
+          console.warn('Late whiteboard response could not be applied:', e.message);
+        }
       }
     } catch (err) {
-      if (!resolved) {
+      if (state.isLoading) {
         clearTimeout(fallbackTimer);
         resolved = true;
-        state.isLoading = false;
-        console.warn('AI Whiteboard fallback:', err);
-        loadLesson(generateDynamicFallback(cleanTopic));
+        showWhiteboardError(err.message || 'AI darsini yaratishda xato yuz berdi.');
       }
     }
   };
@@ -4878,9 +4964,18 @@
       setTimeout(resizeCanvas, 50);
       setTimeout(resizeCanvas, 200);
 
-      // If no lesson active and not prevented, start parabola by default
       if (!state.activeLesson && !preventAutoDefault) {
-        loadLesson(PRESET_LESSONS.parabola);
+        closeEndPracticePanel();
+        const practiceButton = document.getElementById('wbOpenPracticeBtn');
+        if (practiceButton) practiceButton.style.display = 'none';
+        if (state.canvas) {
+          const context = state.canvas.getContext('2d');
+          if (context) context.clearRect(0, 0, state.canvas.width, state.canvas.height);
+        }
+        const titleEl = document.getElementById('whiteboardLessonTitle');
+        const subTextEl = document.getElementById('whiteboardSubtitleText');
+        if (titleEl) titleEl.innerText = 'Nemis yoki ingliz tili mavzusini kiriting';
+        if (subTextEl) subTextEl.innerText = 'AI ustoz mavzuni tanlangan darajangizga moslab, bosqichma-bosqich tushuntiradi.';
       }
     } else {
       window.whiteboardOriginPage = null;
@@ -4891,6 +4986,23 @@
       stopSpeech();
     }
   };
+
+  function showWhiteboardError(message) {
+    stopSpeech();
+    closeEndPracticePanel();
+    state.isLoading = false;
+    state.activeLesson = null;
+    if (state.canvas) {
+      const context = state.canvas.getContext('2d');
+      if (context) context.clearRect(0, 0, state.canvas.width, state.canvas.height);
+    }
+    const titleEl = document.getElementById('whiteboardLessonTitle');
+    const stepCountEl = document.getElementById('whiteboardStepCount');
+    const subTextEl = document.getElementById('whiteboardSubtitleText');
+    if (titleEl) titleEl.innerText = 'Darsni yuklab bo‘lmadi';
+    if (stepCountEl) stepCountEl.innerText = 'Ulanish xatosi';
+    if (subTextEl) subTextEl.innerText = message;
+  }
 
   window.openWhiteboardFromInput = function () {
     const inp = document.getElementById('chatInput');

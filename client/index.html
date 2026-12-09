@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261204_clean1">
+  <link rel="stylesheet" href="css/style.css?v=20261207_guest_auth2">
 </head>
 
 <body>
@@ -31,38 +31,51 @@
   <div class="auth-screen" id="authScreen">
 
     <!-- LEFT HERO PANEL -->
-    <div class="landing-hero" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:60px;position:relative;overflow:hidden;min-height:100vh">
-      <div style="position:absolute;inset:0;background:linear-gradient(135deg,#0f1621 0%,#1a1f3a 100%);z-index:0"></div>
-      <div style="position:absolute;inset:0;background-image:url('https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1200&q=80');background-size:cover;background-position:center;opacity:.08;z-index:0"></div>
-      <!-- Animated orbs -->
-      <div style="position:absolute;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(99,102,241,.15),transparent 70%);top:-100px;left:-100px;animation:spin 20s linear infinite;z-index:0"></div>
-      <div style="position:absolute;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(30,27,75,.08),transparent 70%);bottom:-80px;right:-80px;animation:spin 15s linear infinite reverse;z-index:0"></div>
+    <div class="landing-hero">
+      <div class="landing-hero-glow landing-hero-glow-one" aria-hidden="true"></div>
+      <div class="landing-hero-glow landing-hero-glow-two" aria-hidden="true"></div>
 
-      <div style="position:relative;z-index:1;max-width:520px">
-        <!-- Logo -->
-        <div style="display:flex;align-items:center;gap:15px;margin-bottom:50px">
-          <div class="premium-mark" aria-hidden="true" style="display:flex;align-items:center;justify-content:center;font-size:1.8rem;">
+      <div class="landing-hero-content">
+        <div class="landing-brand">
+          <div class="premium-mark landing-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="width:22px;height:22px;color:#fff;">
               <path d="M12 3.5v5M9 7h6M9 11h6M6.5 18.5h11A1.5 1.5 0 0 0 19 17v-2.5a4 4 0 0 0-4-4h-6a4 4 0 0 0-4 4V17a1.5 1.5 0 0 0 1.5 1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
           <div>
-            <div style="font-size:1.6rem;font-weight:900;color:#ffffff">EduBot <span class="neon-text">AI</span></div>
-            <div style="color:#94a3b8;font-size:.8rem;letter-spacing:2px">DAXSHAT PLATFORM</div>
+            <div class="landing-brand-title">EduBot <span>AI</span></div>
+            <div class="landing-brand-caption">O'RGANISHNING YANGI USULI</div>
           </div>
         </div>
 
-        <h1 style="font-size:3.2rem;font-weight:900;line-height:1.15;margin-bottom:20px;color:#ffffff">O'zbekistonning<br><span class="neon-text">eng aqlli</span><br>o'quv platformasi</h1>
-        <p style="color:#cbd5e1;font-size:1.05rem;line-height:1.7;margin-bottom:40px">AI o'qituvchi, interaktiv testlar va gamifikatsiya — hammasi bir joyda.</p>
+        <div class="landing-kicker"><span></span> BILIMINGIZNI KEYINGI BOSQICHGA OLIB CHIQING</div>
+        <h1 class="landing-title">O'rganish endi<br><span>sizga mos.</span></h1>
+        <p class="landing-description">Nemis va ingliz tilini AI ustoz bilan o'rganing. Tushunarli darslar, ovozli mashq va shaxsiy rivojlanish — barchasi bir joyda.</p>
 
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:50px">
-          <div class="premium-chip">
-            <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18.5V16H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H10l-4 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 9h8M8 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-            AI O'qituvchi
+        <div class="landing-benefits">
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon" aria-hidden="true">01</span>
+            <span><strong>AI ustoz</strong><small>Savollaringizga tushunarli izoh</small></span>
           </div>
-          <div class="premium-chip alt">
-            <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zm6 11l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13zm-12 0l.9 2.1L9 16l-2.1.9L6 19l-.9-2.1L3 16l2.1-.9L6 13z" fill="currentColor"/></svg></span>
-            Gamifikatsiya
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon landing-benefit-icon-cyan" aria-hidden="true">02</span>
+            <span><strong>Ovozli mashq</strong><small>Talaffuz va suhbatni mashq qiling</small></span>
+          </div>
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon landing-benefit-icon-gold" aria-hidden="true">03</span>
+            <span><strong>O'z sur'atingizda</strong><small>Darajangizga mos darslar</small></span>
+          </div>
+        </div>
+
+        <div class="landing-learning-card" aria-label="Kurslar: Deutsch A1 dan C1 gacha va English A1 dan B2 gacha">
+          <div class="landing-learning-top">
+            <div class="landing-learning-symbol" aria-hidden="true">✦</div>
+            <div><strong>Bugun boshlang</strong><span>Har kuni kichik qadam — katta natija</span></div>
+            <div class="landing-learning-spark" aria-hidden="true">↗</div>
+          </div>
+          <div class="landing-course-pills">
+            <span><b>DE</b> Deutsch <i>A1—C1</i></span>
+            <span><b>EN</b> English <i>A1—B2</i></span>
           </div>
         </div>
       </div>
@@ -83,12 +96,18 @@
           </div>
         </div>
 
+        <div class="auth-intro">
+          <div class="auth-intro-eyebrow"><span class="auth-status-dot"></span> SIZ UCHUN SHAXSIY O'QUV MAYDONI</div>
+          <h1 id="authHeading">Xush kelibsiz</h1>
+          <p>Davom etish uchun hisobingizga kiring yoki bepul sinab ko'ring.</p>
+        </div>
+
         <div id="authTabsRow" class="auth-tabs-bar">
-          <button type="button" onclick="switchTab('login')" id="tabLogin" class="auth-tab-btn" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 4px 14px rgba(99,102,241,.35);">
+          <button type="button" onclick="switchTab('login')" id="tabLogin" class="auth-tab-btn" aria-selected="true" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 4px 14px rgba(99,102,241,.35);">
             <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 4a7 7 0 0 1 5 5l-6 6-5-5 6-6zm-7 7l-4 4 4 4 4-4-4-4zm10 4l-4 4 4 4 4-4-4-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="10" r="1.5" fill="currentColor"/></svg></span>
             KIRISH
           </button>
-          <button type="button" onclick="switchTab('register')" id="tabRegister" class="auth-tab-btn" style="background:transparent;color:#94a3b8;">
+          <button type="button" onclick="switchTab('register')" id="tabRegister" class="auth-tab-btn" aria-selected="false" style="background:transparent;color:#94a3b8;">
             <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zm6 11l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13zm-12 0l.9 2.1L9 16l-2.1.9L6 19l-.9-2.1L3 16l2.1-.9L6 13z" fill="currentColor"/></svg></span>
             RO'YXAT
           </button>
@@ -98,6 +117,11 @@
         <div id="authSuccess" class="auth-alert auth-alert-success" role="status"></div>
 
         <div id="loginForm">
+          <button type="button" onclick="quickGuestLogin(event)" class="auth-guest-btn auth-guest-primary">
+            ✨ Mehmon sifatida sinab ko'rish
+          </button>
+          <details class="auth-email-fallback">
+            <summary>Email va parol bilan kirish</summary>
           <div class="auth-field-group">
             <label for="loginEmail" class="auth-field-label">
               <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -124,19 +148,15 @@
             <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 4a7 7 0 0 1 5 5l-6 6-5-5 6-6zm-7 7l-4 4 4 4 4-4-4-4zm10 4l-4 4 4 4 4-4-4-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="10" r="1.5" fill="currentColor"/></svg></span>
             Kirish
           </button>
-          <button type="button" onclick="quickGuestLogin(event)" class="auth-guest-btn">
-            ✨ Parolsiz darhol kirish (Mehmon)
-          </button>
-
-          <div class="auth-divider"><span></span><b>yoki</b><span></span></div>
-          <button type="button" class="google-signin-btn" onclick="continueWithGoogle(event)"><span class="google-g-badge" aria-hidden="true">G</span><span>Google orqali davom etish</span></button>
-          <div class="auth-demo-card">
-            <span class="auth-demo-title">📝 Demo Hisobi</span>
-            <span class="auth-demo-creds">student@edubot.uz / Student123!</span>
-          </div>
+          </details>
         </div>
 
         <div id="registerForm" style="display:none;">
+          <button type="button" onclick="quickGuestLogin(event)" class="auth-guest-btn auth-guest-primary">
+            ✨ Mehmon sifatida sinab ko'rish
+          </button>
+          <details class="auth-email-fallback">
+            <summary>Email orqali hisob yaratish</summary>
           <div class="auth-field-group">
             <label for="regName" class="auth-field-label">
               <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 18.2c1.4-2.7 4.1-4.2 7-4.2s5.6 1.5 7 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
@@ -167,19 +187,17 @@
             <span class="premium-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zm6 11l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9L18 13zm-12 0l.9 2.1L9 16l-2.1.9L6 19l-.9-2.1L3 16l2.1-.9L6 13z" fill="currentColor"/></svg></span>
             Ro'yxatdan O'tish
           </button>
-          <button type="button" onclick="quickGuestLogin(event)" class="auth-guest-btn">
-            ✨ Parolsiz darhol kirish (Mehmon)
-          </button>
-          <div class="auth-divider"><span></span><b>yoki</b><span></span></div>
-          <button type="button" class="google-signin-btn" onclick="continueWithGoogle(event)"><span class="google-g-badge" aria-hidden="true">G</span><span>Google orqali davom etish</span></button>
+          </details>
         </div>
 
-        <div id="verifyForm" style="display:none;text-align:center;">
-          <h2 class="auth-form-title">Kod Tasdiqlash</h2>
-          <p class="auth-form-sub" id="verifyEmailHint"></p>
-          <input type="text" id="verifyCode" class="auth-input" placeholder="000000" maxlength="6" style="font-size:1.5rem;text-align:center;letter-spacing:10px;margin-bottom:20px">
-          <button type="button" onclick="verifyEmail()" class="auth-primary-btn">✅ Tasdiqlash</button>
-          <button type="button" onclick="resendCode()" class="auth-back-link">Yangi kod yuborish</button>
+        <div id="guestEmailForm" style="display:none;">
+          <div class="auth-field-group">
+            <label for="guestEmail" class="auth-field-label">Email (ixtiyoriy)</label>
+            <input type="email" id="guestEmail" class="auth-input" placeholder="eslatma uchun: siz@example.com" autocomplete="email" inputmode="email">
+          </div>
+          <p class="auth-form-sub">Tasdiqlash shart emas. Mehmon sessiyasi 24 soat davom etadi; email kiritsangiz, eslatma yuborishga urinib ko'ramiz.</p>
+          <button type="button" onclick="startGuestSession()" class="auth-primary-btn">Mehmon sifatida boshlash</button>
+          <button type="button" onclick="switchTab('login')" class="auth-back-link">← Orqaga</button>
         </div>
 
         <div id="forgotForm" style="display:none;">
@@ -324,7 +342,7 @@
             M</div>
           <div style="flex:1;min-width:0;overflow:hidden">
             <div style="color:#fff;font-weight:800;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="sidebarName">...</div>
-            <div style="color:#00ff88;font-size:.74rem;font-weight:700;margin-top:2px" id="sidebarXP">0 XP | Level 1</div>
+            <div style="color:#00ff88;font-size:.74rem;font-weight:700;margin-top:2px" id="sidebarXP">0 Ball | Level 1</div>
           </div>
           <span style="color:#64748b;font-size:.85rem;display:flex;align-items:center;justify-content:center">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -350,7 +368,7 @@
                 <span>🔥</span> <span>HAR KUNI YANGILANADI</span>
               </div>
               <h1 class="neon-text" style="font-size:2.4rem;font-weight:950;margin-bottom:8px;letter-spacing:-.5px;display:flex;align-items:center;gap:10px"><span class="premium-icon" data-icon="bolt" style="width:20px;height:20px"></span><span>KUNLIK MISSIYALAR</span></h1>
-              <p style="color:#94a3b8;font-size:.95rem;max-width:500px">Har kuni yangi vazifalarni bajaring, ko'proq XP to'plang va reyting cho'qqisiga chiqing!</p>
+              <p style="color:#94a3b8;font-size:.95rem;max-width:500px">Har kuni vazifalarni bajaring, Ball to'plang va reytingda yuqorilang!</p>
             </div>
             <!-- DAILY PROGRESS CARD -->
             <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:18px 22px;border-radius:18px;min-width:240px;text-align:right">
@@ -1839,6 +1857,21 @@
                 <span class="hot-badge">DAXSHAT</span>
               </button>
             </div>
+            <div class="language-chat-controls" aria-label="AI dars sozlamalari">
+              <label for="chatLanguage">O'rganiladigan til</label>
+              <select id="chatLanguage" onchange="syncChatStudyOptions()">
+                <option value="de">🇩🇪 Nemis tili</option>
+                <option value="en">🇬🇧 Ingliz tili</option>
+              </select>
+              <label for="chatLevel">Daraja</label>
+              <select id="chatLevel">
+                <option>A1</option><option>A2</option><option>B1</option><option>B2</option><option value="C1" selected>C1</option>
+              </select>
+              <label for="chatExam">Maqsad</label>
+              <select id="chatExam">
+                <option value="telc">telc Deutsch B2</option>
+              </select>
+            </div>
           </div>
 
           <!-- 1. Normal Chat View -->
@@ -1896,7 +1929,7 @@
               <div class="wb-end-practice-panel" id="wbEndPracticePanel" aria-live="polite">
                 <div class="wb-practice-top">
                   <div class="wb-practice-title-wrap">
-                    <span class="wb-practice-heading">📐 O'zingiz yechib ko'ring (Faqat raqam!)</span>
+                          <span class="wb-practice-heading">✍️ O'zingiz mashq qilib ko'ring</span>
                     <span class="wb-mistake-pill" id="wbPracticeMistakePill">Xato: 0 / 1</span>
                   </div>
                   <button type="button" class="wb-back-board-btn" id="wbBackToBoardBtn">← Doskaga qaytish</button>
@@ -1918,7 +1951,7 @@
                         type="text"
                         inputmode="decimal"
                         autocomplete="off"
-                        placeholder="Faqat raqam yozing (masalan: 15)"
+                        placeholder="Javobingizni yozing"
                       />
                       <button type="submit" class="wb-practice-check-btn" id="wbPracticeSubmitBtn">Tekshirish ✓</button>
                     </form>
@@ -1938,7 +1971,7 @@
                       <button type="button" class="wb-numpad-key erase" data-digit="BACK" title="O'chirish">⌫</button>
                     </div>
                     <div id="wbPracticeChoices" style="display:none;flex-direction:column;gap:7px;"></div>
-                    <div class="wb-practice-rule-note" id="wbPracticeRuleNote">Qoida: faqat raqam kiriting (harf mumkin emas). 1 ta xato hisoblanadi va boshqa yordam berilmaydi.</div>
+                    <div class="wb-practice-rule-note" id="wbPracticeRuleNote">Javobingizni kiriting va izoh bilan tekshiring.</div>
                     <div class="wb-practice-feedback" id="wbPracticeFeedback"></div>
                     <button type="button" class="wb-practice-retry-btn" id="wbPracticeRetryBtn">🔄 Boshidan yechish</button>
                   </div>
@@ -1988,7 +2021,7 @@
                 </div>
                 <div class="wb-player-right" style="display:flex;align-items:center;gap:6px;">
                   <button type="button" class="wb-open-practice-pill" id="wbOpenPracticeBtn" title="O'zingiz yeching va darslik ta'rifini ko'ring">✍️ Mashq & Ta'rif</button>
-                  <button class="wb-ctrl-btn" onclick="openWhiteboardWithTopic('Der einfache Satz')" title="Parabolani boshidan ko'rish">
+                  <button class="wb-ctrl-btn" onclick="openWhiteboardWithTopic('Der einfache Satz')" title="Nemis tili mavzusini qayta ochish">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                   </button>
                 </div>
@@ -1997,7 +2030,7 @@
 
             <!-- Whiteboard Ask Input Bar -->
             <div class="wb-input-bar">
-              <input id="whiteboardAskInput" class="wb-ask-field" placeholder="Istalgan savol yoki misolni yozing (masalan: 1+1, 2x+5=15, Pifagor, Fotosintez)..." />
+              <input id="whiteboardAskInput" class="wb-ask-field" placeholder="Nemis yoki ingliz tili mavzusini yozing (masalan: Perfekt, Present Perfect)..." />
               <button class="wb-ask-voice-btn" onclick="toggleVoiceForWhiteboard()" title="Ovoz bilan kiritish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
               <button id="whiteboardAskSendBtn" class="wb-ask-submit-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
             </div>
@@ -2016,12 +2049,26 @@
       <!-- ===== AI QUIZ GENERATOR PAGE ===== -->
       <div class="page" id="aiquiz">
         <div class="aiq-form">
-          <h3 style="color:#00ff88;margin-bottom:20px;font-size:1.1rem">🤖 Istalgan mavzuda AI test yaratinglar</h3>
-          <div style="display:grid;grid-template-columns:1fr auto auto;gap:12px;margin-bottom:15px;align-items:end">
+          <h3 style="color:#00ff88;margin-bottom:8px;font-size:1.1rem">🤖 Nemis va ingliz tili sertifikatiga tayyorlanish</h3>
+          <p style="color:#94a3b8;margin:0 0 20px">A1–C1 mavzularidan moslashtirilgan test va xatolar bo‘yicha izoh oling.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:12px;margin-bottom:15px;align-items:end">
+            <div>
+              <label style="color:#888;font-size:.82rem;display:block;margin-bottom:6px">TIL / SERTIFIKAT</label>
+              <select class="aiq-select" id="aiqLanguage">
+                <option value="de">🇩🇪 Nemis tili · telc</option>
+                <option value="en">🇬🇧 Ingliz tili · IELTS</option>
+              </select>
+            </div>
+            <div>
+              <label style="color:#888;font-size:.82rem;display:block;margin-bottom:6px">CEFR DARAJASI</label>
+              <select class="aiq-select" id="aiqLevel">
+                <option>A1</option><option>A2</option><option>B1</option><option>B2</option><option value="C1" selected>C1</option>
+              </select>
+            </div>
             <div>
               <label style="color:#888;font-size:.82rem;display:block;margin-bottom:6px">MAVZU</label>
               <input class="aiq-input" id="aiqTopic"
-                placeholder="Masalan: Kvadrat tenglamalar, Present Perfect, Elektr toki..."
+                placeholder="Masalan: Perfekt yoki Present Perfect"
                 onkeydown="if(event.key==='Enter')generateAIQuiz()">
             </div>
             <div>
@@ -2254,7 +2301,7 @@
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#00ff88" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                     Level o'sishi
                   </span>
-                  <span id="profNextLevel" class="pro-hero-level-xp">500 XP kerak</span>
+                  <span id="profNextLevel" class="pro-hero-level-xp">500 Ball kerak</span>
                 </div>
                 <div class="pro-hero-level-track">
                   <div id="profLevelBar" class="pro-hero-level-fill"></div>
@@ -2270,7 +2317,7 @@
                 </div>
                 <div class="pro-hero-stat-info">
                   <div class="pro-hero-stat-val" id="profXP">0</div>
-                  <div class="pro-hero-stat-lbl">XP BALL</div>
+                  <div class="pro-hero-stat-lbl">UMUMIY BALL</div>
                 </div>
               </div>
               <div class="pro-hero-stat-card stat-lvl">
@@ -2303,6 +2350,41 @@
             </div>
           </div>
         </div>
+
+        <section class="profile-language-progress" aria-label="Til kurslari va sertifikat tayyorgarligi">
+          <div class="profile-focus-summary">
+            <article class="profile-focus-card">
+              <span>Yutug'ingiz</span>
+              <strong id="profileAchievement">Birinchi mavzuni yakunlang</strong>
+            </article>
+            <article class="profile-focus-card">
+              <span>Keyingi qadam</span>
+              <strong id="profileNextStep">Til darsini davom ettiring</strong>
+              <button type="button" onclick="showPage('courses')">Darslarni davom ettirish →</button>
+            </article>
+          </div>
+          <div class="profile-learning-heading">
+            <div>
+              <span class="profile-learning-eyebrow">SERTIFIKATGA YO'L</span>
+              <h2>Til o'rganish rejangiz</h2>
+              <p>Har bir foiz tugallangan darslaringiz asosida hisoblanadi.</p>
+            </div>
+            <span class="profile-learning-badge">A1 → C1</span>
+          </div>
+          <div class="profile-learning-grid">
+            <article class="profile-learning-card profile-learning-de">
+              <div class="profile-learning-card-top"><span>🇩🇪 Nemis tili</span><strong id="profileGermanPercent">0%</strong></div>
+              <div class="profile-learning-track"><span id="profileGermanProgress"></span></div>
+              <div class="profile-learning-card-foot"><span id="profileGermanLessons">0 / 0 mavzu</span><button type="button" onclick="showPage('courses')">telc tayyorgarligi →</button></div>
+            </article>
+            <article class="profile-learning-card profile-learning-en">
+              <div class="profile-learning-card-top"><span>🇬🇧 Ingliz tili</span><strong id="profileEnglishPercent">0%</strong></div>
+              <div class="profile-learning-track"><span id="profileEnglishProgress"></span></div>
+              <div class="profile-learning-card-foot"><span id="profileEnglishLessons">0 / 0 mavzu</span><button type="button" onclick="showPage('courses')">IELTS tayyorgarligi →</button></div>
+            </article>
+          </div>
+          <p class="profile-certificate-note">AI mashqlari imtihonga tayyorlaydi; rasmiy sertifikatni faqat vakolatli imtihon markazi beradi.</p>
+        </section>
 
         <!-- Hidden legacy/sync element for compatibility -->
         <div id="profAvatar" style="display:none"></div>
@@ -2426,16 +2508,16 @@
 <!-- ASOSIY DATA - app.js dan oldin! -->
 <script src="js/courses_data.js?v=20261201_pro_lang2"></script>
 <script src="js/gamification_data.js?v=20261121_v3"></script>
-<script src="js/deutsch_data.js?v=20261201_saidov_pro1"></script>
+<script src="js/deutsch_data.js?v=20261205_alphabet_review3"></script>
 <script src="js/deutsch_telc_data.js?v=20261201_theme1"></script>
 <script src="js/english_data.js?v=20261201_arena1"></script>
-<script src="js/deutsch_telc_studio.js?v=20261203_provoice1"></script>
-<script src="js/deutsch_module.js?v=20261204_clean1"></script>
-<script src="js/english_module.js?v=20261204_clean1"></script>
+<script src="js/deutsch_telc_studio.js?v=20261205_clear_uz1"></script>
+<script src="js/deutsch_module.js?v=20261205_german_speech_speed1"></script>
+<script src="js/english_module.js?v=20261205_course_arch2"></script>
 <script src="js/arena_module.js?v=20261201_arena1"></script>
 <script src="js/services.js?v=20261121_v3"></script>
-<script src="js/app.js?v=20261204_proicons1"></script>
-<script src="js/whiteboard_tutor.js?v=20261201_saidov_pro3"></script>
+<script src="js/app.js?v=20261207_guest_auth2"></script>
+<script src="js/whiteboard_tutor.js?v=20261205_alphabet_review3"></script>
 
 
 <!-- React va Babel - xatolik bo'lsa ham app.js ishlaydi -->

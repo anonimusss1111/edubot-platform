@@ -1,7 +1,19 @@
 const API = '/api';
 window.API = API;
-let currentUser = null, token = null, chatHistory = [];
-let pendingVerifyEmail = '', pendingForgotEmail = '';
+let currentUser = null, token = null, chatHistory = [], guestExpiryTimer = null;
+let pendingForgotEmail = '';
+
+function getAuthToken() {
+  return sessionStorage.getItem('edubot_token') || '';
+}
+
+function setAuthToken(value) {
+  token = value || null;
+  if (value) sessionStorage.setItem('edubot_token', value);
+  else sessionStorage.removeItem('edubot_token');
+  localStorage.removeItem('edubot_token');
+}
+window.getAuthToken = getAuthToken;
 
 // ===== BARCHA FOYDALANUVCHILAR VA EMAILLAR UCHUN 0 XP TOZALASH (BOSHQATDAN YECHISH TIZIMI) =====
 const APP_ZERO_RESET_KEY = 'edubot_clean_slate_2026_v12_brand_new_zero';
@@ -139,10 +151,22 @@ const SVG_ICON_SET = {
   trash: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   xmark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0 2 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  checkmark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  checkmark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.2 4.2L19 2.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10v4h4l5 4V6l-5 4H4zM17 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/><circle cx="15" cy="8" r="1" fill="currentColor"/></svg>',
+  users: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1-8a3 3 0 1 0 0-6m1 8a5 5 0 0 1 4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h2m4 0h2m-8 4h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  home: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2v-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  search: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  award: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 13-1 8 4.5-2.5 4.5 2.5-1-8M9.5 8.5l1.7 1.7 3.3-3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 16.5-.8 4.3 4.3-.8L19.8 7.7a2.1 2.1 0 0 0-3-3L4 16.5zM14.8 6.7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5h3v14H8zm5 0h3v14h-3z" fill="currentColor"/></svg>',
+  hash: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3 7 21m10-18-2 18M4 9h17M3 15h17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
 };
 const ICON_MAP = {
-  '⚡':'bolt', '🏅':'medal', '📊':'chart', '💻':'computer', '🤖':'chat', '✨':'spark', '🎬':'video', '⚔️':'shield', '❌':'target', '📈':'chart', '🚀':'rocket', '🎯':'target', '✅':'check', '🔔':'bell', '⚙️':'gear', '📚':'book', '🧠':'brain', '🌙':'moon', '☀️':'sun', '💎':'spark', '🏆':'trophy', '🎓':'book', '📌':'target', '💬':'chat', '☰':'menu', '🎉':'spark', '📧':'mail', '🔒':'lock', '👤':'user', '🔑':'key', '⭐':'star', '✦':'spark'
+  '⚡':'bolt', '🏅':'medal', '📊':'chart', '💻':'computer', '🤖':'chat', '✨':'spark', '🎬':'video', '⚔️':'shield', '❌':'target', '📈':'chart', '🚀':'rocket', '🎯':'target', '✅':'check', '🔔':'bell', '⚙️':'gear', '📚':'book', '📖':'book', '🧠':'brain', '🌙':'moon', '☀️':'sun', '💎':'spark', '🏆':'trophy', '🎓':'book', '📌':'target', '💬':'chat', '☰':'menu', '🎉':'spark', '📧':'mail', '📩':'mail', '🔒':'lock', '👤':'user', '🔑':'key', '⭐':'star', '✦':'spark', '🔊':'volume', '🎙️':'mic', '🎤':'mic', '🐢':'clock', '⏱️':'clock', '⏰':'clock', '🎨':'palette', '👥':'users', '📅':'calendar', '🏠':'home', '🔍':'search', '❓':'chat', '🛡️':'shield', '🔄':'refresh', '💡':'spark', '📝':'book', '📐':'target', '🗣️':'chat', '👨‍🏫':'user', '👩‍🏫':'user', '👍':'check', '💪':'bolt', '🎊':'spark', '📹':'video', '🔥':'bolt', '👩':'user', '😊':'star', '😐':'clock', '😔':'user', '👆':'target', '💳':'lock', '🔐':'lock', '⚠️':'bell', '🛠️':'gear', '✏️':'edit', '✍️':'edit', '🧑‍🏫':'user', '⏸':'pause', '🔢':'hash'
 };
 
 function escapeHtml(value = '') {
@@ -154,15 +178,41 @@ function getUiIcon(name, color = 'currentColor', size = 18) {
   return `<span class="ui-icon" style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;color:${color};flex-shrink:0;vertical-align:middle;line-height:1">${iconDef}</span>`;
 }
 
-function applySvgIcons() {
-  document.querySelectorAll('.nav-icon, .sidebar-brand-icon').forEach((el) => {
+function replaceLeadingEmojiIcon(el) {
+  if (el.querySelector('svg')) return;
+  for (const node of el.childNodes) {
+    if (node.nodeType !== Node.TEXT_NODE) continue;
+    const text = node.nodeValue || '';
+    const match = text.match(/^(\s*)(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?)*)/u);
+    if (!match) continue;
+    const iconName = ICON_MAP[match[2]] || ICON_MAP[match[2].replace(/\uFE0F/g, '')];
+    if (!iconName) return;
+    const fragment = document.createDocumentFragment();
+    if (match[1]) fragment.appendChild(document.createTextNode(match[1]));
+    const icon = document.createElement('span');
+    icon.className = 'ui-icon ui-icon-inline';
+    icon.innerHTML = SVG_ICON_SET[iconName] || SVG_ICON_SET.spark;
+    fragment.appendChild(icon);
+    if (text.slice(match[0].length)) fragment.appendChild(document.createTextNode(text.slice(match[0].length)));
+    node.replaceWith(fragment);
+    return;
+  }
+}
+
+function applySvgIcons(root = document) {
+  const query = (selector) => {
+    const elements = Array.from(root.querySelectorAll(selector));
+    if (root instanceof Element && root.matches(selector)) elements.unshift(root);
+    return elements;
+  };
+  query('.nav-icon, .sidebar-brand-icon').forEach((el) => {
     if (el.children.length > 0) return;
     const text = (el.textContent || '').trim();
     const name = ICON_MAP[text] || ICON_MAP[text.replace(/\uFE0F/g, '')];
     if (name) el.innerHTML = getUiIcon(name, 'currentColor', 18);
   });
 
-  document.querySelectorAll('.badge-mini').forEach((el) => {
+  query('.badge-mini').forEach((el) => {
     const text = (el.getAttribute('title') || '').trim();
     const match = [...text].find(ch => ICON_MAP[ch] || ICON_MAP[ch.replace(/\uFE0F/g, '')]);
     if (match) {
@@ -170,12 +220,222 @@ function applySvgIcons() {
       el.innerHTML = getUiIcon(name, '#fff', 16);
     }
   });
+
+  query('button, h1, h2, h3, .page-title, .arena-topic-sec, .arena-player-avatar, .big-emoji, .stat-icon, .auth-field-label, .topbar-btn, .mob-nav-icon, .msg-avatar').forEach(replaceLeadingEmojiIcon);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function initSvgIcons() {
   applySvgIcons();
-  setTimeout(applySvgIcons, 200);
+  const normalizePointsLabels = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const parent = node.parentElement;
+        if (!parent || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/i.test(parent.tagName)) return NodeFilter.FILTER_REJECT;
+        return /\bXP\b/i.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => { node.nodeValue = node.nodeValue.replace(/\bXP\b/gi, 'Ball'); });
+  };
+  normalizePointsLabels(document.body);
+  const iconObserver = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      mutation.addedNodes.forEach((node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          normalizePointsLabels(node);
+          applySvgIcons(node);
+        } else if (node.nodeType === Node.TEXT_NODE && node.parentElement) {
+          if (/\bXP\b/i.test(node.nodeValue || '') && !/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/i.test(node.parentElement.tagName)) {
+            node.nodeValue = node.nodeValue.replace(/\bXP\b/gi, 'Ball');
+          }
+          applySvgIcons(node.parentElement);
+        }
+      });
+    });
+  });
+  if (document.body) iconObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSvgIcons, { once: true });
+} else {
+  initSvgIcons();
+}
+
+function getMyVocabularyStorageKey() {
+  const userId = currentUser?._id || currentUser?.id || 'guest';
+  return `edubot_my_vocabulary_${userId}`;
+}
+
+function getMyVocabulary() {
+  try {
+    const items = JSON.parse(localStorage.getItem(getMyVocabularyStorageKey()) || '[]');
+    return Array.isArray(items) ? items : [];
+  } catch (error) {
+    console.warn('Lug‘atni o‘qib bo‘lmadi:', error.message);
+    return [];
+  }
+}
+
+function saveLessonVocabulary(language, words, lessonTitle) {
+  const existing = getMyVocabulary();
+  const seen = new Set(existing.map((item) => `${item.language}:${String(item.word || '').toLocaleLowerCase()}`));
+  (Array.isArray(words) ? words : []).forEach((item) => {
+    if (!item || !item.word) return;
+    const key = `${language}:${String(item.word).toLocaleLowerCase()}`;
+    if (seen.has(key)) return;
+    existing.push({
+      language,
+      word: String(item.word),
+      meaning: String(item.uz || item.meaning || ''),
+      article: String(item.article || ''),
+      lesson: String(lessonTitle || ''),
+      pronunciationAwarded: false
+    });
+    seen.add(key);
+  });
+  try {
+    localStorage.setItem(getMyVocabularyStorageKey(), JSON.stringify(existing));
+  } catch (error) {
+    console.warn('Lug‘atni saqlab bo‘lmadi:', error.message);
+  }
+}
+
+function openMyVocabulary() {
+  let modal = document.getElementById('myVocabularyModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'myVocabularyModal';
+    modal.className = 'lesson-quiz-overlay';
+    modal.innerHTML = '<section class="lesson-quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="myVocabularyTitle"><button type="button" class="lesson-quiz-close" onclick="closeMyVocabulary()" aria-label="Yopish">×</button><h2 id="myVocabularyTitle">Mening lug‘atim</h2><p class="lesson-quiz-subtitle">O‘tilgan mavzulardagi yangi so‘zlar shu yerda saqlanadi.</p><div id="myVocabularyList"></div></section>';
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeMyVocabulary();
+    });
+    document.body.appendChild(modal);
+  }
+  const list = modal.querySelector('#myVocabularyList');
+  const words = getMyVocabulary();
+  list.replaceChildren();
+  if (!words.length) {
+    const empty = document.createElement('p');
+    empty.className = 'lesson-quiz-subtitle';
+    empty.textContent = 'Hozircha lug‘atga so‘z qo‘shilmagan.';
+    list.appendChild(empty);
+  } else {
+    words.forEach((item, index) => {
+      const row = document.createElement('article');
+      row.className = 'my-vocab-row';
+      const details = document.createElement('div');
+      const word = document.createElement('strong');
+      word.textContent = `${item.article ? `${item.article} ` : ''}${item.word}`;
+      const meaning = document.createElement('div');
+      meaning.textContent = item.meaning || item.lesson || '';
+      details.append(word, meaning);
+      const actions = document.createElement('div');
+      actions.className = 'my-vocab-actions';
+      const listen = document.createElement('button');
+      listen.type = 'button';
+      listen.textContent = 'Tinglash';
+      listen.onclick = () => item.language === 'de'
+        ? window.speakGermanWord?.(`${item.article ? `${item.article} ` : ''}${item.word}`)
+        : window.speakEnglishWord?.(item.word, false);
+      const pronounce = document.createElement('button');
+      pronounce.type = 'button';
+      pronounce.textContent = 'Talaffuzni tekshirish';
+      pronounce.onclick = () => checkMyVocabularyPronunciation(index);
+      actions.append(listen, pronounce);
+      row.append(details, actions);
+      list.appendChild(row);
+    });
+  }
+  modal.classList.add('open');
+}
+
+function closeMyVocabulary() {
+  document.getElementById('myVocabularyModal')?.classList.remove('open');
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const modal = document.querySelector('.lesson-quiz-overlay.open');
+  if (!modal) return;
+  if (modal.id === 'myVocabularyModal') closeMyVocabulary();
+  else closeLessonQuizModal(modal.id);
 });
+
+function openLessonQuizModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.add('open');
+  document.body.classList.add('lesson-quiz-open');
+  modal.querySelector('.lesson-quiz-close')?.focus();
+}
+
+function closeLessonQuizModal(modalId) {
+  document.getElementById(modalId)?.classList.remove('open');
+  if (!document.querySelector('.lesson-quiz-overlay.open')) {
+    document.body.classList.remove('lesson-quiz-open');
+  }
+}
+
+function checkLessonWordPronunciation(language, word, article = '') {
+  const expectedWord = String(word || '').trim();
+  if (!expectedWord) return;
+  saveLessonVocabulary(language, [{ word: expectedWord, article }], '');
+  const target = `${article ? `${article} ` : ''}${expectedWord}`.toLocaleLowerCase();
+  const index = getMyVocabulary().findIndex((item) =>
+    item.language === language && `${item.article ? `${item.article} ` : ''}${item.word}`.toLocaleLowerCase() === target
+  );
+  if (index >= 0) checkMyVocabularyPronunciation(index);
+}
+
+function checkMyVocabularyPronunciation(index) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const words = getMyVocabulary();
+  const item = words[index];
+  if (!item) return;
+  if (!Recognition) {
+    alert('Bu brauzer nutqni aniqlashni qo‘llab-quvvatlamaydi. Chrome yoki Edge brauzerini sinab ko‘ring.');
+    return;
+  }
+
+  const recognition = new Recognition();
+  recognition.lang = item.language === 'de' ? 'de-DE' : 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 3;
+  const target = `${item.article ? `${item.article} ` : ''}${item.word}`;
+  const normalize = (value) => value.toLocaleLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+
+  recognition.onresult = (event) => {
+    const heard = Array.from(event.results[0] || []).map((result) => normalize(result.transcript));
+    const expected = normalize(target);
+    const passed = heard.some((transcript) => transcript === expected || transcript.includes(expected));
+    if (passed) {
+      const alreadyAwarded = item.pronunciationAwarded;
+      if (!alreadyAwarded) {
+        item.pronunciationAwarded = true;
+        words[index] = item;
+        localStorage.setItem(getMyVocabularyStorageKey(), JSON.stringify(words));
+        recordServerXP(1, 'pronunciation', `Talaffuz: ${item.word}`);
+      }
+      alert(alreadyAwarded
+        ? 'Barakalla! So‘zni to‘g‘ri aytdingiz. Bu so‘z uchun Ball avval berilgan.'
+        : 'Barakalla! So‘zni to‘g‘ri aytdingiz. +1 Ball');
+    } else {
+      alert(`Hozircha mos kelmadi. To‘g‘ri talaffuz: ${target}. Yana urinib ko‘ring.`);
+      if (item.language === 'de') window.speakGermanWord?.(target);
+      else window.speakEnglishWord?.(item.word, false);
+    }
+  };
+  recognition.onerror = (event) => {
+    alert(event.error === 'not-allowed'
+      ? 'Mikrofonga ruxsat berilmadi. Brauzer sozlamalaridan mikrofonni yoqing.'
+      : 'Ovozni aniqlashda xatolik yuz berdi. Qayta urinib ko‘ring.');
+  };
+  recognition.start();
+}
 
 // ===== NAVIGATION HELPERS =====
 
@@ -186,7 +446,7 @@ const courseCard = (c) => {
   let totalCnt = (c.lessons && c.lessons.length) || 1;
   if (c.id === 7 && typeof DEUTSCH_LEVELS !== 'undefined' && typeof getDeutschProgress === 'function') {
     const dp = getDeutschProgress();
-    const dTotals = ['A1', 'A2', 'B1', 'B2'].reduce((acc, lv) => acc + ((DEUTSCH_LEVELS[lv]?.topics || []).length), 0);
+    const dTotals = ['A1', 'A2', 'B1', 'B2', 'C1'].reduce((acc, lv) => acc + ((DEUTSCH_LEVELS[lv]?.topics || []).length), 0);
     if (dTotals > 0) {
       totalCnt = dTotals;
       doneCnt = Object.values(dp).filter(x => x && x.passed).length;
@@ -215,7 +475,7 @@ const courseCard = (c) => {
       <div style="position:relative;height:132px;overflow:hidden;background:linear-gradient(135deg,${g1},${g2});display:flex;align-items:center;justify-content:space-between;padding:18px 20px;">
         <div style="position:relative;z-index:2;">
           <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(15,23,42,0.45);padding:5px 11px;border-radius:999px;font-size:.72rem;font-weight:800;color:#fff;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.24);margin-bottom:10px;">${catLabel}</div>
-          <div style="font-size:.78rem;font-weight:800;color:rgba(255,255,255,0.9);letter-spacing:0.4px;">${isEnCourse ? 'CEFR A1–B2 • IELTS' : 'S. Saidov • telc A1–B2'}</div>
+          <div style="font-size:.78rem;font-weight:800;color:rgba(255,255,255,0.9);letter-spacing:0.4px;">${isEnCourse ? 'CEFR A1–B2 • IELTS' : 'S. Saidov • telc A1–C1'}</div>
         </div>
         <div style="position:relative;z-index:2;filter:drop-shadow(0 8px 18px rgba(0,0,0,0.28));">${vectorEmblem}</div>
       </div>
@@ -225,7 +485,7 @@ const courseCard = (c) => {
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;color:var(--text3);font-size:.84rem">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.1"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>${teacherLabel}</span>
-          <span style="color:var(--yellow);font-weight:900;margin-left:auto;display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M12 15v5M8 21h8"/></svg>${c.xpReward} XP</span>
+          <span style="color:var(--yellow);font-weight:900;margin-left:auto;display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 0 12 0V4H6v5z"/><path d="M12 15v5M8 21h8"/></svg>${c.xpReward} Ball</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;margin-bottom:8px;color:var(--text3);font-weight:700">
           <span>${doneCnt}/${totalCnt} ${t('lessonsUnit')}</span>
@@ -1268,7 +1528,8 @@ function toggleAuthPassword(inputId, btn) {
 }
 
 async function checkAuth() {
-  const savedToken = localStorage.getItem('edubot_token');
+  const savedToken = getAuthToken();
+  localStorage.removeItem('edubot_token');
   if (!savedToken) {
     setAuthShellState(false);
     return;
@@ -1280,7 +1541,6 @@ async function checkAuth() {
       try {
         currentUser = sanitizeUser(JSON.parse(savedUser));
         try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
-        loginSuccess(currentUser);
       } catch (e) {}
     }
     const r = await fetch(`${API}/auth/me`, {
@@ -1294,44 +1554,64 @@ async function checkAuth() {
         setAuthShellState(false);
       }
     } else if (r.status === 401 || r.status === 403) {
-      token = null;
+      const expiredGuest = currentUser && currentUser.guest;
+      setAuthToken(null);
       currentUser = null;
-      localStorage.removeItem('edubot_token');
       localStorage.removeItem('edubot_user');
       setAuthShellState(false);
-    } else if (!currentUser) {
+      if (expiredGuest) showErr('Mehmon sessiyasi tugadi. Yangi mehmon sessiyasini boshlang yoki tizimga kiring.');
+    } else {
+      setAuthToken(null);
+      currentUser = null;
+      localStorage.removeItem('edubot_user');
       setAuthShellState(false);
+      showErr('Kirish sessiyasini tekshirib bo‘lmadi. Qaytadan kiring.');
     }
   } catch (e) {
     console.warn('Auth tekshirishda xato:', e);
-    if (!currentUser) setAuthShellState(false);
+    setAuthToken(null);
+    currentUser = null;
+    localStorage.removeItem('edubot_user');
+    setAuthShellState(false);
+    showErr('Server bilan bog‘lanib bo‘lmadi. Qaytadan kiring.');
   }
 }
 document.addEventListener('DOMContentLoaded', checkAuth);
-async function verifyEmail() {
-  const code = document.getElementById('verifyCode').value.trim();
-  if (!code || code.length < 6) { showErr('6 raqamli kodni kiriting'); return; }
-  const btn = document.querySelector('#verifyForm button');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
-  try {
-    const r = await fetch(`${API}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingVerifyEmail, code }) });
-    const d = await r.json();
-    if (!r.ok) { showErr(d.message || 'Kod xato'); return; }
-    token = d.token; localStorage.setItem('edubot_token', token);
-    showSuccess('Email tasdiqlandi! ✅ Kirish...');
-    setTimeout(() => loginSuccess(d.user), 800);
-  } catch (e) { showErr('Server xatosi'); }
-  finally { if (btn) { btn.disabled = false; btn.textContent = '✅ Tasdiqlash'; } }
+function expireAuthOnLeave() {
+  if (!getAuthToken()) return;
+  logout();
+  showErr('Xavfsizlik uchun sessiya yopildi. Davom etish uchun qayta kiring.');
 }
-
-async function resendCode() {
-  if (!pendingVerifyEmail) { showErr('Email topilmadi'); return; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') expireAuthOnLeave();
+});
+window.addEventListener('pagehide', expireAuthOnLeave);
+async function startGuestSession() {
+  showErr('');
+  const email = document.getElementById('guestEmail').value.trim();
+  const btn = document.querySelector('#guestEmailForm .auth-primary-btn');
+  setAuthBtnBusy(btn, true, '⏳ Mehmon sessiyasi ochilmoqda...');
   try {
-    const r = await fetch(`${API}/auth/resend-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingVerifyEmail }) });
-    const d = await r.json();
-    if (r.ok) showSuccess('Yangi kod yuborildi! 📧');
-    else showErr(d.message || 'Xato');
-  } catch (e) { showErr('Server xatosi'); }
+    const response = await fetch(`${API}/auth/guest/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { showErr(data.message || 'Mehmon sessiyasini ochib bo‘lmadi.'); return; }
+    if (!data.token || !data.user) {
+      showErr('Server javobi noto‘g‘ri. Qaytadan urinib ko‘ring.');
+      return;
+    }
+    setAuthToken(data.token);
+    loginSuccess(data.user);
+    showToast(data.notice || 'Mehmon sessiyasi 24 soatga ochildi.');
+  } catch (error) {
+    console.error('Mehmon sessiyasini boshlash xatosi:', error);
+    showErr('Server bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.');
+  } finally {
+    setAuthBtnBusy(btn, false);
+  }
 }
 
 async function forgotPassword() {
@@ -1361,15 +1641,28 @@ async function resetPassword() {
 }
 
 function switchTab(t) {
-  ['loginForm', 'registerForm', 'verifyForm', 'forgotForm', 'resetForm'].forEach(id => {
+  ['loginForm', 'registerForm', 'guestEmailForm', 'forgotForm', 'resetForm'].forEach(id => {
     const el = document.getElementById(id); if (el) el.style.display = 'none';
   });
-  const show = document.getElementById(t === 'login' ? 'loginForm' : t === 'register' ? 'registerForm' : t === 'verify' ? 'verifyForm' : t === 'forgot' ? 'forgotForm' : 'resetForm');
-  if (show) show.style.display = t === 'verify' ? 'block' : 'block';
+  const show = document.getElementById(t === 'login' ? 'loginForm' : t === 'register' ? 'registerForm' : t === 'guest-email' ? 'guestEmailForm' : t === 'forgot' ? 'forgotForm' : 'resetForm');
+  if (show) show.style.display = 'block';
   // Tab styling
   const tabsRow = document.getElementById('authTabsRow');
   if (tabsRow) tabsRow.style.display = (t === 'login' || t === 'register') ? 'flex' : 'none';
   const tl = document.getElementById('tabLogin'), tr = document.getElementById('tabRegister');
+  if (tl) tl.setAttribute('aria-selected', t === 'login' ? 'true' : 'false');
+  if (tr) tr.setAttribute('aria-selected', t === 'register' ? 'true' : 'false');
+  const heading = document.getElementById('authHeading');
+  const description = document.querySelector('.auth-intro p');
+  const authCopy = {
+    login: ["Xush kelibsiz", "Davom etish uchun hisobingizga kiring yoki bepul sinab ko'ring."],
+    register: ["O'rganishni boshlang", "Email va parol bilan hisob yarating."],
+    'guest-email': ['Mehmon sifatida boshlang', 'Email ixtiyoriy — 24 soatdan keyin eslatma uchun.'],
+    forgot: ['Parolni tiklash', 'Email manzilingizga tasdiqlash kodi yuboramiz.'],
+    reset: ['Yangi parol yarating', 'Tasdiqlash kodini va yangi parolingizni kiriting.']
+  }[t];
+  if (heading && authCopy) heading.textContent = authCopy[0];
+  if (description && authCopy) description.textContent = authCopy[1];
   if (tl && tr) {
     if (t === 'login') { tl.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tl.style.color = '#fff'; tl.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tr.style.background = 'transparent'; tr.style.color = '#94a3b8'; tr.style.boxShadow = 'none'; }
     else if (t === 'register') { tr.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tr.style.color = '#fff'; tr.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tl.style.background = 'transparent'; tl.style.color = '#94a3b8'; tl.style.boxShadow = 'none'; }
@@ -1434,23 +1727,6 @@ async function login(evt) {
     const d = await r.json().catch(() => ({}));
 
     if (!r.ok) {
-      if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
-        const fallbackUser = {
-          id: 'usr_' + Date.now(),
-          _id: 'usr_' + Date.now(),
-          name: email.split('@')[0],
-          email: email,
-          role: email.includes('admin') ? 'admin' : 'student',
-          xp: 0,
-          streak: 0,
-          subscription: { plan: 'FREE' },
-          xpHistory: []
-        };
-        token = 'offline_token_' + Date.now();
-        localStorage.setItem('edubot_token', token);
-        loginSuccess(fallbackUser);
-        return;
-      }
       showErr(d.message || 'Email yoki parol noto\'g\'ri');
       return;
     }
@@ -1459,26 +1735,12 @@ async function login(evt) {
       showErr('Server javobi noto\'g\'ri. Qaytadan urinib ko\'ring.');
       return;
     }
-    token = d.token;
-    localStorage.setItem('edubot_token', token);
+    setAuthToken(d.token);
     loginSuccess(d.user);
   }
   catch (e) {
     console.error('Login error:', e);
-    const fallbackUser = {
-      id: 'usr_' + Date.now(),
-      _id: 'usr_' + Date.now(),
-      name: email.split('@')[0],
-      email: email,
-      role: email.includes('admin') ? 'admin' : 'student',
-      xp: 0,
-      streak: 0,
-      subscription: { plan: 'FREE' },
-      xpHistory: []
-    };
-    token = 'offline_token_' + Date.now();
-    localStorage.setItem('edubot_token', token);
-    loginSuccess(fallbackUser);
+    showErr('Server bilan bog‘lanib bo‘lmadi. Internetni tekshirib qayta urinib ko‘ring.');
   }
   finally { setAuthBtnBusy(btn, false); }
 }
@@ -1505,94 +1767,26 @@ async function register(evt) {
     const d = await r.json().catch(() => ({}));
 
     if (!r.ok) {
-      if (r.status === 503 || (d && d.message && d.message.includes('MongoDB'))) {
-        const fallbackUser = {
-          id: 'usr_' + Date.now(),
-          _id: 'usr_' + Date.now(),
-          name,
-          email,
-          role: 'student',
-          xp: 0,
-          streak: 0,
-          subscription: { plan: 'FREE' },
-          xpHistory: []
-        };
-        token = 'offline_token_' + Date.now();
-        localStorage.setItem('edubot_token', token);
-        loginSuccess(fallbackUser);
-        return;
-      }
       showErr(d.message || 'Ro\'yxatdan o\'tishda xato');
       return;
     }
 
     if (!d || !d.token || !d.user) {
-      showErr('Server javobi noto\'g\'ri. Qaytadan urinib ko\'ring.');
+      showErr('Server javobi noto‘g‘ri. Qaytadan urinib ko‘ring.');
       return;
     }
-    token = d.token;
-    localStorage.setItem('edubot_token', token);
+    setAuthToken(d.token);
     loginSuccess(d.user);
   }
   catch (e) {
     console.error('Register error:', e);
-    const fallbackUser = {
-      id: 'usr_' + Date.now(),
-      _id: 'usr_' + Date.now(),
-      name,
-      email,
-      role: 'student',
-      xp: 0,
-      streak: 0,
-      subscription: { plan: 'FREE' },
-      xpHistory: []
-    };
-    token = 'offline_token_' + Date.now();
-    localStorage.setItem('edubot_token', token);
-    loginSuccess(fallbackUser);
+    showErr('Server bilan bog‘lanib bo‘lmadi. Internetni tekshirib qayta urinib ko‘ring.');
   }
   finally { setAuthBtnBusy(btn, false); }
 }
 
-async function quickGuestLogin(evt) {
-  const guestId = Math.random().toString(36).slice(2, 8);
-  const guestEmail = `mehmon_${guestId}@edubot.uz`;
-  const guestName = "O'quvchi (Mehmon)";
-  const btn = resolveAuthBtn(evt);
-  setAuthBtnBusy(btn, true, '⏳ Kirilmoqda...');
-  try {
-    const r = await fetch(`${API}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: guestEmail, password: 'Guest_' + guestId + '!' })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok && d.token && d.user) {
-      token = d.token;
-      localStorage.setItem('edubot_token', token);
-      loginSuccess(d.user);
-      setAuthBtnBusy(btn, false);
-      return;
-    }
-  } catch (e) {}
-  token = 'guest_token_' + Date.now();
-  localStorage.setItem('edubot_token', token);
-  loginSuccess({
-    id: 'usr_' + guestId,
-    _id: 'usr_' + guestId,
-    name: guestName,
-    email: guestEmail,
-    role: 'student',
-    xp: 0,
-    streak: 0,
-    subscription: { plan: 'FREE' },
-    xpHistory: []
-  });
-  setAuthBtnBusy(btn, false);
-}
-
-function continueWithGoogle(evt) {
-  return quickGuestLogin(evt);
+function quickGuestLogin() {
+  switchTab('guest-email');
 }
 
 // ===== UI HELPERS =====
@@ -1604,6 +1798,19 @@ const safeSet = (id, val, attr = 'textContent') => {
 function loginSuccess(user) {
   currentUser = sanitizeUser(user);
   try { localStorage.setItem('edubot_user', JSON.stringify(currentUser)); } catch (e) {}
+  if (guestExpiryTimer) clearTimeout(guestExpiryTimer);
+  if (currentUser.guest && currentUser.guestExpiresAt) {
+    const remaining = new Date(currentUser.guestExpiresAt).getTime() - Date.now();
+    if (remaining <= 0) {
+      logout();
+      showErr('Mehmon sessiyasi muddati tugadi. Yangi mehmon sessiyasini boshlang yoki tizimga kiring.');
+      return;
+    }
+    guestExpiryTimer = setTimeout(() => {
+      logout();
+      showErr('Mehmon sessiyasi muddati tugadi. Yangi mehmon sessiyasini boshlang yoki tizimga kiring.');
+    }, remaining);
+  }
 
   setAuthShellState(true);
   try { updateUI(); } catch (e) { console.error("UI update error", e); }
@@ -1624,7 +1831,7 @@ function updateUI() {
   
   safeSet('sidebarAvatar', ini);
   safeSet('sidebarName', currentUser?.name || '...');
-  safeSet('sidebarXP', `${xp} XP| Level ${lv}`);
+  safeSet('sidebarXP', `${xp} Ball | Level ${lv}`);
   safeSet('topbarAvatar', ini);
   safeSet('statXP', xp.toLocaleString());
   safeSet('statLevel', lv);
@@ -1642,12 +1849,13 @@ function updateUI() {
   safeSet('profCourses', dc);
   safeSet('profTests', dt);
   previewAvatarUrl(currentUser?.avatar || '');
+  updateProfileLanguageProgress();
   
   // Level progress bar
   const xpInLevel = xp % 500, pct = Math.round(xpInLevel / 500 * 100);
   const bar = document.getElementById('profLevelBar');
   if (bar) bar.style.width = pct + '%';
-  safeSet('profNextLevel', `${500 - xpInLevel} XP kerak`);
+  safeSet('profNextLevel', `${500 - xpInLevel} Ball kerak`);
   
   // Achievements
   const a1 = document.getElementById('ach1s');
@@ -1660,6 +1868,52 @@ function updateUI() {
   if (typeof checkNewBadges === 'function') setTimeout(checkNewBadges, 200);
 }
 
+function updateProfileLanguageProgress() {
+  const tracks = [
+    { lang: 'de', levels: typeof DEUTSCH_LEVELS !== 'undefined' ? DEUTSCH_LEVELS : null, getProgress: typeof getDeutschProgress === 'function' ? getDeutschProgress : null },
+    { lang: 'en', levels: typeof ENGLISH_LEVELS !== 'undefined' ? ENGLISH_LEVELS : null, getProgress: typeof getEnglishProgress === 'function' ? getEnglishProgress : null }
+  ];
+  let totalDone = 0;
+  let nextLanguage = null;
+
+  tracks.forEach(({ lang, levels, getProgress }) => {
+    if (!levels || !getProgress) return;
+    const progress = getProgress();
+    let total = 0;
+    let done = 0;
+    ['A1', 'A2', 'B1', 'B2', 'C1'].forEach(level => {
+      const topics = levels[level]?.topics || [];
+      total += topics.length;
+      done += topics.filter(topic => progress[`${level}_${topic.id}`]?.passed).length;
+    });
+    totalDone += done;
+    if (!nextLanguage && done < total) nextLanguage = lang;
+    const percent = total ? Math.round((done / total) * 100) : 0;
+    const prefix = lang === 'de' ? 'profileGerman' : 'profileEnglish';
+    safeSet(`${prefix}Percent`, `${percent}%`);
+    safeSet(`${prefix}Lessons`, `${done} / ${total} mavzu`);
+    const bar = document.getElementById(`${prefix}Progress`);
+    if (bar) bar.style.width = `${percent}%`;
+  });
+
+  safeSet('profileAchievement', totalDone
+    ? `${totalDone} ta til mavzusi yakunlandi`
+    : 'Birinchi til mavzusini yakunlang');
+  safeSet('profileNextStep', nextLanguage === 'de'
+    ? 'Nemis tilidagi keyingi mavzuni o‘rganing'
+    : nextLanguage === 'en'
+      ? 'Ingliz tilidagi keyingi mavzuni o‘rganing'
+      : 'O‘rgangan mavzularingizni takrorlang');
+}
+
+function syncChatStudyOptions() {
+  const language = document.getElementById('chatLanguage')?.value === 'en' ? 'en' : 'de';
+  const exam = document.getElementById('chatExam');
+  if (!exam) return;
+  exam.innerHTML = language === 'en'
+    ? '<option value="ielts">IELTS</option>'
+    : '<option value="telc">telc Deutsch</option>';
+}
 
 function getBentoDashLabels() {
   const l = (typeof currentLang !== 'undefined' && currentLang) ? currentLang : 'uz';
@@ -1726,7 +1980,7 @@ function renderDash() {
   let deDone = 0, deTotal = 0, enDone = 0, enTotal = 0;
   if (typeof DEUTSCH_LEVELS !== 'undefined' && typeof getDeutschProgress === 'function') {
     const dp = getDeutschProgress();
-    ['A1', 'A2', 'B1', 'B2'].forEach((k) => {
+    ['A1', 'A2', 'B1', 'B2', 'C1'].forEach((k) => {
       const list = (DEUTSCH_LEVELS[k] && DEUTSCH_LEVELS[k].topics) || [];
       deTotal += list.length;
       list.forEach((tp) => {
@@ -1736,7 +1990,7 @@ function renderDash() {
   }
   if (typeof ENGLISH_LEVELS !== 'undefined' && typeof getEnglishProgress === 'function') {
     const ep = getEnglishProgress();
-    ['A1', 'A2', 'B1', 'B2'].forEach((k) => {
+    ['A1', 'A2', 'B1', 'B2', 'C1'].forEach((k) => {
       const list = (ENGLISH_LEVELS[k] && ENGLISH_LEVELS[k].topics) || [];
       enTotal += list.length;
       list.forEach((tp) => {
@@ -1885,7 +2139,7 @@ async function loadDashboardQuests() {
   const root = document.getElementById('dashboardQuestSummary');
   if (!root) return;
   try {
-    const response = await fetch(`${API}/quests`, { headers: { Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` } });
+    const response = await fetch(`${API}/quests`, { headers: { Authorization: `Bearer ${token || getAuthToken()}` } });
     const quests = await response.json();
     if (!response.ok) throw new Error(quests.message || 'Missiyalar yuklanmadi');
     const questIcons = { q1: '📚', q2: '📐', q3: '🧠', q4: '⚔️' };
@@ -1901,7 +2155,7 @@ async function loadDashboardQuests() {
             <div style="font-size:.74rem;color:#94a3b8;margin-top:2px">${quest.description}</div>
           </div>
           <div style="text-align:right;flex-shrink:0">
-            <div style="color:#ffc800;font-weight:900;font-size:.82rem">+${quest.rewardXP} XP</div>
+            <div style="color:#ffc800;font-weight:900;font-size:.82rem">+${quest.rewardXP} Ball</div>
             <div style="font-size:.7rem;font-weight:700;color:${quest.isCompleted ? '#00ff88' : '#64748b'};margin-top:2px">${quest.isCompleted ? 'Bajarildi' : 'Faol'}</div>
           </div>
         </div>
@@ -1955,7 +2209,7 @@ function drawFallbackDailyDiagram(canvas, labels, shortLabels, dailyEarned, toda
 
     ctx.fillStyle = isLight ? '#475569' : '#64748b';
     ctx.textAlign = 'right';
-    ctx.fillText(v + ' XP', padL - 6, y);
+    ctx.fillText(v + ' Ball', padL - 6, y);
   }
 
   const slotW = plotW / 7;
@@ -2000,7 +2254,7 @@ function drawFallbackDailyDiagram(canvas, labels, shortLabels, dailyEarned, toda
     ctx.fillText(w < 500 ? shortLabels[i] : labels[i], cx, padT + plotH + 16);
 
     if (isToday && val === 0) {
-      const pillTxt = w < 390 ? '⚡ 50 XP' : "⚡ Bugun start: 50 XP to'plang";
+      const pillTxt = w < 390 ? '⚡ 50 Ball' : "⚡ Bugun start: 50 Ball to'plang";
       ctx.font = 'bold 10.5px system-ui, -apple-system, sans-serif';
       const tw = ctx.measureText(pillTxt).width;
       const pw = tw + 20, ph = 24;
@@ -2060,7 +2314,7 @@ async function initDashboardCharts(retryCount = 0) {
   if (token) {
     try {
       const res = await fetch(`${API}/users/progress`, {
-        headers: { Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }
+        headers: { Authorization: `Bearer ${token || getAuthToken()}` }
       });
       if (res.ok) {
         const prog = await res.json();
@@ -2164,7 +2418,7 @@ async function initDashboardCharts(retryCount = 0) {
 
   const datasets = [
     {
-      label: 'To\'plangan XP',
+      label: 'To\'plangan Ball',
       data: activeBarData,
       backgroundColor: activeBarData.map(val => val > 0 ? barGrad : 'transparent'),
       borderColor: activeBarData.map(val => val > 0 ? '#00f59b' : 'transparent'),
@@ -2175,7 +2429,7 @@ async function initDashboardCharts(retryCount = 0) {
       order: 1
     },
     {
-      label: 'Kunlik Marra Sloti (50 XP)',
+      label: 'Kunlik Marra Sloti (50 Ball)',
       data: targetDockData,
       backgroundColor: targetDockData.map((val, idx) => (idx === todayIdx ? todayBarGrad : (isLight ? 'rgba(15, 23, 42, 0.035)' : 'rgba(255, 255, 255, 0.025)'))),
       borderColor: targetDockData.map((val, idx) => (idx === todayIdx ? '#00d2ff' : 'rgba(0, 210, 255, 0.24)')),
@@ -2201,7 +2455,7 @@ async function initDashboardCharts(retryCount = 0) {
         if (val > 0) {
           const pos = element.tooltipPosition();
           pctx.save();
-          const badgeText = cw < 420 ? `+${val} XP` : `+${val} XP • Rekord ⚡`;
+          const badgeText = cw < 420 ? `+${val} Ball` : `+${val} Ball • Rekord ⚡`;
           pctx.font = cw < 420
             ? 'bold 10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
             : 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
@@ -2248,8 +2502,8 @@ async function initDashboardCharts(retryCount = 0) {
           pctx.stroke();
 
           const todayText = cw < 410
-            ? (currentLang === 'en' ? '⚡ Start: 50 XP' : currentLang === 'de' ? '⚡ Start: 50 XP' : '⚡ Bugun: 50 XP')
-            : (currentLang === 'en' ? '⚡ Start today: earn 50 XP' : currentLang === 'de' ? '⚡ Heute Start: 50 XP sammeln' : '⚡ Bugun start: 50 XP to\'plang');
+            ? (currentLang === 'en' ? '⚡ Start: 50 Points' : currentLang === 'de' ? '⚡ Start: 50 Punkte' : '⚡ Bugun: 50 Ball')
+            : (currentLang === 'en' ? '⚡ Start today: earn 50 points' : currentLang === 'de' ? '⚡ Heute Start: 50 Punkte sammeln' : '⚡ Bugun start: 50 Ball to\'plang');
           pctx.font = cw < 420
             ? 'bold 10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
             : 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
@@ -2331,10 +2585,10 @@ async function initDashboardCharts(retryCount = 0) {
               },
               label: (item) => {
                 if (item.datasetIndex === 1) {
-                  return ' 🎯 Kunlik marra sloti: 50 XP';
+                  return ' 🎯 Kunlik marra sloti: 50 Ball';
                 }
                 const val = item.raw || 0;
-                return ` ⚡ To'plangan natija: +${val} XP`;
+                return ` ⚡ To'plangan natija: +${val} Ball`;
               }
             }
           }
@@ -2372,7 +2626,7 @@ async function initDashboardCharts(retryCount = 0) {
             ticks: {
               color: isLight ? '#475569' : '#64748b',
               font: { size: isNarrow ? 9.5 : 10.5, weight: '600' },
-              callback: (val) => val + ' XP'
+              callback: (val) => val + ' Ball'
             }
           }
         }
@@ -2484,7 +2738,7 @@ function openCourse(cid) {
     const videoBtn = l.video ? `<a href="https://www.youtube.com/watch?v=${l.video}" target="_blank" class="video-search-btn" style="font-size:.75rem;padding:6px 12px;margin-top:6px;display:inline-flex">▶ Video</a>` : '';
     return `<div class="lesson-item ${cls}" ${click}>
       <div class="lesson-num">${i + 1}</div>
-      <div class="lesson-info"><div class="lesson-title">${l.title}</div><div class="lesson-meta">${l.desc} • +${l.xp} XP</div>${videoBtn}</div>
+      <div class="lesson-info"><div class="lesson-title">${l.title}</div><div class="lesson-meta">${l.desc} • +${l.xp} Ball</div>${videoBtn}</div>
       <div class="lesson-status">${icon}</div>
     </div>`;
   }).join('');
@@ -2495,7 +2749,7 @@ function openCourse(cid) {
       <div>
         <div style="color:#00ff88;font-size:.85rem;font-weight:700;margin-bottom:8px">${c.cat}</div>
         <h1 style="font-size:2rem;margin-bottom:8px">${c.title}</h1>
-        <p style="color:#888">👨‍🏫 ${c.teacher} • 🏆 ${c.xpReward} XP • <span style="color:#ff00ff">Level ${cp.level}</span></p>
+        <p style="color:#888">👨‍🏫 ${c.teacher} • 🏆 ${c.xpReward} Ball • <span style="color:#ff00ff">Level ${cp.level}</span></p>
         ${cp.passed ? '<div style="margin-top:12px;color:#00ff88;font-size:1.1rem;font-weight:700">✅ Kurs muvaffaqiyatli tugatildi!</div>' : ''}
       </div>
     </div>
@@ -2700,7 +2954,7 @@ function showFinalResult() {
       <div style="font-size:3.5rem">🏆</div>
       <h2 class="neon-text" style="font-size:2rem;margin:15px 0">DARS YAKUNLANDI!</h2>
       <div class="score-num" style="color:#00ff88">${LQ.totalScore}/25</div>
-      <div class="xp-box" style="margin:15px 0">🏆 <strong>+${xp > 0 ? xp : '(oldindan olindi)'} XP</strong> qo'shildi!</div>
+      <div class="xp-box" style="margin:15px 0">🏆 <strong>+${xp > 0 ? xp : '(oldindan olindi)'} Ball</strong> qo'shildi!</div>
       <div style="margin:15px 0">
         ${Array.from({ length: 5 }, (_, i) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;margin:3px;font-weight:700;font-size:.8rem;background:#00ff88;color:#000">✓</span>`).join('')}
         <div style="color:#00ff88;font-size:.85rem;margin-top:8px">Barcha 5 raund muvaffaqiyatli! 🎊</div>
@@ -2804,7 +3058,7 @@ function showResult() {
         <div class="score-num" style="color:${pass ? '#00ff88' : '#ff4444'}">${sc}/${tot}</div>
         <div class="xp-box">
           ${pass
-      ? `🏆 <strong>+${testLesson.xp} XP</strong> olindi! Level ${cp.level} ga o'tdingiz!`
+      ? `🏆 <strong>+${testLesson.xp} Ball</strong> olindi! Level ${cp.level} ga o'tdingiz!`
       : `❌ O'tish uchun kamida ${Math.ceil(tot * 0.6)} ta to'g'ri javob kerak edi.<br><br>⚠️ Faqat yakuniy test 0 ga qaytdi — boshqa darslaringiz saqlanib qoldi!`}
         </div>
         <div style="display:flex;gap:15px;justify-content:center;flex-wrap:wrap;margin-top:20px">
@@ -2822,7 +3076,7 @@ function backFromQuiz() { openCourse(Q.cid); }
 // ===== LEVEL UP =====
 function showLvlUp(lv, xp) {
   document.getElementById('lvlText').textContent = `Tabriklaymiz! Siz ${lv}-level ga o'tdingiz!`;
-  document.getElementById('lvlXP').textContent = `+${xp} XP qo'shildi 🎊`;
+  document.getElementById('lvlXP').textContent = `+${xp} Ball qo'shildi 🎊`;
   document.getElementById('lvlOverlay').style.display = 'block';
   document.getElementById('lvlPopup').style.display = 'block';
   if (typeof playLevelUpSound === 'function') playLevelUpSound();
@@ -2831,9 +3085,10 @@ function closeLvl() { document.getElementById('lvlOverlay').style.display = 'non
 
 function logout() {
   if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
-  token = null;
+  if (guestExpiryTimer) clearTimeout(guestExpiryTimer);
+  guestExpiryTimer = null;
+  setAuthToken(null);
   currentUser = null;
-  localStorage.removeItem('edubot_token');
   localStorage.removeItem('edubot_user');
   setAuthShellState(false);
 }
@@ -3081,7 +3336,7 @@ async function saveProfile(event) {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}`
+        Authorization: `Bearer ${token || getAuthToken()}`
       },
       body: JSON.stringify(body)
     });
@@ -3141,7 +3396,7 @@ function renderAnalyticsPage() {
         const dp = getDeutschProgress();
         let dDone = 0;
         let dTotal = 0;
-        ['A1', 'A2', 'B1', 'B2'].forEach(lvl => {
+        ['A1', 'A2', 'B1', 'B2', 'C1'].forEach(lvl => {
           const topList = DEUTSCH_LEVELS[lvl]?.topics || [];
           dTotal += topList.length;
           topList.forEach(t => {
@@ -3158,7 +3413,7 @@ function renderAnalyticsPage() {
         const ep = getEnglishProgress();
         let eDone = 0;
         let eTotal = 0;
-        ['A1', 'A2', 'B1', 'B2'].forEach(lvl => {
+        ['A1', 'A2', 'B1', 'B2', 'C1'].forEach(lvl => {
           const topList = ENGLISH_LEVELS[lvl]?.topics || [];
           eTotal += topList.length;
           topList.forEach(t => {
@@ -3230,7 +3485,7 @@ function renderAnalyticsPage() {
       <!-- 2. TOP 4 CLEAN REAL METRIC STAT CARDS -->
       <div class="ai-stats-grid">
         
-        <!-- CARD 1: UMUMIY XP -->
+        <!-- CARD 1: UMUMIY BALL -->
         <div class="ai-stat-card card-emerald">
           <div class="ai-stat-top">
             <div class="ai-stat-icon-wrapper" style="box-shadow:0 0 20px rgba(0,245,155,0.3);border:1.5px solid rgba(0,245,155,0.45);background:linear-gradient(135deg,rgba(0,245,155,0.2) 0%,rgba(13,19,35,0.9) 100%)">
@@ -3242,7 +3497,7 @@ function renderAnalyticsPage() {
           </div>
           <div>
             <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#00f59b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
-              ${xp.toLocaleString()} <span style="font-size:1rem;color:#00f59b;font-weight:800">XP</span>
+              ${xp.toLocaleString()} <span style="font-size:1rem;color:#00f59b;font-weight:800">Ball</span>
             </div>
             <div class="ai-stat-sub">Darslar va testlardan to'plangan</div>
           </div>
@@ -3266,7 +3521,7 @@ function renderAnalyticsPage() {
             <div class="ai-stat-val" style="background:linear-gradient(135deg,#ffffff 20%,#c084fc 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
               Level ${lv}
             </div>
-            <div class="ai-stat-sub">Keyingisiga: ${Math.max(0, nextLvXP - xp)} XP qoldi</div>
+            <div class="ai-stat-sub">Keyingisiga: ${Math.max(0, nextLvXP - xp)} Ball qoldi</div>
           </div>
         </div>
 
@@ -3397,7 +3652,7 @@ function renderAnalyticsPage() {
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                   Level ${lv} Maqsadi
                 </span>
-                <span class="ai-skill-pct" style="color:#38bdf8;font-weight:800">${levelProgressPct}% <small style="color:#64748b;font-weight:600">(${xp % 500}/500 XP)</small></span>
+                <span class="ai-skill-pct" style="color:#38bdf8;font-weight:800">${levelProgressPct}% <small style="color:#64748b;font-weight:600">(${xp % 500}/500 Ball)</small></span>
               </div>
               <div class="ai-skill-bar-wrap">
                 <div class="ai-skill-bar-fill" style="width:${Math.max(4, levelProgressPct)}%;background:linear-gradient(90deg,#6366f1,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,0.4)"></div>
@@ -3485,7 +3740,7 @@ async function loadLB() {
         </div>
         <div style="text-align:right">
           <div style="font-weight:900;font-size:1.1rem;color:${isMe ? '#00ff88' : i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? '#cd7f32' : '#aaa'}">${u.xp.toLocaleString()}</div>
-          <div style="font-size:.75rem;color:#555">XP</div>
+          <div style="font-size:.75rem;color:#555">Ball</div>
         </div>
       </div>`;
     }).join('');
@@ -3523,10 +3778,10 @@ function renderAdminFallback(message = '') {
     root.innerHTML = `<div style="min-height:70vh;display:flex;align-items:center;justify-content:center;padding:30px"><form onsubmit="adminFallbackLogin(event)" class="glass-neon" style="padding:40px;width:100%;max-width:400px;text-align:center"><div style="font-size:4rem;margin-bottom:20px">🛡️</div><h2 class="neon-text" style="font-size:1.8rem;margin-bottom:25px">ADMIN PANEL</h2><input id="adminFallbackPassword" type="password" placeholder="Maxfiy kod" style="width:100%;padding:15px;background:rgba(0,0,0,.4);border:1px solid #333;border-radius:12px;color:#fff;margin-bottom:15px;text-align:center;font-size:1.1rem"><button class="daxshat-btn" style="width:100%;justify-content:center">KIRISH</button><div style="color:#ff6666;margin-top:15px">${message}</div></form></div>`;
     return;
   }
-  const subjects = ['Matematika', 'Ona tili', 'Ingliz tili', 'Tarix', 'Biologiya', 'Kimyo', 'Fizika', 'Informatika'];
+  const subjects = ['Nemis tili', 'Ingliz tili'];
   root.innerHTML = `<div style="padding:30px;max-width:1400px;margin:0 auto">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px;flex-wrap:wrap"><div><h1 class="neon-text" style="font-size:2.2rem;margin-bottom:8px">ADMIN COMMAND CENTER</h1><p style="color:#888">Platforma boshqaruvi va foydalanuvchilar nazorati</p></div><button class="daxshat-btn" onclick="adminFallbackLogout()">BOSH SAHIFA</button></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:25px"><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">FOYDALANUVCHILAR</div><strong id="fallbackAdminUsers" style="font-size:2rem;color:#00ff88">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">JAMI XP</div><strong id="fallbackAdminXP" style="font-size:2rem;color:#00ccff">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">SERVER</div><strong id="fallbackAdminHealth" style="font-size:1.4rem;color:#ffc800">Tekshirilmoqda</strong></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:25px"><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">FOYDALANUVCHILAR</div><strong id="fallbackAdminUsers" style="font-size:2rem;color:#00ff88">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">JAMI BALL</div><strong id="fallbackAdminXP" style="font-size:2rem;color:#00ccff">...</strong></div><div class="glass-neon" style="padding:22px"><div style="color:#888;font-size:.75rem">SERVER</div><strong id="fallbackAdminHealth" style="font-size:1.4rem;color:#ffc800">Tekshirilmoqda</strong></div></div>
     <div style="display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:20px"><div class="glass-neon" style="padding:22px"><h2 style="font-size:1.1rem;margin-bottom:18px">👥 FOYDALANUVCHILAR</h2><input id="fallbackAdminSearch" oninput="filterFallbackAdminUsers()" placeholder="Ism yoki email qidirish..." style="width:100%;padding:12px;background:rgba(0,0,0,.3);border:1px solid #333;border-radius:10px;color:#fff;margin-bottom:15px"><div id="fallbackAdminUserList" style="max-height:470px;overflow:auto;color:#888">Yuklanmoqda...</div></div><div><div class="glass-neon" style="padding:22px;margin-bottom:20px"><h2 style="font-size:1.1rem;margin-bottom:18px">📚 FANLAR VA SAVOLLAR</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">${subjects.map(subject => `<button class="glass-neon" style="padding:18px;color:#fff;border:1px solid rgba(255,255,255,.08);cursor:pointer" onclick="alert('${subject} uchun savol qo\'shish oynasi')">📘 ${subject}</button>`).join('')}</div></div><div class="glass-neon" style="padding:22px"><h2 style="font-size:1.1rem;margin-bottom:10px">⚙️ ADMIN HOLATI</h2><p style="color:#888;line-height:1.6">Admin huquqlari faol. Foydalanuvchilar statistikasi serverdan yangilanadi.</p></div></div></div></div>`;
   loadFallbackAdminData();
 }
@@ -3534,7 +3789,7 @@ function renderAdminFallback(message = '') {
 let fallbackAdminUsers = [];
 
 async function loadFallbackAdminData() {
-  const headers = { Authorization: `Bearer ${token || localStorage.getItem('edubot_token')}` };
+  const headers = { Authorization: `Bearer ${token || getAuthToken()}` };
   try {
     const [statsResponse, healthResponse, usersResponse] = await Promise.all([
       fetch(`${API}/admin/stats`, { headers }),
@@ -3560,7 +3815,7 @@ function filterFallbackAdminUsers() {
   const users = fallbackAdminUsers.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(query));
   const list = document.getElementById('fallbackAdminUserList');
   if (!list) return;
-  list.innerHTML = users.length ? users.map(user => `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)"><strong style="color:#fff">${user.name}</strong><div style="font-size:.75rem;color:#666">${user.email} · ${user.xp || 0} XP</div></div>`).join('') : 'Foydalanuvchi topilmadi.';
+  list.innerHTML = users.length ? users.map(user => `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)"><strong style="color:#fff">${user.name}</strong><div style="font-size:.75rem;color:#666">${user.email} · ${user.xp || 0} Ball</div></div>`).join('') : 'Foydalanuvchi topilmadi.';
 }
 
 function adminFallbackLogin(event) {
@@ -3595,6 +3850,11 @@ function showToast(msg) {
 
 async function sendMsg() {
   const inp = document.getElementById('chatInput'), txt = inp.value.trim(); if (!txt) return; inp.value = '';
+  const targetLang = document.getElementById('chatLanguage')?.value === 'en' ? 'en' : 'de';
+  const level = ['A1', 'A2', 'B1', 'B2', 'C1'].includes(document.getElementById('chatLevel')?.value)
+    ? document.getElementById('chatLevel').value
+    : 'B2';
+  const exam = document.getElementById('chatExam')?.value || (targetLang === 'en' ? 'ielts' : 'telc');
   const msgs = document.getElementById('chatMessages');
   msgs.innerHTML += `<div class="msg user"><div class="msg-avatar user">${(currentUser?.name || 'U')[0]}</div><div class="msg-bubble">${esc(txt)}</div></div>`;
   const tid = 't' + Date.now();
@@ -3602,7 +3862,7 @@ async function sendMsg() {
   msgs.scrollTop = msgs.scrollHeight;
   chatHistory.push({ role: 'user', content: txt });
   try {
-    const r = await fetch(`${API}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ message: txt, history: chatHistory.slice(-10) }) });
+    const r = await fetch(`${API}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ message: txt, history: chatHistory.slice(-11, -1), targetLang, level, exam }) });
     const d = await r.json(); document.getElementById(tid)?.remove();
     if (!r.ok) { msgs.innerHTML += `<div class="msg ai"><div class="msg-avatar ai">🤖</div><div class="msg-bubble" style="color:#ff6666">❌ ${d.message || 'Xato'}</div></div>`; }
     else {
@@ -3653,6 +3913,10 @@ async function generateAIQuiz() {
   const topic = document.getElementById('aiqTopic').value.trim();
   const diff = document.getElementById('aiqDiff').value;
   const count = parseInt(document.getElementById('aiqCount').value);
+  const targetLang = document.getElementById('aiqLanguage')?.value === 'en' ? 'en' : 'de';
+  const level = ['A1', 'A2', 'B1', 'B2', 'C1'].includes(document.getElementById('aiqLevel')?.value)
+    ? document.getElementById('aiqLevel').value
+    : 'B2';
   if (!topic) { document.getElementById('aiqTopic').focus(); return; }
 
   const btn = document.getElementById('aiqGenBtn');
@@ -3660,7 +3924,7 @@ async function generateAIQuiz() {
   document.getElementById('aiqResult').innerHTML = `<div style="text-align:center;padding:40px;color:#00ff88"><div style="font-size:2.5rem;margin-bottom:10px">🤖</div><div>AI "${topic}" uchun test yaratmoqda...</div></div>`;
 
   try {
-    const r = await fetch(`${API}/ai/generate-quiz`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ topic, difficulty: diff, count }) });
+    const r = await fetch(`${API}/ai/generate-quiz`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ topic, difficulty: diff, count, targetLang, level }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.message);
     aiqQuestions = d.questions; aiqCurrent = 0; aiqScore = 0;
@@ -3722,7 +3986,7 @@ function showAIQuizResult() {
       <div style="font-size:4rem;margin-bottom:10px">${emoji}</div>
       <h2 style="font-size:2.2rem;font-weight:900;color:${col};margin-bottom:8px">${aiqScore}/${tot}</h2>
       <div style="color:#888;margin-bottom:15px">Natija: ${pct}%</div>
-      ${xpEarned > 0 ? `<div style="background:rgba(0,255,136,.12);border:1px solid #00ff88;border-radius:12px;padding:8px 18px;display:inline-block;color:#00ff88;font-weight:800;margin-bottom:20px">⚡ +${xpEarned} XP olindi!</div>` : ''}
+      ${xpEarned > 0 ? `<div style="background:rgba(0,255,136,.12);border:1px solid #00ff88;border-radius:12px;padding:8px 18px;display:inline-block;color:#00ff88;font-weight:800;margin-bottom:20px">⚡ +${xpEarned} Ball olindi!</div>` : ''}
       <div style="background:rgba(255,255,255,.06);border-radius:100px;height:12px;max-width:300px;margin:0 auto 25px">
         <div style="height:12px;border-radius:100px;background:${col};width:${pct}%;transition:1s"></div>
       </div>
@@ -3734,12 +3998,16 @@ function showAIQuizResult() {
 
 async function explainTopic() {
   const topic = document.getElementById('aiqTopic').value.trim();
+  const targetLang = document.getElementById('aiqLanguage')?.value === 'en' ? 'en' : 'de';
+  const level = ['A1', 'A2', 'B1', 'B2', 'C1'].includes(document.getElementById('aiqLevel')?.value)
+    ? document.getElementById('aiqLevel').value
+    : 'B2';
   if (!topic) { document.getElementById('aiqTopic').focus(); return; }
   const panel = document.getElementById('explainPanel');
   panel.style.display = 'block';
   panel.innerHTML = `<div style="color:#00ff88;text-align:center">🤖 "${topic}" tushuntirilmoqda...</div>`;
   try {
-    const r = await fetch(`${API}/ai/explain`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ topic }) });
+    const r = await fetch(`${API}/ai/explain`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ topic, targetLang, level }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.message);
     panel.innerHTML = cleanAIText(d.reply || d.explanation || 'AI javob qaytarmadi.');
@@ -3959,7 +4227,7 @@ function loadAnalytics() {
     type: 'bar',
     data: {
       labels: courseLabels,
-      datasets: [{ label: 'XP', data: courseXPs, backgroundColor: ['rgba(0,255,136,.6)', 'rgba(255,0,255,.6)', 'rgba(0,200,255,.6)', 'rgba(255,200,0,.6)', 'rgba(255,100,100,.6)', 'rgba(150,100,255,.6)'], borderRadius: 8 }]
+      datasets: [{ label: 'Ball', data: courseXPs, backgroundColor: ['rgba(0,255,136,.6)', 'rgba(255,0,255,.6)', 'rgba(0,200,255,.6)', 'rgba(255,200,0,.6)', 'rgba(255,100,100,.6)', 'rgba(150,100,255,.6)'], borderRadius: 8 }]
     },
     options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, title: { display: false } } }
   });
@@ -5162,7 +5430,11 @@ async function loadMistakes() {
   try {
     const r = await fetch(`${API}/mistakes`, { headers: { Authorization: `Bearer ${token}` } });
     const d = await r.json();
-    const mistakes = d.mistakes || [];
+    const mistakes = (d.mistakes || []).filter(mistake => {
+      const courseId = Number(mistake.courseId || mistake.course);
+      const courseLabel = `${mistake.courseName || ''} ${mistake.lessonName || ''}`.toLowerCase();
+      return [7, 8].includes(courseId) || /deutsch|german|nemis|english|ingliz/.test(courseLabel);
+    });
     window.currentLoadedMistakes = mistakes;
 
     if (!mistakes.length) {
@@ -5414,13 +5686,16 @@ async function fetchQuests() {
 
     const questStyles = {
       q1: { icon: '📚', color: '#6366f1', page: 'courses', btnText: "Darsga o'tish" },
-      q2: { icon: '📐', color: '#00ff88', page: 'courses', btnText: "Matematikaga o'tish" },
-      q3: { icon: '🧠', color: '#00ccff', page: 'chat', btnText: "AI ga savol berish" },
+      q2: { icon: '🗣️', color: '#00ff88', page: 'aiquiz', btnText: "Til testini boshlash" },
+      q3: { icon: '🧠', color: '#00ccff', page: 'chat', btnText: "AI til ustozidan so'rash" },
       q4: { icon: '⚔️', color: '#ff00ff', page: 'battle', btnText: "Jangga kirish" }
     };
 
     list.innerHTML = quests.map((q, i) => {
-      const qMeta = questStyles[q._id] || { icon: q.icon || '⚡', color: '#00ccff', page: q.actionPage || 'courses', btnText: 'Bajarish' };
+      const questKey = String(q._id || q.id || '');
+      const qMeta = questStyles[questKey] || (/til/i.test(q.category || q.title || '') && /test/i.test(q.title || '')
+        ? questStyles.q2
+        : { icon: q.icon || '⚡', color: '#00ccff', page: q.actionPage || 'courses', btnText: 'Bajarish' });
       const isDone = q.isCompleted;
       const pct = isDone ? 100 : 0;
 
@@ -5433,7 +5708,7 @@ async function fetchQuests() {
             <div style="flex:1;min-width:0">
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap">
                 <span style="font-size:.75rem;font-weight:900;padding:2px 8px;border-radius:6px;background:${qMeta.color + '20'};color:${qMeta.color};border:1px solid ${qMeta.color + '40'};text-transform:uppercase;letter-spacing:.5px">${q.category || 'Missiya'}</span>
-                <span style="color:#ffc800;font-weight:900;font-size:.85rem;display:inline-flex;align-items:center;gap:3px">🏆 +${q.rewardXP} XP</span>
+                <span style="color:#ffc800;font-weight:900;font-size:.85rem;display:inline-flex;align-items:center;gap:3px">🏆 +${q.rewardXP} Ball</span>
               </div>
               <h3 style="color:${isDone ? '#00ff88' : '#fff'};margin-bottom:5px;font-size:1.15rem;font-weight:900">${q.title}</h3>
               <p style="color:#94a3b8;font-size:.85rem;line-height:1.4">${q.description}</p>
@@ -5603,7 +5878,7 @@ async function confirmPayment() {
 
   const plan = document.getElementById('payPlan').textContent;
   try {
-    const response = await fetch(`${API}/users/subscription`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || localStorage.getItem('edubot_token') || ''}` }, body: JSON.stringify({ plan }) });
+    const response = await fetch(`${API}/users/subscription`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || getAuthToken()}` }, body: JSON.stringify({ plan }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || 'Reja faollashmadi');
     currentUser = { ...currentUser, ...data.user };
@@ -5676,10 +5951,10 @@ const TRANSLATIONS = {
     myCourses: "🔥 KURSLARIM", allCourses: "BARCHA KURSLAR",
     statXPLabel: "To'plangan Ballar", statLevelLabel: "Hozirgi Bosqich",
     statCoursesLabel: "Tugatilgan Kurslar", statTestsLabel: "O'tilgan Testlar",
-    dashStatXpBadge: "Umumiy XP", dashStatLevelBadge: "Daraja", dashStatTestsBadge: "Testlar",
+    dashStatXpBadge: "Umumiy Ball", dashStatLevelBadge: "Daraja", dashStatTestsBadge: "Testlar",
     dashDailyGoalFoot: "+50 XP bugungi maqsad", dashNextLevelFoot: "Keyingisiga",
     dashTwoLangFoot: "2 ta interaktiv til kursi (DE & EN)", dashReadyFoot: "Sinovga tayyor",
-    dashTabCourses: "🎯 Tillar Progressi", dashTabDaily: "📈 Kunlik Faollik (XP)", dashTabTotal: "🏆 Jami O'sish & Reyting",
+    dashTabCourses: "🎯 Tillar Progressi",     dashTabDaily: "📈 Kunlik Faollik (Ball)", dashTabTotal: "🏆 Jami O'sish & Reyting",
     dashStatusDone: "✅ Tugallangan", dashStatusInProg: "⚡ Jarayonda", dashStatusReady: "🚀 Boshlashga tayyor",
     dashContinue: "Davom etish", dashStart: "Boshlash",
     dashNextStepTitle: "Keyingi Qadam va Tavsiya", dashNextStepSub: "Tillarni o'zlashtirish samaradorligi",
@@ -5713,7 +5988,7 @@ const TRANSLATIONS = {
     saveBtn: "💾 Saqlash", enhanceBtn: "✨ AI bilan yaxshilash",
     noNotes: "Hali eslatma yo'q!",
     analyticsTitle: "📊 O'QUV TAHLIL",
-    xpChart: "📈 XP Rivojlanish", subjectChart: "📚 Tillar bo'yicha progress",
+    xpChart: "📈 Ball rivojlanishi", subjectChart: "📚 Tillar bo'yicha progress",
     resultsChart: "🏆 Natijalar taqsimoti", aiFeedbackTitle: "🤖 AI Shaxsiy Maslahat",
     refreshBtn: "🔄 Yangilash",
     paymentTitle: "💳 PREMIUM REJALAR",
@@ -5728,7 +6003,7 @@ const TRANSLATIONS = {
     profProgress: "PROGRESS", profActivity: "FAOLIYAT", profBadges: "YUTUQLAR",
     profDevice: "QURILMA", profAccount: "HISOB",
     admStats: "📊 Statistika", admUsers: "👥 Foydalanuvchilar", admServer: "🖥️ Server",
-    admTotalUsers: "Jami foydalanuvchi", admTotalXP: "Umumiy XP",
+    admTotalUsers: "Jami foydalanuvchi",     admTotalXP: "Umumiy Ball",
     admActiveToday: "Bugun faol", admNewWeek: "Bu hafta yangi",
     admRoleChart: "👤 Role taqsimoti", admTop5: "🏆 Top 5 o'quvchi",
     admSearchPh: "🔍 Ism yoki email...", admAllRoles: "Barcha rollar",
@@ -5751,7 +6026,7 @@ const TRANSLATIONS = {
     leaderboard: "Rangliste", profile: "Profil", server: "Server", logout: "Abmelden",
     courseCatDe: "DE • DEUTSCHKURS",
     courseTitleDe: "Deutsch AI Lehrer",
-    courseDescDe: "Komplettkurs A1–B2: S. Saidov Lehrbuch, KI-Tafel, Tabellen & echtes telc Sprechen per Stimme!",
+    courseDescDe: "Komplettkurs A1–C1: S. Saidov Lehrbuch, KI-Tafel, Tabellen & echtes telc Sprechen per Stimme!",
     courseTeacherDe: "Frau Katja & S. Saidov",
     courseCatEn: "EN • ENGLISCHKURS",
     courseTitleEn: "English AI Teacher",
@@ -5761,10 +6036,10 @@ const TRANSLATIONS = {
     myCourses: "🔥 MEINE KURSE", allCourses: "ALLE KURSE",
     statXPLabel: "Gesammelte Punkte", statLevelLabel: "Aktuelle Stufe",
     statCoursesLabel: "Abgeschlossen", statTestsLabel: "Bestandene Tests",
-    dashStatXpBadge: "Gesamt-XP", dashStatLevelBadge: "Stufe", dashStatTestsBadge: "Tests",
+    dashStatXpBadge: "Gesamtpunkte", dashStatLevelBadge: "Stufe", dashStatTestsBadge: "Tests",
     dashDailyGoalFoot: "+50 XP Tagesziel", dashNextLevelFoot: "Nächste Stufe",
     dashTwoLangFoot: "2 interaktive Sprachkurse (DE & EN)", dashReadyFoot: "Bereit zum Üben",
-    dashTabCourses: "🎯 Sprach-Fortschritt", dashTabDaily: "📈 Tagesaktivität (XP)", dashTabTotal: "🏆 Gesamtwachstum",
+    dashTabCourses: "🎯 Sprach-Fortschritt",     dashTabDaily: "📈 Tagesaktivität (Punkte)", dashTabTotal: "🏆 Gesamtwachstum",
     dashStatusDone: "✅ Fertig", dashStatusInProg: "⚡ In Arbeit", dashStatusReady: "🚀 Bereit",
     dashContinue: "Weiter", dashStart: "Starten",
     dashNextStepTitle: "Nächster Schritt & Tipp", dashNextStepSub: "Lernfortschritt optimieren",
@@ -5796,7 +6071,7 @@ const TRANSLATIONS = {
     saveBtn: "💾 Speichern", enhanceBtn: "✨ Mit KI verbessern",
     noNotes: "Noch keine Notizen!",
     analyticsTitle: "📊 LERNANALYSE",
-    xpChart: "📈 XP-Entwicklung", subjectChart: "📚 Nach Sprachen",
+    xpChart: "📈 Punkteentwicklung", subjectChart: "📚 Nach Sprachen",
     resultsChart: "🏆 Ergebnisse", aiFeedbackTitle: "🤖 KI-Empfehlung",
     refreshBtn: "🔄 Aktualisieren",
     paymentTitle: "💳 PREMIUM-PLÄNE",
@@ -5811,7 +6086,7 @@ const TRANSLATIONS = {
     profProgress: "FORTSCHRITT", profActivity: "AKTIVITÄT", profBadges: "ERFOLGE",
     profDevice: "GERÄT", profAccount: "KONTO",
     admStats: "📊 Statistik", admUsers: "👥 Nutzer", admServer: "🖥️ Server",
-    admTotalUsers: "Nutzer gesamt", admTotalXP: "Gesamt-XP",
+    admTotalUsers: "Nutzer gesamt",     admTotalXP: "Gesamtpunkte",
     admActiveToday: "Heute aktiv", admNewWeek: "Neu diese Woche",
     admRoleChart: "👤 Rollenverteilung", admTop5: "🏆 Top 5 Lernende",
     admSearchPh: "🔍 Name oder E-Mail...", admAllRoles: "Alle Rollen",
@@ -5834,7 +6109,7 @@ const TRANSLATIONS = {
     leaderboard: "Leaderboard", profile: "Profile", server: "Server", logout: "Logout",
     courseCatDe: "DE • GERMAN",
     courseTitleDe: "Deutsch AI Lehrer",
-    courseDescDe: "Complete German A1–B2: S. Saidov textbook, AI Board, grammar tables & live telc Voice AI!",
+    courseDescDe: "Complete German A1–C1: S. Saidov textbook, AI Board, grammar tables & live telc Voice AI!",
     courseTeacherDe: "Frau Katja & S. Saidov",
     courseCatEn: "EN • ENGLISH",
     courseTitleEn: "English AI Teacher",
@@ -5844,10 +6119,10 @@ const TRANSLATIONS = {
     myCourses: "🔥 MY COURSES", allCourses: "ALL COURSES",
     statXPLabel: "Total Points", statLevelLabel: "Current Level",
     statCoursesLabel: "Completed Courses", statTestsLabel: "Tests Passed",
-    dashStatXpBadge: "Total XP", dashStatLevelBadge: "Level", dashStatTestsBadge: "Tests",
+    dashStatXpBadge: "Total Points", dashStatLevelBadge: "Level", dashStatTestsBadge: "Tests",
     dashDailyGoalFoot: "+50 XP daily goal", dashNextLevelFoot: "Next level",
     dashTwoLangFoot: "2 interactive language courses (DE & EN)", dashReadyFoot: "Ready to test",
-    dashTabCourses: "🎯 Language Progress", dashTabDaily: "📈 Daily Activity (XP)", dashTabTotal: "🏆 Growth & Rank",
+    dashTabCourses: "🎯 Language Progress",     dashTabDaily: "📈 Daily Activity (Points)", dashTabTotal: "🏆 Growth & Rank",
     dashStatusDone: "✅ Completed", dashStatusInProg: "⚡ In Progress", dashStatusReady: "🚀 Ready to start",
     dashContinue: "Continue", dashStart: "Start",
     dashNextStepTitle: "Next Step & Advice", dashNextStepSub: "Optimize your language mastery",
@@ -5879,7 +6154,7 @@ const TRANSLATIONS = {
     saveBtn: "💾 Save", enhanceBtn: "✨ Enhance with AI",
     noNotes: "No notes yet!",
     analyticsTitle: "📊 LEARNING ANALYTICS",
-    xpChart: "📈 XP Progress", subjectChart: "📚 By languages",
+    xpChart: "📈 Points Progress", subjectChart: "📚 By languages",
     resultsChart: "🏆 Results distribution", aiFeedbackTitle: "🤖 AI Personal Advice",
     refreshBtn: "🔄 Refresh",
     paymentTitle: "💳 PREMIUM PLANS",
@@ -5894,7 +6169,7 @@ const TRANSLATIONS = {
     profProgress: "PROGRESS", profActivity: "ACTIVITY", profBadges: "ACHIEVEMENTS",
     profDevice: "DEVICE", profAccount: "ACCOUNT",
     admStats: "📊 Statistics", admUsers: "👥 Users", admServer: "🖥️ Server",
-    admTotalUsers: "Total users", admTotalXP: "Total XP",
+    admTotalUsers: "Total users",     admTotalXP: "Total Points",
     admActiveToday: "Active today", admNewWeek: "New this week",
     admRoleChart: "👤 Role distribution", admTop5: "🏆 Top 5 students",
     admSearchPh: "🔍 Name or email...", admAllRoles: "All roles",
@@ -6117,7 +6392,6 @@ function globalSearchFn(val) {
     { name: '1v1 Battle', page: 'battle', icon: '⚔️', nav: 4 },
     { name: 'Mening Xatolarim Mistakes', page: 'mistakes', icon: '❌', nav: 3 },
     { name: 'Tahlil Analytics', page: 'analytics', icon: '📊', nav: 9 },
-    { name: 'Premium Payment', page: 'payment', icon: '💳', nav: 99 },
     { name: 'Reyting Leaderboard', page: 'leaderboard', icon: '🏆', nav: 99 },
   ];
   pages.forEach(p => {
@@ -6394,7 +6668,7 @@ function renderMathTopics(grade) {
              color:${tp.passed ? '#00ff88' : (isLocked || !hasQuestions) ? '#444' : '#e2e8f0'}">
           ${(t.title.includes('§') || t.title.includes('bob') || t.title.startsWith('7-sinf') || t.title.startsWith('8-sinf') || t.title.startsWith('9-sinf') || t.title.startsWith('5-sinf') || t.title.startsWith('6-sinf') || t.title.startsWith('IX') || t.title.match(/^\d+[–-]/) || t.title.match(/^\d+\./)) ? t.title : `${i + 1}. ${t.title}`}
         </div>
-        <div style="color:#555;font-size:.78rem">${t.desc} • +${t.xp} XP</div>
+        <div style="color:#555;font-size:.78rem">${t.desc} • +${t.xp} Ball</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
         <span style="font-size:1.2rem">${icon}</span>
@@ -6635,7 +6909,7 @@ function showMathFinalResult() {
       <div style="color:#888;font-size:.9rem;margin-bottom:8px">${topic.title}</div>
       <div class="score-num" style="color:#00ff88">${MQ.totalScore}/25</div>
       <div class="xp-box" style="margin:15px 0">
-        🏆 <strong>+${xpGained > 0 ? xpGained : '(oldindan olindi)'} XP</strong> qo'shildi!
+        🏆 <strong>+${xpGained > 0 ? xpGained : '(oldindan olindi)'} Ball</strong> qo'shildi!
       </div>
       <div style="margin:15px 0">
         ${Array.from({ length: 5 }, () => `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;margin:3px;font-weight:700;font-size:.85rem;background:#00ff88;color:#000">✓</span>`).join('')}

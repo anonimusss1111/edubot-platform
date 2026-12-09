@@ -820,12 +820,12 @@ function speakTelcRetryCoach(coach, options = {}) {
   if (coach.tooShortA1) {
     const intro3 = coach.coachIntroUz || "Kamida 3 ta so‘z bilan gapirishingiz kerak!";
     const segs = [
-      { text: intro3, voice: uzVoice, rate: '-5%', speechLang: uzLang }
+      { text: intro3, voice: uzVoice, rate: '-14%', slow: true, speechLang: uzLang }
     ];
     if (coach.questionRepeat) {
       segs.push({ text: coach.questionRepeat, voice: targetVoice, rate: '-8%', speechLang: targetLang });
     }
-    segs.push({ text: "Masalan, 3 ta so‘z bilan shunday ayting:", voice: uzVoice, rate: '-5%', speechLang: uzLang });
+    segs.push({ text: "Masalan, 3 ta so‘z bilan shunday ayting:", voice: uzVoice, rate: '-12%', slow: true, speechLang: uzLang });
     segs.push({ text: coach.expectedPhrase, voice: targetVoice, rate: '-16%', slow: true, speechLang: targetLang });
     speakTelcSegments(segs, options);
     return;
@@ -1245,16 +1245,16 @@ function renderTelcStudioShell() {
 
       <div id="telcChatLog" class="voice-chat-stream"></div>
 
-      <div id="telcHintsBar" class="voice-hints-bar"></div>
-
-      <div id="telcInterimPreview" class="telc-interim-box" style="display:none;margin:6px 14px 4px;"></div>
-
-      <div class="voice-dock">
-        <button type="button" id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()" aria-label="Mikrofon">${ui.micSpeak}</button>
-        <input id="telcChatInput" type="text" placeholder="${isEnStudio() ? ui.placeholderEn : ui.placeholderDe}"
-               onkeydown="if(event.key==='Enter') sendTelcUserTurn()"
-               class="voice-text-input" />
-        <button type="button" onclick="handleTelcSendClick()" class="voice-send-btn" title="Send" aria-label="Send">${voiceSvg('send', 17)}</button>
+      <div class="voice-control-panel">
+        <div id="telcHintsBar" class="voice-hints-bar"></div>
+        <div id="telcInterimPreview" class="telc-interim-box" style="display:none;"></div>
+        <div class="voice-dock">
+          <button type="button" id="telcMicBtn" class="voice-mic-main" onclick="toggleTelcMic()" aria-label="Mikrofon">${ui.micSpeak}</button>
+          <input id="telcChatInput" type="text" placeholder="${isEnStudio() ? ui.placeholderEn : ui.placeholderDe}"
+                 onkeydown="if(event.key==='Enter') sendTelcUserTurn()"
+                 class="voice-text-input" />
+          <button type="button" onclick="handleTelcSendClick()" class="voice-send-btn" title="Send" aria-label="Send">${voiceSvg('send', 17)}</button>
+        </div>
       </div>
     </div>
   `;
@@ -1353,7 +1353,7 @@ function speakTelcAiWithUz(msgIdx) {
   const uzText = String(m.uz || '').trim();
   if (uzText) {
     speakTelcSegments([
-      { text: uzText, voice: uzVoice, rate: '-4%', speechLang: 'uz-UZ' }
+      { text: uzText, voice: uzVoice, rate: '-10%', slow: true, speechLang: 'uz-UZ' }
     ]);
   } else {
     speakTelcAudio(m.text);

@@ -2,7 +2,7 @@
 High-Speed Neural TTS Engine (Uzbek MadinaNeural / SardorNeural + German Katja/Conrad).
 Features:
 - Automatic Uzbek text/math/number/phoneme normalization via uzbek_tts_norm
-- Parallel sentence-level synthesis (~30% faster on multi-sentence explanations)
+- Parallel synthesis for long text; short and medium Uzbek passages retain one speech contour
 - Two-tier cache (in-memory LRU + persistent disk cache across server restarts)
 - Persistent JSON-line worker mode (--worker) + backward-compatible one-shot mode
 """
@@ -29,7 +29,89 @@ _CACHE_DIR = (
 )
 _MEM_CACHE_MAX = 250
 _DISK_CACHE_MAX = 400
+_UZ_SINGLE_PASS_MAX_CHARS = 1600
 _mem_cache: OrderedDict[str, bytes] = OrderedDict()
+
+_GERMAN_SPEECH_TERMS = (
+    "der einfache Satz", "Reflexive Verben", "Das Alphabet", "Buchstabe", "Buchstaben",
+    "Umlaut", "Umlaute", "Eszett", "Nominativ", "Akkusativ", "Dativ", "Genitiv",
+    "Präteritum", "Plusquamperfekt", "Perfekt", "Futur", "Passiv", "Konjunktiv",
+    "Infinitiv", "Partizip", "Nebensatz", "Hauptsatz", "Subjekt", "Prädikat",
+    "Modalverb", "Modalverben", "Nullartikel", "Indefinitpronomen", "Nominalisierung",
+    "Doppelkonnektoren", "Verb", "Verben", "Nomen", "Adjektiv", "Adjektive",
+    "Präposition", "Präpositionen", "Artikel", "Satz", "Sätze", "Student", "Schüler",
+    "Wasser", "Vater", "Vase", "Jahr", "Zeit", "Straße", "Fluss", "Alphabet",
+    "Ich", "du", "er", "sie", "es", "wir", "ihr", "man", "mich", "dich", "sich",
+    "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
+    "einer", "eines", "kein", "keine", "keinen", "keinem", "und", "oder", "aber",
+    "weil", "dass", "wenn", "als", "ob", "damit", "um", "ohne", "mit", "für",
+    "ist", "sind", "war", "waren", "hat", "haben", "wird", "werden", "kann",
+    "muss", "soll", "darf", "nicht", "heute", "morgen", "gestern",
+    "lerne", "lernst", "lernt", "lernen", "schreibe", "schreibst", "schreibt",
+    "schreiben", "komme", "kommst", "kommt", "kommen", "gehe", "gehst", "geht",
+    "gehen", "fahre", "fährst", "fährt", "fahren", "mache", "machst", "macht",
+    "machen", "lese", "liest", "lesen", "wohne", "wohnst", "wohnt", "wohnen",
+    "spreche", "sprichst", "spricht", "sprechen", "heisse", "heiße", "heißt",
+    "Deutsch", "deutsch", "Jahre", "Jahr", "alt", "Buch", "Haus", "Frau", "Mann",
+)
+_GERMAN_TERMS_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(_GERMAN_SPEECH_TERMS, key=len, reverse=True)) + r")(?!\w)",
+    re.IGNORECASE,
+)
+_GERMAN_UMLAUT_RE = re.compile(r"(?<!\w)[A-Za-zÄÖÜäöüß-]*[ÄÖÜäöüß][A-Za-zÄÖÜäöüß-]*(?!\w)")
+_GERMAN_ARTICLE_PHRASE_RE = re.compile(
+    r"(?<!\w)(?i:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|"
+    r"keinen|keinem|mein|meine|dein|deine|sein|seine|ihr|ihre|unser|unsere)\s+"
+    r"(?:(?:[a-zäöüß][\wäöüß-]*)\s+){0,2}[A-ZÄÖÜ][A-Za-zÄÖÜäöüß-]*(?!\w)"
+)
+_GERMAN_EXPLICIT_RE = re.compile(r"(\[\[DE\]\].*?\[\[/DE\]\])", re.IGNORECASE | re.DOTALL)
+_GERMAN_QUOTED_RE = re.compile(r"(?:«([^»]+)»|„([^“]+)“|\"([^\"]+)\")")
+
+
+def _looks_like_german_phrase(text: str) -> bool:
+    phrase = text.strip()
+    if not phrase:
+        return False
+    if _GERMAN_UMLAUT_RE.search(phrase) or _GERMAN_ARTICLE_PHRASE_RE.search(phrase):
+        return True
+    first = re.match(r"(?i)^(?:der|die|das|den|dem|des|ein|eine|ich|du|er|sie|es|wir|ihr|"
+                     r"mich|dich|sich|nominativ|akkusativ|dativ|genitiv|perfekt|passiv|"
+                     r"konjunktiv|infinitiv|partizip)\b", phrase)
+    return bool(first or len(_GERMAN_TERMS_RE.findall(phrase)) >= 2)
+
+
+def _wrap_unmarked_german_matches(text: str, pattern: re.Pattern[str]) -> str:
+    parts = _GERMAN_EXPLICIT_RE.split(text)
+    for index in range(0, len(parts), 2):
+        parts[index] = pattern.sub(r"[[DE]]\g<0>[[/DE]]", parts[index])
+    return "".join(parts)
+
+
+def tag_german_inline_speech(text: str) -> str:
+    """Mark recognizable German words and phrases for native-voice synthesis."""
+    parts = _GERMAN_EXPLICIT_RE.split(text or "")
+    for index in range(0, len(parts), 2):
+        plain = parts[index]
+
+        def tag_quoted(match: re.Match[str]) -> str:
+            phrase = next((group for group in match.groups() if group is not None), "")
+            return f"[[DE]]{phrase}[[/DE]]" if _looks_like_german_phrase(phrase) else match.group(0)
+
+        plain = _GERMAN_QUOTED_RE.sub(tag_quoted, plain)
+        plain = _wrap_unmarked_german_matches(plain, _GERMAN_ARTICLE_PHRASE_RE)
+        plain = _wrap_unmarked_german_matches(plain, _GERMAN_UMLAUT_RE)
+        plain = _wrap_unmarked_german_matches(plain, _GERMAN_TERMS_RE)
+        parts[index] = plain
+
+    tagged = "".join(parts)
+    merge_pattern = re.compile(r"\[\[/DE\]\]([,;:\s]+)\[\[DE\]\]", re.IGNORECASE)
+    number_pattern = re.compile(r"\[\[/DE\]\](\s+)([-+]?\d+(?:[.,]\d+)?)(\s+)\[\[DE\]\]", re.IGNORECASE)
+    previous = None
+    while previous != tagged:
+        previous = tagged
+        tagged = number_pattern.sub(r"\1\2\3", tagged)
+        tagged = merge_pattern.sub(r"\1", tagged)
+    return tagged
 
 
 def prepare_tts_text(text: str, voice: str) -> str:
@@ -142,6 +224,15 @@ def split_sentences_for_parallel(text: str, max_chunks: int = 5) -> list[str]:
     return merged
 
 
+def _speech_chunks(text: str, voice: str, max_chunks: int = 5) -> list[str]:
+    if (
+        (voice or "").lower().startswith("uz-")
+        and len(text) <= _UZ_SINGLE_PASS_MAX_CHARS
+    ):
+        return [text]
+    return split_sentences_for_parallel(text, max_chunks=max_chunks)
+
+
 async def _synth_single_chunk(
     chunk_text: str,
     voice: str,
@@ -176,10 +267,10 @@ async def _synth_single_chunk(
 
 
 def _resolve_rate(voice: str, rate: str | None) -> str:
-    """Use an unhurried, clear -10% pace by default for Uzbek voices unless caller sets a rate."""
+    """Use a clear +30% pace for Uzbek voices unless caller sets a rate."""
     if rate is not None and str(rate).strip():
         return str(rate).strip()
-    return "-10%" if (voice or "").lower().startswith("uz-") else "+0%"
+    return "+30%" if (voice or "").lower().startswith("uz-") else "+0%"
 
 
 def _german_counterpart_voice(uz_voice: str) -> str:
@@ -219,9 +310,18 @@ def _build_bilingual_jobs(text: str, base_voice: str, raw_rate: str | None):
     uz_voice = base_voice or "uz-UZ-MadinaNeural"
     de_voice = _german_counterpart_voice(uz_voice)
     uz_rate = _resolve_rate(uz_voice, raw_rate)
-    de_rate = "-12%"
+    de_rate = "+0%"
 
     jobs: list[tuple[str, str, str]] = []
+
+    def add_speech_jobs(job_voice: str, job_rate: str, spoken_text: str) -> None:
+        for chunk in _speech_chunks(spoken_text, job_voice, max_chunks=4):
+            if any(char.isalnum() for char in chunk):
+                jobs.append((job_voice, job_rate, chunk))
+            elif jobs:
+                prev_voice, prev_rate, prev_text = jobs[-1]
+                jobs[-1] = (prev_voice, prev_rate, prev_text + chunk)
+
     parts = re.split(r"(\[\[DE\]\].*?\[\[/DE\]\])", text, flags=re.S | re.I)
     for part in parts:
         if not part:
@@ -230,13 +330,11 @@ def _build_bilingual_jobs(text: str, base_voice: str, raw_rate: str | None):
         if m:
             de_clean = clean_generic_tts(m.group(1))
             if de_clean:
-                for sub in split_sentences_for_parallel(de_clean, max_chunks=4):
-                    jobs.append((de_voice, de_rate, sub))
+                add_speech_jobs(de_voice, de_rate, de_clean)
         else:
             uz_clean = prepare_tts_text(part, uz_voice)
             if uz_clean:
-                for sub in split_sentences_for_parallel(uz_clean, max_chunks=4):
-                    jobs.append((uz_voice, uz_rate, sub))
+                add_speech_jobs(uz_voice, uz_rate, uz_clean)
     return jobs
 
 
@@ -249,6 +347,9 @@ async def synthesize_bytes(
     raw = (text or "").strip()
     if not raw:
         return b""
+
+    if (voice or "").lower().startswith("uz-"):
+        raw = tag_german_inline_speech(raw)
 
     if re.search(r"\[\[DE\]\].*?\[\[/DE\]\]", raw, flags=re.S | re.I):
         eff_rate = _resolve_rate(voice, rate)
@@ -278,7 +379,7 @@ async def synthesize_bytes(
     if cached is not None:
         return cached
 
-    chunks = split_sentences_for_parallel(spoken_text)
+    chunks = _speech_chunks(spoken_text, voice)
     if len(chunks) == 1:
         audio = await _synth_single_chunk(chunks[0], voice, eff_rate, pitch)
     else:

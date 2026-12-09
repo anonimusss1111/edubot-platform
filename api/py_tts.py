@@ -17,7 +17,7 @@ import tts  # noqa: E402
 def _resolve_rate(voice: str, raw_rate: str) -> str:
     if raw_rate and re.fullmatch(r"[+-]\d{1,2}%", raw_rate):
         return raw_rate
-    return "-10%" if str(voice or "").lower().startswith("uz-") else "+0%"
+    return "+30%" if str(voice or "").lower().startswith("uz-") else "+0%"
 
 
 def _resolve_pitch(raw_pitch: str) -> str:

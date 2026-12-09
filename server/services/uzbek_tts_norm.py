@@ -788,4 +788,9 @@ def normalize_uzbek_for_tts(text: str) -> str:
     text = re.sub(r"([oOgG])['‘’ʻʼ]", "\\1\u02bb", text)
     text = re.sub(r"([A-Za-z])['‘’]([A-Za-z])", "\\1\u02bc\\2", text)
 
+    # Human coaching prosody: add a pause only where punctuation is missing.
+    text = re.sub(r"\bGapiring\b(?![,.!?])", "Gapiring,", text)
+    text = re.sub(r"\bQayta\s+aniqroq ayting\b", "Qayta, aniqroq ayting", text)
+    text = re.sub(r"\bSuhbatga tayyor\b(?![,.!?])", "Suhbatga tayyor.", text)
+
     return text

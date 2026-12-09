@@ -1,5 +1,5 @@
-// ===== DEUTSCH AI LEHRER — S. SAIDOV «DEUTSCHE GRAMMATIK IN ÜBUNGEN» ASOSIDA (A1–B2) =====
-// Jami: 56 ta mavzu — har birida S. Saidov qoidasi, jadvali, lug'ati, dialogi va mashqlari!
+// ===== DEUTSCH AI LEHRER — S. SAIDOV GRAMMATIKA (A1–C1) =====
+// Jami: 100 ta mavzu — A1, A2, B1, B2 va C1 yo'nalishlari bo'yicha.
 
 const DEUTSCH_LEVELS = {
   "A1": {
@@ -14834,6 +14834,231 @@ const DEUTSCH_LEVELS = {
     ]
   }
 };
+
+// 100 topic curriculum requested for A1-C1. Existing rich topic objects are
+// retained only as UI templates; all visible titles and IDs are rebuilt.
+const _newGermanCurriculum = {
+  A1: [
+    "Nemis tili alifbosini o'rganish", "Sein yordamchi fe'li", "haben yordamchi fe'li",
+    "Darak gap", "Hozirgi zamon fe'li", "O'zim haqimda", "So'roq gaplari",
+    "Sonlar", "Aniq artikllar", "Noaniq artikllar", "Artikllarsiz holatlar",
+    "Egalik olmoshlari", "Modal fe'llar", "Ajraladigan va qo'shimchali fe'llar",
+    "Ajralmaydigan qo'shimchali fe'llar", "O'zlik fe'llari", "Buyruq mayli",
+    "Nicht/kein inkor qo'llanishi", "man noaniq shaxsi", "es shaxssiz olmoshi",
+    "Otlarda ko'plik yasalishi 1-2 tur", "Otlarda ko'plik yasalishi 3-4 tur"
+  ],
+  A2: [
+    "Ko'plik yasalishining maxsus hollari", "Sifat yasalishi", "Otlarning kuchli turlanishi",
+    "Otlarning kuchsiz turlanishi", "Otlarning jinsiy turlanishi", "Otlarning maxsus turlanishi",
+    "Otlarning ko'plikda turlanishi", "Atoqli otlarning turlanishi", "Qo'shma otlar",
+    "Sifatlarning turlanishi", "Sifatlarning kuchli turlanishi", "Sifatlarning aralash turlanishi",
+    "Vaqt birliklari", "Gumon olmoshi", "Dativ kelishigi predloglari",
+    "Akkuzativ kelishigi predloglari", "Dativ/Akkuzativ kelishigi predloglari",
+    "Genitiv kelishigi predloglari", "Predloglarning artikllar bilan birikishi",
+    "Sifat darajalari", "Turlanmaydigan sifatlar"
+  ],
+  B1: [
+    "Imperfektning yasalishi", "Nisbiy olmoshi", "Bo'lishsizlik olmoshi",
+    "Perfektning yasalishi", "Teng bog'lovchilar", "Teng bog'lovchilar 2-qism",
+    "Plusquamperfekt", "Qo'shma gap", "Ergash gap", "Ergash gap 2-qism",
+    "Partizip", "Infinitiv guruhlari", "Ko'rsatish olmoshlari", "Yoyiq aniqlovchi",
+    "Otlashgan sifatdoshlar", "Passiv", "Passivning qo'llanishi",
+    "Shaxssiz passiv va holat passivi", "Der Konjunktiv",
+    "Konjunktiv zamon shakllarining qo'llanishi", "Fe'llarning predlogsiz boshqaruvi",
+    "Fe'llarning predlogsiz boshqaruvi 2-qism", "Futur I va Futur II",
+    "Olmosh ravishlar", "Shart ergash gaplar", "Natija ergash gapli qo'shma gap",
+    "Ravish ergash gapli qo'shma gap", "Qiyos ergash gapli qo'shma gap",
+    "To'siqsiz ergash gapli qo'shma gap", "Kiritma gap",
+    "Ko'chirma va o'zlashtirma gap", "Murakkab qo'shma gap"
+  ],
+  B2: [
+    "Ravish va uning yasalishi", "O'rin-payt ravishi",
+    "Maqsad va holat ravishlari", "Miqdor-daraja, sabab va so'roq ravishlari",
+    "Ravish darajalari", "Miqdor-daraja ergash gapli qo'shma gap",
+    "Auch va fokuspartikellarning o'rni", "Xizmat, tavsiyalar, maslahatlar va takliflar",
+    "Istaklar va haqiqiy bo'lmagan istaklar", "Barcha zamonlarda modal fe'llar bilan majhul nisbat",
+    "Modal fe'llarning boshqa ma'nolari: hozirgi zamon", "Modal fe'llarning boshqa ma'nolari: o'tmish",
+    "O'zgaruvchi predloglar", "Modal yuklamalar", "Og'zaki tilning maxsus shakllari",
+    "Nominalisierung", "Nominalisierung 2-qism", "Nominalisierung 3-qism",
+    "Infinitiv mit und ohne zu", "Indefinitpronomen: insonlar va narsalar",
+    "Lassen fe'lining barcha ma'nolari", "Sprechende Präposition"
+  ],
+  C1: [
+    "Genitiv bilan qo'llanadigan fe'llar",
+    "Prepozitsiyali fe'l, ot va sifat birikmalari",
+    "Doppelkonnektoren"
+  ]
+};
+
+const _levelMeta = {
+  A1: { title: "A1 — Boshlang'ich daraja", desc: "Asosiy nemis tilining poydevori", icon: "🌱", color: "#0284c7", badge: "A1 • Boshlang'ich" },
+  A2: { title: "A2 — Asosiy daraja", desc: "Kundalik nemis tili va grammatika", icon: "🌿", color: "#059669", badge: "A2 • Asosiy" },
+  B1: { title: "B1 — O'rta daraja", desc: "Mustaqil fikr, suhbat va gap tuzilmalari", icon: "📘", color: "#4f46e5", badge: "B1 • O'rta" },
+  B2: { title: "B2 — Yuqori o'rta daraja", desc: "Murakkab grammatika va akademik ifoda", icon: "🎓", color: "#7c3aed", badge: "B2 • Yuqori" },
+  C1: { title: "C1 — Yuqori mustaqil daraja", desc: "Keng va aniq akademik nemis tili", icon: "🏆", color: "#d97706", badge: "C1 • Yuqori" }
+};
+
+const _topicTemplates = [
+  ...((DEUTSCH_LEVELS.A1 && DEUTSCH_LEVELS.A1.topics) || []),
+  ...((DEUTSCH_LEVELS.A2 && DEUTSCH_LEVELS.A2.topics) || []),
+  ...((DEUTSCH_LEVELS.B1 && DEUTSCH_LEVELS.B1.topics) || []),
+  ...((DEUTSCH_LEVELS.B2 && DEUTSCH_LEVELS.B2.topics) || [])
+];
+
+for (const level of ["A1", "A2", "B1", "B2", "C1"]) {
+  const titles = _newGermanCurriculum[level];
+  const meta = _levelMeta[level];
+  const template = _topicTemplates.find((topic) => topic.level === level) || _topicTemplates[0];
+  const levelStartId = level === "A1" ? 1 : level === "A2" ? 23 : level === "B1" ? 44 : level === "B2" ? 76 : 98;
+  DEUTSCH_LEVELS[level] = {
+    title: meta.title,
+    desc: meta.desc,
+    icon: meta.icon,
+    color: meta.color,
+    badge: meta.badge,
+    topics: titles.map((title, index) => {
+      const topic = JSON.parse(JSON.stringify(template));
+      const id = levelStartId + index;
+      topic.id = id;
+      topic.globalId = `${level}_${index + 1}`;
+      topic.level = level;
+      topic.title = title;
+      topic.titleUz = title;
+      topic.icon = meta.icon;
+      topic.color = meta.color;
+      topic.xp = level === "C1" ? 90 : level === "B2" ? 80 : level === "B1" ? 70 : level === "A2" ? 60 : 50;
+      topic.saidovRef = {
+        section: `§ ${id}. ${title}`,
+        summary: "Qoidani misol bilan tahlil qilib, mashq orqali mustahkamlaymiz.",
+        source: "S. Saidov — Deutsche Grammatik in Übungen"
+      };
+      topic.boardData = {
+        headline: title,
+        subtitleUz: `${level} darajasi: ${title}`,
+        tableHeaders: ["Bosqich", "Vazifa", "Maqsad"],
+        tableRows: [["1", "Qoidani tushunish", "Asosiy mazmunni anglash"], ["2", "Misolni tahlil qilish", "Qoidani qo'llash"], ["3", "Mustaqil mashq", "Bilimni mustahkamlash"]],
+        ruleSections: [{
+          title: "Darsni o'rganish tartibi",
+          color: meta.color,
+          formula: "Qoida → misol → mustaqil mashq",
+          explanation: "Avval qoidani tushuning, so'ng nemischa misolda tahlil qiling va mustaqil mashq bajaring.",
+          examples: []
+        }],
+        notebookNote: `${level}: ${title}`,
+        voiceScriptUz: "",
+        voiceScriptDe: title
+      };
+      topic.vocabulary = [];
+      topic.exercises = {
+        trainer: [{
+          prompt: "Yangi qoidani qanday tartibda o'rganish samaraliroq?",
+          options: ["Qoida → misol → mustaqil mashq", "Faqat sarlavhani yodlash", "Misollarni tahlil qilmaslik"],
+          ans: 0,
+          explain: "Qoidani avval tushunib, keyin misollarda qo'llash bilimni mustahkamlaydi."
+        }],
+        puzzle: null,
+        gapFill: null,
+        writingPrompt: null,
+        dialog: {
+          titleUz: title,
+          speakerDe: "Wie können wir dieses Thema üben?",
+          speakerUz: `${title} mavzusi bo'yicha suhbat`,
+          taskUz: "AI ustoz bilan mavzu bo'yicha 2-3 jumla gapiring.",
+          sampleDe: "Ich übe dieses Thema."
+        }
+      };
+      topic.questions = [{
+        q: "Qoidani yaxshiroq eslab qolish uchun nima qilish kerak?",
+        opts: ["Misolda qo'llab, mashq bajarish", "Faqat sarlavhani o'qish", "Mavzuni tashlab ketish", "So'zlarni tartibsiz yodlash"],
+        ans: 0,
+        hint: "Qoidani misol va faol mashq bilan mustahkamlang."
+      }];
+      return topic;
+    })
+  };
+}
+
+const _alphabetTopic = DEUTSCH_LEVELS.A1.topics[0];
+_alphabetTopic.saidovRef = {
+  section: "§ 1. Das deutsche Alphabet",
+  summary: "Nemis alifbosida 26 asosiy harf bor. Ä, Ö, Ü — umlautli harflar; ß esa Eszett belgisi.",
+  source: "S. Saidov — Deutsche Grammatik in Übungen"
+};
+_alphabetTopic.boardData = {
+  headline: "Das deutsche Alphabet",
+  subtitleUz: "Asosiy harflar, umlautlar va harf-tovush farqi",
+  tableHeaders: ["Harf", "Harf nomi", "So'zdagi tovushi", "Misol va ma'nosi"],
+  tableRows: [
+    ["W", "ve nomi; so'zda /v/", "Wasser — suv"],
+    ["V", "fau nomi; ko'pincha /f/, o'zlashma so'zlarda /v/", "Vater — ota; Vase — guldon"],
+    ["J", "yot nomi; so'zda /y/", "Jahr — yil"],
+    ["Z", "tset nomi; so'zda /ts/", "Zeit — vaqt"],
+    ["ß", "Eszett; uzun unlidan keyin /s/, qisqa unlidan keyin ss", "Straße — ko'cha; Fluss — daryo"]
+  ],
+  reviewCards: [
+    { title: "1. W va V harflari:", text: "W nomi ve, so'zlarda v: Wasser — suv. V nomi fau; Vater so'zida f, Vase kabi o'zlashma so'zda v." },
+    { title: "2. J va Z harflari:", text: "J nomi yot, so'zlarda y: Jahr — yil. Z nomi tset, so'zlarda ts: Zeit — vaqt." },
+    { title: "3. ß va ss yozilishi:", text: "ß — Eszett, /s/ tovushini beradi. Uzun unli yoki diftongdan keyin ß: Straße. Qisqa unlidan keyin ss: Fluss." }
+  ],
+  ruleSections: [
+    {
+      title: "1. Nemis alifbosining tarkibi",
+      color: "#0284c7",
+      formula: "26 asosiy harf + Ä, Ö, Ü umlautlari + ß",
+      explanation: "Nemis tilining asosiy alifbosida 26 ta harf bor. Ä, Ö va Ü umlautli harflar; ß esa Eszett deb ataladigan alohida belgi. ß uzun unli yoki diftongdan keyin yoziladi; qisqa unlidan keyin odatda ss ishlatiladi.",
+      examples: [
+        { de: "Das Alphabet hat 26 Buchstaben.", uz: "Alifboda 26 ta harf bor." },
+        { de: "die Straße, der Fluss", uz: "ko'cha, daryo; Straße'da ß, Fluss'da ss yoziladi." }
+      ]
+    },
+    {
+      title: "2. Harf nomi va tovushini farqlang",
+      color: "#0284c7",
+      formula: "W → v; V → f; J → y; Z → ts",
+      explanation: "Harf nomini yodlashning o'zi yetmaydi: so'z ichidagi tovushini ham biling. W odatda v, J — y, Z — ts bo'ladi. V asli nemischa so'zlarda ko'pincha f, lekin Vase kabi o'zlashma so'zlarda v bo'lib eshitiladi.",
+      examples: [
+        { de: "Wasser, Vater, Vase, Jahr, Zeit", uz: "suv, ota, guldon, yil, vaqt." }
+      ]
+    }
+  ],
+  notebookNote: "26 asosiy harf. Ä, Ö, Ü — umlautlar; ß — Eszett. W=v, V ko'pincha f, J=y, Z=ts.",
+  voiceScriptUz: "Assalomu alaykum! Bugun nemis alifbosini o'rganamiz. Asosiy alifboda yigirma olti harf bor. Bundan tashqari, [[DE]]Ä, Ö, Ü[[/DE]] umlautlari va [[DE]]ß[[/DE]] belgisi ishlatiladi. Eslab qoling: harfning nomi bilan so'zdagi tovushi bir xil bo'lmasligi mumkin.",
+  reviewVoiceScriptUz: "Endi beshta muhim talaffuzni mustahkamlaymiz. W harfining nomi [[DE]]ve[[/DE]], so'zdagi tovushi v: [[DE]]Wasser[[/DE]] — suv. V harfining nomi [[DE]]fau[[/DE]]; asli nemischa so'zlarda ko'pincha f: [[DE]]Vater[[/DE]] — ota. O'zlashma [[DE]]Vase[[/DE]] so'zida esa v eshitiladi. J harfining nomi [[DE]]yot[[/DE]], tovushi y: [[DE]]Jahr[[/DE]] — yil. Z harfining nomi [[DE]]tset[[/DE]], tovushi ts: [[DE]]Zeit[[/DE]] — vaqt. ß [[DE]]Eszett[[/DE]] deb ataladi va s tovushini beradi: [[DE]]Straße[[/DE]] so'zida uzun a dan keyin ß, [[DE]]Fluss[[/DE]] so'zida qisqa u dan keyin ss yoziladi. Xulosa: harf nomi bilan so'zdagi tovushini adashtirmang.",
+  voiceScriptDe: "Das Alphabet hat 26 Buchstaben."
+};
+_alphabetTopic.vocabulary = [
+  { word: "das Alphabet", article: "das", plural: "die Alphabete", uz: "alifbo", example: "Das deutsche Alphabet hat 26 Buchstaben." },
+  { word: "der Buchstabe", article: "der", plural: "die Buchstaben", uz: "harf", example: "W ist ein Buchstabe." },
+  { word: "der Umlaut", article: "der", plural: "die Umlaute", uz: "umlautli harf belgisi", example: "Ä, Ö und Ü sind Umlaute." },
+  { word: "das Eszett", article: "das", plural: "", uz: "ß harfining nomi", example: "Straße schreibt man mit ß." }
+];
+_alphabetTopic.exercises = {
+  trainer: [
+    { prompt: "W harfi so'z boshida ko'pincha qanday tovush beradi?", options: ["v", "f", "y"], ans: 0, explain: "Wasser so'zida W — v kabi talaffuz qilinadi." },
+    { prompt: "V harfi ko'p nemischa so'zlarda qanday tovush beradi?", options: ["f", "v", "ts"], ans: 0, explain: "Vater so'zida V — f tovushiga yaqin aytiladi." },
+    { prompt: "Z harfi qanday talaffuz qilinadi?", options: ["z", "ts", "s"], ans: 1, explain: "Zeit so'zidagi Z — ts kabi talaffuz qilinadi." }
+  ],
+  puzzle: null,
+  gapFill: {
+    sentence: "___eit (vaqt)",
+    options: ["Z", "J", "W"],
+    correct: 0,
+    explanation: "Zeit so'zida Z harfi ts kabi talaffuz qilinadi."
+  },
+  writingPrompt: "Nemis alifbosidagi W, V, J va Z harflari qatnashgan bittadan so'z yozing.",
+  dialog: {
+    titleUz: "Harf va so'zlarni talaffuz qilish",
+    speakerDe: "Wie spricht man W, V, J und Z auf Deutsch aus?",
+    speakerUz: "W, V, J va Z harflarining talaffuzini mashq qilamiz.",
+    taskUz: "Wasser, Vater, Jahr va Zeit so'zlarini ayting. Har birida qaysi tovush o'zgarishini tushuntiring.",
+    sampleDe: "Wasser, Vater, Jahr und Zeit."
+  }
+};
+_alphabetTopic.questions = [
+  { q: "Wasser so'zida W qanday eshitiladi?", opts: ["v", "f", "y", "ts"], ans: 0, hint: "Nemischa W odatda o'zbekcha v tovushiga yaqin." },
+  { q: "Zeit so'zidagi Z qanday talaffuz qilinadi?", opts: ["z", "ts", "s", "ch"], ans: 1, hint: "Z harfi ts tovushini beradi." },
+  { q: "Ä, Ö va Ü nima deb ataladi?", opts: ["Umlautlar", "Artikllar", "Fe'llar", "Predloglar"], ans: 0, hint: "Bu uch harf umlautli harflardir." }
+];
 
 if (typeof window !== 'undefined') {
   window.DEUTSCH_LEVELS = DEUTSCH_LEVELS;
