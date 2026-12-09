@@ -4,7 +4,7 @@ const User = require('../models/User');
 const GuestSession = require('../models/GuestSession');
 const { findUserById, findGuestSession } = require('../utils/fallbackStore');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'edubot2024daxshatsecret';
+const JWT_SECRET = require('../utils/jwtSecret');
 
 module.exports = async (req, res, next) => {
   try {
@@ -81,20 +81,24 @@ module.exports = async (req, res, next) => {
       }
     }
 
-    // Fallback store
-    const fallbackUser = findUserById(decoded.id) || {
+    // Fallback store — token ichidagi role'ga ishonilmaydi (admin escalate blok)
+    const stored = findUserById(decoded.id);
+    if (stored) {
+      req.user = stored;
+      return next();
+    }
+
+    req.user = {
       _id: decoded.id,
       id: decoded.id,
       name: decoded.name || "O'quvchi",
-      email: decoded.email || 'user@edubot.uz',
-      role: decoded.role || 'student',
+      email: decoded.email || '',
+      role: 'student',
       xp: 0,
       streak: 0,
       subscription: { plan: 'FREE' },
       xpHistory: []
     };
-
-    req.user = fallbackUser;
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

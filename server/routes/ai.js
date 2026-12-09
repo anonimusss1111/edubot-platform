@@ -273,7 +273,7 @@ QOIDALAR:
 });
 
 // ===== REAL INTERACTIVE GERMAN VOICE CHAT & TELC (A1–B2) SPRECHEN EXAMINER =====
-router.post('/deutsch-sprechen', async (req, res) => {
+router.post('/deutsch-sprechen', auth, async (req, res) => {
   try {
     const {
       targetLang = 'de',
@@ -761,7 +761,7 @@ async function transcribeAudioBuffer(audioBuf, contentType, sttLang = 'auto', li
   return await transcribeAudioWithGemini(audioBuf, cleanMime, sttLang);
 }
 
-router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), async (req, res) => {
+router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), auth, async (req, res) => {
   try {
     const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
     if (!audioBuf || audioBuf.length < 400) {
@@ -785,7 +785,7 @@ router.post('/deutsch-transcribe', express.raw({ type: '*/*', limit: '6mb' }), a
 });
 
 // ===== GEMINI LIVE REAL-TIME SPEECH-TO-SPEECH EPHEMERAL TOKEN (DEUTSCH + ENGLISH) =====
-router.post('/gemini-live-token', async (req, res) => {
+router.post('/gemini-live-token', auth, async (req, res) => {
   try {
     const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) {
@@ -1229,7 +1229,7 @@ async function buildVerifiedWhiteboardResponse(groqMessages, topic, expectedCorr
   return plan;
 }
 
-router.post('/whiteboard', async (req, res) => {
+router.post('/whiteboard', auth, async (req, res) => {
   try {
     const { topic } = req.body;
     if (!topic || !topic.trim()) return res.status(400).json({ message: 'Mavzu yoki savol kiritilmadi' });
@@ -1412,7 +1412,7 @@ QAT'IY QOIDALAR:
 });
 
 // ===== SOLVE MISTAKE ON WHITEBOARD WITH PYTHON-VERIFIED ACCURACY & DEEP EXPLANATION =====
-router.post('/solve-mistake', async (req, res) => {
+router.post('/solve-mistake', auth, async (req, res) => {
   try {
     const { question, userAns, correctAns, options, explanation, courseName, lessonName } = req.body;
     if (!question || !question.trim()) return res.status(400).json({ message: 'Savol matni kiritilmadi' });
@@ -1751,7 +1751,7 @@ if (!process.env.VERCEL) {
   }, 1500);
 }
 
-router.get('/tts', async (req, res) => {
+router.get('/tts', auth, async (req, res) => {
   const text = (req.query.text || '').trim();
   const voice = req.query.voice || 'uz-UZ-MadinaNeural';
   const rate = req.query.rate || '';
@@ -1774,7 +1774,7 @@ router.get('/tts', async (req, res) => {
   }
 });
 
-router.post('/tts', async (req, res) => {
+router.post('/tts', auth, async (req, res) => {
   const text = (req.body.text || '').trim();
   const voice = req.body.voice || 'uz-UZ-MadinaNeural';
   const rate = req.body.rate || '';
@@ -1881,7 +1881,7 @@ router.post('/voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, as
 });
 
 // ===== NEMISCHA OVZLI SUHBAT: DEUTSCH STT -> TO'GIRILAISH -> AI JAVOB -> DEUTSCH TTS =====
-router.post('/deutsch-voice-chat', express.raw({ type: '*/*', limit: '12mb' }), async (req, res) => {
+router.post('/deutsch-voice-chat', express.raw({ type: '*/*', limit: '12mb' }), auth, async (req, res) => {
   try {
     const audioBuf = Buffer.isBuffer(req.body) ? req.body : null;
     if (!audioBuf || audioBuf.length < 400) {

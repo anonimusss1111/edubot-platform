@@ -7,47 +7,7 @@ const goals = new Map();
 const mistakes = new Map();
 const guestSessions = new Map();
 
-// Boshlang'ich hisoblar (Barcha ballar 0 dan boshlanadi, faqat real yechilgan testlar qo'shiladi)
-const initialUsers = [
-  {
-    _id: 'usr_student_demo',
-    id: 'usr_student_demo',
-    name: 'Akmaljon (Demo)',
-    email: 'student@edubot.uz',
-    passwordHash: bcrypt.hashSync('Student123!', 10),
-    role: 'student',
-    xp: 0,
-    streak: 0,
-    subscription: { plan: 'FREE' },
-    xpHistory: []
-  },
-  {
-    _id: 'usr_admin_demo',
-    id: 'usr_admin_demo',
-    name: 'Admin User',
-    email: 'admin@edubot.uz',
-    passwordHash: bcrypt.hashSync('Admin123!', 10),
-    role: 'admin',
-    xp: 0,
-    streak: 0,
-    subscription: { plan: 'VIP', expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000), badgeGranted: true },
-    xpHistory: []
-  },
-  {
-    _id: 'usr_mamur_demo',
-    id: 'usr_mamur_demo',
-    name: "Mamurmamur",
-    email: 'abdulfattoyevmamur0@gmail.com',
-    passwordHash: bcrypt.hashSync('123456', 10),
-    role: 'student',
-    xp: 0,
-    streak: 0,
-    subscription: { plan: 'VIP', expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000), badgeGranted: true },
-    xpHistory: []
-  }
-];
-
-initialUsers.forEach(u => users.set(u.email.toLowerCase(), u));
+// Demo/personal hisoblar kodga hardcode qilinmaydi — foydalanuvchilar register orqali yaratiladi.
 
 // ── USERS ─────────────────────────────────────────────────────────────
 function findUserByEmail(email) {
@@ -83,7 +43,7 @@ function saveUser(userData) {
     email,
     xp: userData.xp !== undefined ? userData.xp : (existing.xp || 0),
     streak: userData.streak !== undefined ? userData.streak : (existing.streak || 0),
-    subscription: userData.subscription || existing.subscription || { plan: 'VIP' },
+    subscription: userData.subscription || existing.subscription || { plan: 'FREE' },
     xpHistory: userData.xpHistory || existing.xpHistory || []
   };
   users.set(email, updated);

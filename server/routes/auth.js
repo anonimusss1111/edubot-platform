@@ -9,7 +9,7 @@ const ActivityLog = require('../models/ActivityLog');
 const auth    = require('../middleware/auth');
 const fallbackStore = require('../utils/fallbackStore');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'edubot2024daxshatsecret';
+const JWT_SECRET = require('../utils/jwtSecret');
 const GUEST_SESSION_MS = 24 * 60 * 60 * 1000;
 const MONGO_CONNECT_MS = 2500;
 
@@ -146,54 +146,29 @@ function registerWithFallback(name, cleanEmail, password) {
 }
 
 function loginWithFallback(cleanEmail, password) {
-  let fallbackUser = fallbackStore.findUserByEmail(cleanEmail);
-
-  if (fallbackUser) {
-    let isMatch = false;
-    if (fallbackUser.passwordHash) {
-      try {
-        isMatch = bcrypt.compareSync(password, fallbackUser.passwordHash);
-      } catch (e) {
-        isMatch = false;
-      }
-    }
-
-    if (
-      isMatch ||
-      (cleanEmail === 'student@edubot.uz' && password === 'Student123!') ||
-      (cleanEmail === 'admin@edubot.uz' && password === 'Admin123!')
-    ) {
-      if (!isMatch) {
-        fallbackUser.passwordHash = bcrypt.hashSync(password, 10);
-        fallbackStore.saveUser(fallbackUser);
-      }
-      return {
-        token: createToken(fallbackUser),
-        user: formatUserResponse(fallbackUser)
-      };
-    }
-
+  const fallbackUser = fallbackStore.findUserByEmail(cleanEmail);
+  if (!fallbackUser || !fallbackUser.passwordHash) {
     const error = new Error("Email yoki parol noto'g'ri");
     error.status = 401;
     throw error;
   }
 
-  // Demo / yangi foydalanuvchi — Mongo yo'q bo'lsa ham kirishga ruxsat
-  const autoName = cleanEmail.split('@')[0];
-  const createdUser = fallbackStore.saveUser({
-    name: autoName.charAt(0).toUpperCase() + autoName.slice(1),
-    email: cleanEmail,
-    role: cleanEmail.includes('admin') ? 'admin' : 'student',
-    xp: 0,
-    streak: 0,
-    xpHistory: [],
-    passwordHash: bcrypt.hashSync(password, 10),
-    subscription: { plan: 'FREE' }
-  });
+  let isMatch = false;
+  try {
+    isMatch = bcrypt.compareSync(password, fallbackUser.passwordHash);
+  } catch (e) {
+    isMatch = false;
+  }
+
+  if (!isMatch) {
+    const error = new Error("Email yoki parol noto'g'ri");
+    error.status = 401;
+    throw error;
+  }
 
   return {
-    token: createToken(createdUser),
-    user: formatUserResponse(createdUser)
+    token: createToken(fallbackUser),
+    user: formatUserResponse(fallbackUser)
   };
 }
 
