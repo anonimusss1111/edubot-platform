@@ -5,6 +5,7 @@ const users = new Map();
 const notes = new Map();
 const goals = new Map();
 const mistakes = new Map();
+const guestSessions = new Map();
 
 // Boshlang'ich hisoblar (Barcha ballar 0 dan boshlanadi, faqat real yechilgan testlar qo'shiladi)
 const initialUsers = [
@@ -240,6 +241,16 @@ function clearMistakes(userId) {
   return true;
 }
 
+function saveGuestSession(id, data) {
+  guestSessions.set(String(id), data);
+  return data;
+}
+
+function findGuestSession(id) {
+  if (!id) return null;
+  return guestSessions.get(String(id)) || null;
+}
+
 module.exports = {
   users,
   findUserByEmail,
@@ -259,5 +270,7 @@ module.exports = {
   getMistakesByUser,
   createMistake,
   deleteMistake,
-  clearMistakes
+  clearMistakes,
+  saveGuestSession,
+  findGuestSession
 };

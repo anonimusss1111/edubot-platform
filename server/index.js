@@ -77,13 +77,15 @@ async function connectDB() {
   dbConnecting = true;
   try {
     await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 2500,
-      connectTimeoutMS: 2500,
+      serverSelectionTimeoutMS: 2000,
+      connectTimeoutMS: 2000,
     });
     dbConnected = true;
     console.log('✅ MongoDB ulandi!');
   } catch (err) {
-    console.warn('⚡ MongoDB ulanmadi, standalone rejimda davom etmoqda.');
+    console.warn('⚡ MongoDB ulanmadi, standalone rejimda davom etmoqda:', err.message);
+    // Yarim ulanish holatida so'rovlar bufferda qolib ketmasin
+    try { await mongoose.disconnect().catch(() => {}); } catch (e) {}
   } finally {
     dbConnecting = false;
   }
