@@ -1655,17 +1655,23 @@ function switchTab(t) {
   const heading = document.getElementById('authHeading');
   const description = document.querySelector('.auth-intro p');
   const authCopy = {
-    login: ["Xush kelibsiz", "Davom etish uchun hisobingizga kiring yoki bepul sinab ko'ring."],
-    register: ["O'rganishni boshlang", "Email va parol bilan hisob yarating."],
+    login: ["Xush kelibsiz", "Hisobingizga kiring yoki mehmon sifatida boshlang."],
+    register: ["Hisob yarating", "Email va parol bilan o‘rganishni boshlang."],
     'guest-email': ['Mehmon sifatida boshlang', 'Email ixtiyoriy — 24 soatdan keyin eslatma uchun.'],
     forgot: ['Parolni tiklash', 'Email manzilingizga tasdiqlash kodi yuboramiz.'],
-    reset: ['Yangi parol yarating', 'Tasdiqlash kodini va yangi parolingizni kiriting.']
+    reset: ['Yangi parol', 'Kodni kiriting va yangi parolni saqlang.']
   }[t];
   if (heading && authCopy) heading.textContent = authCopy[0];
   if (description && authCopy) description.textContent = authCopy[1];
-  if (tl && tr) {
-    if (t === 'login') { tl.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tl.style.color = '#fff'; tl.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tr.style.background = 'transparent'; tr.style.color = '#94a3b8'; tr.style.boxShadow = 'none'; }
-    else if (t === 'register') { tr.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)'; tr.style.color = '#fff'; tr.style.boxShadow = '0 4px 14px rgba(99,102,241,.35)'; tl.style.background = 'transparent'; tl.style.color = '#94a3b8'; tl.style.boxShadow = 'none'; }
+  if (tl) {
+    tl.style.background = '';
+    tl.style.color = '';
+    tl.style.boxShadow = '';
+  }
+  if (tr) {
+    tr.style.background = '';
+    tr.style.color = '';
+    tr.style.boxShadow = '';
   }
   showErr(''); showSuccess('');
 }
